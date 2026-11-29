@@ -22,3 +22,6 @@ verify_jwt = false
 verify_jwt = true
 [functions.paypal-capture-order]
 verify_jwt = true
+# Returns the public client id + checkout switch to the signed-in billing page.
+[functions.paypal-config]
+verify_jwt = true

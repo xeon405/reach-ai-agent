@@ -26,12 +26,16 @@ declare global {
 }
 
 /**
- * Paid checkout is gated twice: this build-time flag (is a PayPal client id
- * configured?) and the server's PAYPAL_CHECKOUT_ENABLED secret. A visible
- * button therefore never fires against an unconfigured backend.
+ * Paid checkout is gated twice: the server's PAYPAL_CHECKOUT_ENABLED secret
+ * and the presence of a PayPal client id. Both are read from the
+ * `paypal-config` function at runtime, so switching sandbox -> live never
+ * needs a frontend rebuild or a Vercel environment variable.
  */
-const PAYPAL_CLIENT_ID = (import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined) ?? "";
-const CHECKOUT_LIVE = PAYPAL_CLIENT_ID.length > 0;
+interface PayPalConfig {
+  enabled: boolean;
+  clientId: string;
+  env: "sandbox" | "live";
+}
 
 const PLANS = [
   {
@@ -107,6 +111,8 @@ function BillingPage() {
   const [plan, setPlan] = useState("starter");
   const [userId, setUserId] = useState<string | null>(null);
   const [sdkReady, setSdkReady] = useState(false);
+  const [paypalConfig, setPaypalConfig] = useState<PayPalConfig | null>(null);
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [payments, setPayments] = useState<
     Array<{
@@ -140,30 +146,64 @@ function BillingPage() {
     });
   }, []);
 
+  // The server owns the environment and the public client id. If this call
+  // fails we stay closed rather than guess.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const cfg = await invokeJson<{ enabled?: boolean; client_id?: string; env?: string }>(
+          "paypal-config",
+          {},
+        );
+        if (cancelled) return;
+        setPaypalConfig({
+          enabled: Boolean(cfg.enabled),
+          clientId: String(cfg.client_id ?? ""),
+          env: cfg.env === "live" ? "live" : "sandbox",
+        });
+      } catch (e) {
+        if (!cancelled) console.error("[billing] paypal config failed:", e);
+      } finally {
+        if (!cancelled) setConfigLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const checkoutReady = Boolean(paypalConfig?.enabled && paypalConfig.clientId);
+
   // Load the PayPal SDK once. The client id decides sandbox vs live, so the
   // same host serves both.
   useEffect(() => {
-    if (!CHECKOUT_LIVE) return;
+    if (!checkoutReady || !paypalConfig) return;
+    const clientId = paypalConfig.clientId;
     if (window.paypal) {
       setSdkReady(true);
       return;
     }
     const existing = document.querySelector<HTMLScriptElement>('script[data-paypal-sdk="1"]');
     if (existing) {
-      existing.addEventListener("load", () => setSdkReady(true));
-      return;
+      if (existing.dataset.clientId === clientId) {
+        existing.addEventListener("load", () => setSdkReady(true));
+        return;
+      }
+      existing.remove();
     }
     const script = document.createElement("script");
     script.dataset.paypalSdk = "1";
+    script.dataset.clientId = clientId;
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
-      PAYPAL_CLIENT_ID,
+      clientId,
     )}&currency=USD&intent=capture&components=buttons`;
     script.async = true;
     script.onload = () => setSdkReady(true);
     script.onerror = () =>
       toast.error("PayPal checkout failed to load. Check your connection and try again.");
     document.body.appendChild(script);
-  }, []);
+  }, [checkoutReady, paypalConfig]);
 
   /**
    * The amount is decided on the server: we send a plan id, PayPal charges
@@ -224,7 +264,7 @@ function BillingPage() {
   // Render one PayPal button per upgradable plan. Re-renders on plan change so
   // the card the customer just bought stops offering a button.
   useEffect(() => {
-    if (!CHECKOUT_LIVE || !sdkReady || !userId || !window.paypal) return;
+    if (!checkoutReady || !sdkReady || !userId || !window.paypal) return;
     for (const p of PLANS) {
       if (p.id === plan) continue;
       const container = document.getElementById(`paypal-btn-${p.id}`);
@@ -254,7 +294,7 @@ function BillingPage() {
           console.error("[billing] paypal render failed:", err);
         });
     }
-  }, [sdkReady, userId, plan, startCheckout, completeCheckout]);
+  }, [checkoutReady, sdkReady, userId, plan, startCheckout, completeCheckout]);
 
   return (
     <div className="space-y-8">
@@ -299,6 +339,12 @@ function BillingPage() {
         </a>
       </div>
 
+      {checkoutReady && paypalConfig?.env === "sandbox" && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-700 dark:text-amber-300">
+          Test mode — PayPal sandbox is active. No real money moves.
+        </div>
+      )}
+
       {/* Pricing */}
       <div className="grid gap-4 md:grid-cols-3">
         {PLANS.map((p) => {
@@ -339,7 +385,11 @@ function BillingPage() {
                 <Button className="mt-6 w-full" variant="outline" disabled>
                   <Check className="mr-2 h-4 w-4" /> Current plan
                 </Button>
-              ) : CHECKOUT_LIVE ? (
+              ) : !configLoaded ? (
+                <Button className="mt-6 w-full" disabled>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading checkout…
+                </Button>
+              ) : checkoutReady ? (
                 <div className="mt-6 space-y-2">
                   <div id={`paypal-btn-${p.id}`} />
                   {!sdkReady && (
