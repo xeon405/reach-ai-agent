@@ -343,7 +343,7 @@ function BillingPage() {
                       </>
                     ) : (
                       <>
-                        Pay ${p.price} with <span className="ml-1 font-bold italic">PayPal</span>
+                        Pay ${p.price} with<span className="ml-1 font-bold italic">PayPal</span>
                       </>
                     )}
                   </Button>
