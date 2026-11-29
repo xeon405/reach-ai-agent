@@ -22,6 +22,12 @@ export function paypalBaseUrl(): string {
   return paypalEnv() === "live" ? LIVE_BASE : SANDBOX_BASE;
 }
 
+/** Hosted checkout page for a created order (full-page redirect, no popup). */
+export function paypalCheckoutUrl(orderId: string): string {
+  const host = paypalEnv() === "live" ? "https://www.paypal.com" : "https://www.sandbox.paypal.com";
+  return `${host}/checkoutnow?token=${encodeURIComponent(orderId)}`;
+}
+
 export function paypalConfigured(): boolean {
   return Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_CLIENT_SECRET"));
 }

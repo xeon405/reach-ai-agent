@@ -1,29 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, Loader2 } from "lucide-react";
 import { planSummary, type PlanId } from "@/lib/plan-limits";
-
-interface PayPalButtonsOptions {
-  style?: Record<string, string | number | boolean>;
-  createOrder: () => Promise<string>;
-  onApprove: (data: { orderID: string }) => Promise<void> | void;
-  onCancel?: () => void;
-  onError?: (err: unknown) => void;
-}
-
-declare global {
-  interface Window {
-    paypal?: {
-      Buttons: (opts: PayPalButtonsOptions) => {
-        render: (target: HTMLElement | string) => Promise<void>;
-      };
-    };
-  }
-}
 
 /**
  * Paid checkout is gated twice: the server's PAYPAL_CHECKOUT_ENABLED secret
@@ -110,10 +92,10 @@ async function invokeJson<T>(fn: string, body: Record<string, unknown>): Promise
 function BillingPage() {
   const [plan, setPlan] = useState("starter");
   const [userId, setUserId] = useState<string | null>(null);
-  const [sdkReady, setSdkReady] = useState(false);
   const [paypalConfig, setPaypalConfig] = useState<PayPalConfig | null>(null);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
+  const returnedOrder = useRef<string | null>(null);
   const [payments, setPayments] = useState<
     Array<{
       id: string;
@@ -175,58 +157,39 @@ function BillingPage() {
 
   const checkoutReady = Boolean(paypalConfig?.enabled && paypalConfig.clientId);
 
-  // Load the PayPal SDK once. The client id decides sandbox vs live, so the
-  // same host serves both.
-  useEffect(() => {
-    if (!checkoutReady || !paypalConfig) return;
-    const clientId = paypalConfig.clientId;
-    if (window.paypal) {
-      setSdkReady(true);
-      return;
-    }
-    const existing = document.querySelector<HTMLScriptElement>('script[data-paypal-sdk="1"]');
-    if (existing) {
-      if (existing.dataset.clientId === clientId) {
-        existing.addEventListener("load", () => setSdkReady(true));
-        return;
-      }
-      existing.remove();
-    }
-    const script = document.createElement("script");
-    script.dataset.paypalSdk = "1";
-    script.dataset.clientId = clientId;
-    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
-      clientId,
-    )}&currency=USD&intent=capture&components=buttons`;
-    script.async = true;
-    script.onload = () => setSdkReady(true);
-    script.onerror = () =>
-      toast.error("PayPal checkout failed to load. Check your connection and try again.");
-    document.body.appendChild(script);
-  }, [checkoutReady, paypalConfig]);
+  const loadPayments = useCallback(async (uid: string) => {
+    const { data: rows } = await supabase
+      .from("payments")
+      .select("id, plan, amount_cents, currency, status, created_at")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false })
+      .limit(24);
+    setPayments(rows ?? []);
+  }, []);
 
   /**
-   * The amount is decided on the server: we send a plan id, PayPal charges
-   * what our catalog says. The browser never states a price.
+   * Ask the server for an order, then hand the whole page to PayPal's own
+   * hosted checkout. No SDK, no iframe and no popup: the PayPal Smart Button
+   * iframe fails to hydrate on some browsers and left customers staring at a
+   * blank window, so the redirect is the reliable path.
    */
   const startCheckout = useCallback(
-    async (planId: string): Promise<string | null> => {
+    async (planId: string) => {
       if (!userId) {
         toast.error("Please sign in first.");
-        return null;
+        return;
       }
       setPaying(planId);
       try {
-        const data = await invokeJson<{ order_id?: string }>("paypal-create-order", {
+        const data = await invokeJson<{ approve_url?: string }>("paypal-create-order", {
           plan: planId,
           idempotency_key: `${userId}:${planId}:${Math.floor(Date.now() / 60000)}`,
         });
-        if (!data?.order_id) throw new Error("Could not start checkout");
-        return data.order_id;
+        if (!data?.approve_url) throw new Error("Could not start checkout");
+        window.location.assign(data.approve_url);
       } catch (e) {
         setPaying(null);
         toast.error(e instanceof Error ? e.message : "Checkout failed");
-        return null;
       }
     },
     [userId],
@@ -234,20 +197,17 @@ function BillingPage() {
 
   /** Capture server-side. The webhook is the durable record, this is the UX. */
   const completeCheckout = useCallback(
-    async (planId: string, planName: string, orderId: string) => {
+    async (orderId: string) => {
+      setPaying("return");
       try {
         const data = await invokeJson<{ ok?: boolean; plan?: string }>("paypal-capture-order", {
           order_id: orderId,
         });
         if (!data?.ok) throw new Error("Payment could not be confirmed");
-        setPlan(planId);
-        toast.success(`You're on the ${planName} plan. Welcome aboard!`);
-        const { data: rows } = await supabase
-          .from("payments")
-          .select("id, plan, amount_cents, currency, status, created_at")
-          .order("created_at", { ascending: false })
-          .limit(24);
-        setPayments(rows ?? []);
+        if (data.plan) setPlan(data.plan);
+        const name = PLANS.find((p) => p.id === data.plan)?.name ?? "paid";
+        toast.success(`You're on the ${name} plan. Welcome aboard!`);
+        if (userId) await loadPayments(userId);
       } catch (e) {
         toast.error(
           e instanceof Error
@@ -258,43 +218,24 @@ function BillingPage() {
         setPaying(null);
       }
     },
-    [],
+    [userId, loadPayments],
   );
 
-  // Render one PayPal button per upgradable plan. Re-renders on plan change so
-  // the card the customer just bought stops offering a button.
+  // PayPal returns the buyer to /billing?paypal=return&token=<order id>.
+  // Capture that order, then strip the token so a refresh cannot re-post it.
   useEffect(() => {
-    if (!checkoutReady || !sdkReady || !userId || !window.paypal) return;
-    for (const p of PLANS) {
-      if (p.id === plan) continue;
-      const container = document.getElementById(`paypal-btn-${p.id}`);
-      if (!container) continue;
-      container.innerHTML = "";
-      void window.paypal
-        .Buttons({
-          style: { layout: "vertical", shape: "rect", label: "paypal", height: 40, tagline: false },
-          createOrder: async () => {
-            const orderId = await startCheckout(p.id);
-            // Throwing aborts the PayPal flow; onError stays quiet for this.
-            if (!orderId) throw new Error("checkout aborted");
-            return orderId;
-          },
-          onApprove: async (data) => {
-            await completeCheckout(p.id, p.name, data.orderID);
-          },
-          onCancel: () => setPaying(null),
-          onError: (err) => {
-            setPaying(null);
-            if (String(err instanceof Error ? err.message : err).includes("aborted")) return;
-            toast.error("PayPal checkout failed. Please try again.");
-          },
-        })
-        .render(container)
-        .catch((err: unknown) => {
-          console.error("[billing] paypal render failed:", err);
-        });
-    }
-  }, [checkoutReady, sdkReady, userId, plan, startCheckout, completeCheckout]);
+    if (!userId) return;
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("token");
+    if (!orderId || returnedOrder.current === orderId) return;
+    returnedOrder.current = orderId;
+    params.delete("token");
+    params.delete("PayerID");
+    params.delete("paypal");
+    const qs = params.toString();
+    window.history.replaceState({}, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+    void completeCheckout(orderId);
+  }, [userId, completeCheckout]);
 
   return (
     <div className="space-y-8">
@@ -391,17 +332,21 @@ function BillingPage() {
                 </Button>
               ) : checkoutReady ? (
                 <div className="mt-6 space-y-2">
-                  <div id={`paypal-btn-${p.id}`} />
-                  {!sdkReady && (
-                    <Button className="w-full" disabled>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading checkout…
-                    </Button>
-                  )}
-                  {paying === p.id && (
-                    <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                      <Loader2 className="h-3 w-3 animate-spin" /> Opening PayPal…
-                    </p>
-                  )}
+                  <Button
+                    className="w-full"
+                    onClick={() => void startCheckout(p.id)}
+                    disabled={paying !== null}
+                  >
+                    {paying === p.id ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Opening PayPal…
+                      </>
+                    ) : (
+                      <>
+                        Pay ${p.price} with <span className="ml-1 font-bold italic">PayPal</span>
+                      </>
+                    )}
+                  </Button>
                   <p className="text-center text-[11px] text-muted-foreground">
                     Secure checkout by PayPal · one-time payment
                   </p>

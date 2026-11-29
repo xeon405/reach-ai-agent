@@ -13,7 +13,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { amountValue, paypalPlan } from "../_shared/paypal-plans.ts";
-import { paypalConfigured, paypalEnv, paypalRequest, requestId } from "../_shared/paypal-api.ts";
+import { paypalCheckoutUrl, paypalConfigured, paypalEnv, paypalRequest, requestId } from "../_shared/paypal-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -57,6 +57,15 @@ Deno.serve(async (req) => {
   const plan = paypalPlan(body?.plan);
   if (!plan) return json({ error: "Unknown plan" }, 400);
 
+  // Where PayPal sends the buyer back after approval. Only our own origins
+  // are honored; anything else falls back to production (no open redirect).
+  const allowedOrigins = new Set(["https://out-ship.com", "https://www.out-ship.com"]);
+  const requestOrigin = req.headers.get("origin") ?? "";
+  const site =
+    allowedOrigins.has(requestOrigin) || /^http:\/\/localhost(:\d+)?$/.test(requestOrigin)
+      ? requestOrigin
+      : "https://out-ship.com";
+
   // Idempotency: a replayed create with the same key must not mint a
   // second chargeable order. The client sends a key derived from
   // (user, plan, minute bucket); we also fall back to the same shape.
@@ -75,6 +84,7 @@ Deno.serve(async (req) => {
   if (existing?.provider_order_id) {
     return json({
       order_id: existing.provider_order_id,
+      approve_url: paypalCheckoutUrl(existing.provider_order_id),
       amount_cents: existing.amount_cents,
       currency: existing.currency,
       plan: existing.plan,
@@ -103,6 +113,8 @@ Deno.serve(async (req) => {
           brand_name: "OutshipAi",
           shipping_preference: "NO_SHIPPING",
           user_action: "PAY_NOW",
+          return_url: `${site}/billing?paypal=return`,
+          cancel_url: `${site}/billing?paypal=cancel`,
         },
       }),
     });
@@ -140,6 +152,7 @@ Deno.serve(async (req) => {
 
   return json({
     order_id: order.id,
+    approve_url: paypalCheckoutUrl(order.id),
     plan: plan.id,
     amount_cents: plan.amountCents,
     currency: plan.currency,
