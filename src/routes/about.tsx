@@ -163,12 +163,7 @@ function AboutPage() {
               $37, $79 or $149 one-time
             </Link>{" "}
             depending on volume. There is no auto-renewal and nothing to cancel; your plan stays
-            active until you change it or a refund is processed. If we run it for you as a service,
-            that's priced separately and stated plainly on the{" "}
-            <Link to="/agency" className="text-primary underline underline-offset-4">
-              agency page
-            </Link>
-            . If something goes wrong, the{" "}
+            active until you change it or a refund is processed. If something goes wrong, the{" "}
             <Link to="/refunds" className="text-primary underline underline-offset-4">
               refund policy
             </Link>{" "}

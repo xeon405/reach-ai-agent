@@ -1,38 +1,70 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteHeader } from "@/components/site-header";
-import { HeartHandshake, CheckCircle2, AlertTriangle } from "lucide-react";
+import { HeartHandshake, CheckCircle2, AlertTriangle, CreditCard } from "lucide-react";
 
 export const Route = createFileRoute("/honesty")({
   head: () => ({
     meta: [
-      { title: "Honesty Charter — Our Flaws & Real Numbers | OutshipAi" },
+      { title: "Honesty Charter — What We Do & Don't Do | OutshipAi" },
       {
         name: "description",
         content:
-          "Read our complete list of current limitations before you buy. Live numbers, no fake testimonials, no exaggeration — the full truth about OutshipAi.",
+          "Exactly what OutshipAi does today, exactly what it does not do yet, and the eleven rules we hold ourselves to. No exaggeration, no fake numbers.",
       },
     ],
   }),
   component: HonestyPage,
 });
 
+/**
+ * Every line here was checked against the shipped product before this page
+ * was written. If a feature is removed, the line comes off this list — the
+ * list is a promise, not marketing.
+ */
+const CAN = [
+  "Find real businesses from public directories (OpenStreetMap and Google Maps) — we read what those listings publish, nothing private.",
+  "Write a personalised first email for each contact with AI, from your offer and your ideal-customer description.",
+  "Send from your own connected Gmail or Google Workspace address, so replies come straight to you.",
+  "Deliver into each contact's local morning, with a gradual send ramp that slows down automatically if bounce or complaint signals appear.",
+  "Follow up automatically when nobody answers.",
+  "Detect replies and draft an answer for you to review before it goes out.",
+  "Import and export CSV, and paste up to 500 contacts at once.",
+  "Test two subject lines against each other on a campaign (A/B).",
+  "Write in Arabic as well as English.",
+  "Enforce exact limits in the database, not just the interface: 50 / 200 / 500 emails per day, 250 / 1,000 / 5,000 leads, and 1 / 5 / unlimited campaigns. Your agent hard-stops at the cap — there is no overage charge, because there is no overage.",
+  "Accept payment by card or by PayPal, as a single one-time charge.",
+];
+
+const CANNOT = [
+  "We cannot guarantee your email lands in the inbox. Spam filtering belongs to the recipient's provider, not to us. We can keep your sending volume safe and screen for spam-triggering language; nobody can promise placement.",
+  "Most directory listings do not publish an email address. Our system re-visits saved businesses in the background to pick one up when it appears, but many businesses only offer a contact form. Importing your own contacts is still the fastest route.",
+  "AI-written drafts are strong but not perfect. Read the one-click replies before you send them.",
+  "Open tracking uses a standard invisible pixel, so opens are approximate. Contacts using strict privacy tools or text-only inboxes may not be counted. Replies, bounces and sentiment are tracked accurately.",
+  "Some parts of the app interior are still English-only. The marketing site and customer emails are fully bilingual.",
+  "Scheduled sending delivers into each contact's local morning; we cannot control the exact minute.",
+  "Support is handled by our team within 24 hours, occasionally a little slower across time zones.",
+  "We do not offer a done-for-you or agency service. Everything on this site is self-serve software you run yourself.",
+  "Card checkout is provided by PayPal and depends on their own risk checks. Buyers in some countries, or with cards PayPal declines, may be asked to log in to a PayPal account or may be unable to pay by card. PayPal decides this per buyer — we cannot override it.",
+  "This is a young product. Some rough edges exist. We fix reported issues fast.",
+];
+
 const CHARTER = [
   {
     rule: "We disclose our flaws before you pay",
     detail:
-      "Below is our complete list of current limitations. Read them before you buy — we would rather lose a sale than mislead a customer.",
+      "The list above is our complete current list of limitations. Read it before you buy — we would rather lose a sale than mislead a customer.",
   },
   {
     rule: "We hide nothing",
     detail:
-      "Our live statistics come straight from production data — real sends, real replies, updated continuously. If numbers look small, it's because we are young and honest, not because we rounded up.",
+      "Our live statistics come straight from production data — real sends, real replies, updated continuously. If the numbers look small, it is because we are young and honest, not because we rounded up.",
     link: { to: "/stats", label: "See the real numbers" },
   },
   {
     rule: "We never exaggerate",
     detail:
-      "Every claim on this site maps to a shipped feature you can test today. Our ROI calculator is labelled as an estimate based on typical performance — your results may be better or worse.",
+      "Every feature claim on this site maps to something you can test today. If we remove a feature, the claim comes off the site the same day. We do not promise outcomes we do not control — that is why we do not claim to beat spam filters.",
   },
   {
     rule: "We take no false oaths",
@@ -40,9 +72,14 @@ const CHARTER = [
       "No fabricated testimonials. No fake user counters. No invented press logos. No countdown timers pretending things expire. What you see is everything there is.",
   },
   {
+    rule: "We separate software from promises",
+    detail:
+      "Some things we offer are human commitments, not code: support replies within 24 hours, the onboarding call on the Agency plan, priority support, and early access to new features. We mark them as commitments because you cannot test them from a features list.",
+  },
+  {
     rule: "We honor our commitments",
     detail:
-      "Support answers within 24 hours. Paid features work as described. If we ever fail this standard, tell us and we will make it right — including refunds.",
+      "Paid features work as described. If we ever fail this standard, tell us and we will make it right — including refunds.",
     link: { to: "/terms", label: "Read our Terms" },
   },
   {
@@ -65,12 +102,7 @@ const CHARTER = [
     rule: "Your right of return is guaranteed",
     detail:
       "14-day money-back guarantee on your first payment — even without a hidden defect. Email us within 14 days of payment for a full refund; no forms, no reason needed, as long as your account is in good standing.",
-    link: { to: "/terms", label: "Refund policy" },
-  },
-  {
-    rule: "Reviews will only ever be real",
-    detail:
-      "When we add customer reviews, they will come from verified paid accounts only. We will never delete a genuine negative review, incentivise positive ones, or seed fake testimonials. Until real customers exist, we show no reviews at all.",
+    link: { to: "/refunds", label: "Refund policy" },
   },
   {
     rule: "Your data is a sacred trust",
@@ -80,34 +112,113 @@ const CHARTER = [
   },
 ];
 
-const LIMITATIONS = [
-  "Find Leads works — it pulls real businesses from public directories like Google Maps — but most of those listings do not publish an email address. Our system automatically re-visits every saved business's website in the background to pull a contact email when one is published there, so coverage keeps improving over time; even so, many businesses only offer a contact form. The fastest way to reach people today is to import your own contacts (CSV) — that takes seconds.",
-  "AI-written drafts are strong but not perfect — we recommend reading the one-click AI replies before sending them.",
-  "Open tracking uses a standard invisible pixel, so opens are approximate: contacts using strict privacy tools or text-only inboxes may not be counted. Replies, bounces and sentiment are tracked accurately.",
-  "Inbox placement depends partly on your own domain reputation. Our gradual send ramp with automatic brakes protects you, but no tool can guarantee 100% inbox delivery.",
-  "The Arabic experience currently covers the marketing site and emails to Arab customers; parts of the app interior remain English-only for now.",
-  "Support is handled by our team — we respond within 24 hours, occasionally slightly slower across time zones.",
-  "Scheduled sending delivers into each customer's local morning; exact minute-level timing cannot be controlled.",
-  "This is a young product. Some rough edges exist. We fix reported issues fast and publicly credit reporters.",
-];
-
 function HonestyPage() {
   return (
     <div className="min-h-screen bg-background">
-        <EnOnlyNotice />
+      <EnOnlyNotice />
       <SiteHeader />
 
       <section className="mx-auto max-w-3xl px-4 pb-10 pt-8 text-center">
         <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-primary shadow-glow">
           <HeartHandshake className="h-8 w-8 text-primary-foreground" />
         </div>
-        <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">Our Honesty Charter</h1>
+        <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">
+          Our Honesty Charter
+        </h1>
         <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-          Ten binding rules we hold ourselves to — written down so you can hold us to them.
+          What we do, what we do not do yet, and the eleven rules we hold ourselves to — written
+          down so you can hold us to them.
         </p>
       </section>
 
-      <section className="mx-auto max-w-3xl space-y-4 px-4 pb-16">
+      <section className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
+        {/* What we do today */}
+        <div className="rounded-2xl border border-success/30 bg-success/5 p-7">
+          <div className="flex items-center gap-3">
+            <CheckCircle2 className="h-5 w-5 text-success" />
+            <h2 className="text-lg font-semibold">What OutshipAi does today</h2>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Each line below is a shipped feature you can test minutes after signing up.
+          </p>
+          <ul className="mt-4 space-y-2.5">
+            {CAN.map((c) => (
+              <li key={c} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                <span>{c}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* What we cannot do */}
+        <div className="rounded-2xl border border-warning/40 bg-warning/5 p-7">
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="h-5 w-5 text-warning" />
+            <h2 className="text-lg font-semibold">What OutshipAi cannot do yet</h2>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Our complete list of limitations. If something here matters to you, do not buy yet.
+          </p>
+          <ul className="mt-4 space-y-2.5">
+            {CANNOT.map((l) => (
+              <li key={l} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
+                <span>{l}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Payments */}
+        <div className="rounded-2xl border border-border bg-card p-7 shadow-card">
+          <div className="flex items-center gap-3">
+            <CreditCard className="h-5 w-5 text-primary" />
+            <h2 className="text-lg font-semibold">How payment works</h2>
+          </div>
+          <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-muted-foreground">
+            <li className="flex gap-2.5">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span>
+                Payments are processed by <strong>PayPal</strong>. You can pay with a debit or
+                credit card, or with a PayPal account — whichever you prefer.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span>
+                <strong>You do not need a PayPal account</strong> to pay by card. PayPal sometimes
+                asks a buyer to sign in anyway, based on its own risk checks — that decision is
+                theirs, not ours, and we cannot override it.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span>
+                We never see or store your card number. It is entered on PayPal's own page, and
+                their PCI-DSS compliance covers it.
+              </span>
+            </li>
+            <li className="flex gap-2.5">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+              <span>
+                Every plan is a <strong>single one-time charge</strong>. There is no subscription,
+                no auto-renewal and nothing to cancel.
+              </span>
+            </li>
+          </ul>
+        </div>
+
+        {/* The rules */}
+        <div className="pt-4 text-center">
+          <h2 className="font-display text-2xl font-black tracking-tight">
+            Eleven binding rules
+          </h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Written down so you can hold us to them.
+          </p>
+        </div>
+
         {CHARTER.map((c, i) => (
           <div key={c.rule} className="rounded-2xl border border-border bg-card p-6 shadow-card">
             <div className="flex items-start gap-4">
@@ -115,10 +226,15 @@ function HonestyPage() {
                 <CheckCircle2 className="h-4 w-4 text-success" />
               </div>
               <div className="min-w-0">
-                <h2 className="font-semibold">{i + 1}. {c.rule}</h2>
+                <h3 className="font-semibold">
+                  {i + 1}. {c.rule}
+                </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.detail}</p>
                 {c.link && (
-                  <Link to={c.link.to} className="mt-2 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80">
+                  <Link
+                    to={c.link.to}
+                    className="mt-2 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
+                  >
                     {c.link.label} →
                   </Link>
                 )}
@@ -127,26 +243,20 @@ function HonestyPage() {
           </div>
         ))}
 
-        <div className="rounded-2xl border border-warning/40 bg-warning/5 p-7">
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-warning" />
-            <h2 className="text-lg font-semibold">Full defect disclosure — what we can't do yet</h2>
-          </div>
-          <ul className="mt-4 space-y-2.5">
-            {LIMITATIONS.map((l) => (
-              <li key={l} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
-                <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
-                {l}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-5 border-t border-warning/20 pt-4 text-xs text-muted-foreground">
-            This page is updated whenever a limitation is fixed or discovered. Last update: October 2026.
-          </p>
-        </div>
+        <p className="pt-2 text-center text-xs text-muted-foreground">
+          This page is updated whenever a limitation is fixed or discovered. Last update: November
+          2026.
+        </p>
 
         <p className="pt-2 text-center text-xs text-muted-foreground">
-          Found us falling short of any rule? <a href="mailto:outshipai@gmail.com?subject=Falling%20short%20of%20the%20Charter" className="underline hover:text-foreground">contact our team</a> and we will make it right.
+          Found us falling short of any rule?{" "}
+          <a
+            href="mailto:outshipai@gmail.com?subject=Falling%20short%20of%20the%20Charter"
+            className="underline hover:text-foreground"
+          >
+            contact our team
+          </a>{" "}
+          and we will make it right.
         </p>
       </section>
     </div>

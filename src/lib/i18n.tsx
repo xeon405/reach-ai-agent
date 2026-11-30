@@ -57,7 +57,7 @@ const DICT: Record<string, { en: string; ar: string }> = {
   perk_ai: { en: "AI finds & writes everything", ar: "الذكاء الاصطناعي يجد ويكتب كل شيء" },
   perk_fu: { en: "Automatic follow-ups", ar: "متابعات تلقائية" },
   perk_warm: { en: "Keeps your sending safe at the start", ar: "يحمي إرسالك في البداية" },
-  perk_spam: { en: "Stops emails landing in spam", ar: "يمنع وصول رسائلك إلى البريد المزعج" },
+  perk_spam: { en: "Checks for spam-triggering words before sending", ar: "يفحص الكلمات التي تسبب البريد المزعج قبل الإرسال" },
   perk_5camp: { en: "5 campaigns at a time", ar: "5 حملات في كل مرة" },
   perk_reply: { en: "Spots replies and writes the answer for you", ar: "يكتشف الردود ويكتب الرد نيابة عنك" },
   perk_tz: { en: "Sends at the right local time", ar: "يرسل في التوقيت المحلي المناسب" },

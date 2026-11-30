@@ -71,8 +71,6 @@ function StatsPage() {
       <footer className="border-t border-border/50 py-6 text-center text-xs text-muted-foreground">
         <Link to="/" className="hover:text-foreground">Home</Link>
         {" · "}
-        <a href="/tools" className="hover:text-foreground">Free tools</a>
-        {" · "}
         <a href="/terms" className="hover:text-foreground">Terms</a>
         {" · "}
         <a href="/privacy" className="hover:text-foreground">Privacy</a>

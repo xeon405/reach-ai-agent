@@ -783,8 +783,6 @@ function Landing() {
             </FooterCol>
             <FooterCol title="Company">
               <Link to="/about" className="nav-link hover:text-foreground">About</Link>
-              <Link to="/agency" className="nav-link hover:text-foreground">{t("nav_hire")}</Link>
-              <Link to="/tools" className="nav-link hover:text-foreground">Free tools</Link>
               <Link to="/stats" className="nav-link hover:text-foreground">Live stats</Link>
               <Link to="/status" className="nav-link hover:text-foreground">{t("footer_status")}</Link>
               <Link to="/honesty" className="nav-link hover:text-foreground">Honesty</Link>

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { useState } from "react";
 import { Check, Copy, Loader2, MailCheck, Sparkles, X } from "lucide-react";
@@ -9,6 +9,11 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/tools")({
+  // Retired: the free tools are no longer part of the public site. The 301 in
+  // vercel.json catches direct hits; this covers in-app links.
+  beforeLoad: () => {
+    throw redirect({ to: "/" });
+  },
   head: () => ({
     meta: [
       { title: "Free Email Tools — Validate Lists & Generate Subject Lines | OutshipAi" },

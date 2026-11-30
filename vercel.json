@@ -2,6 +2,12 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "dist/client",
+  "redirects": [
+    { "source": "/agency", "destination": "/", "permanent": true },
+    { "source": "/agency/(.*)", "destination": "/", "permanent": true },
+    { "source": "/tools", "destination": "/", "permanent": true },
+    { "source": "/tools/(.*)", "destination": "/", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

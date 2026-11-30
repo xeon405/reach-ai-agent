@@ -6,7 +6,6 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
  *  router then hydrates it normally. */
 const PUBLIC_PAGES = [
   "/about",
-  "/agency",
   "/demo",
   "/developers",
   "/honesty",
@@ -16,7 +15,6 @@ const PUBLIC_PAGES = [
   "/stats",
   "/status",
   "/terms",
-  "/tools",
 ];
 
 export default defineConfig({
