@@ -109,6 +109,21 @@ Deno.serve(async (req) => {
             amount: { currency_code: plan.currency, value: amountValue(plan.amountCents) },
           },
         ],
+        // Cards first: GUEST_CHECKOUT asks PayPal to open its card form as the
+        // landing view instead of the "log in to PayPal" box, so a buyer with
+        // no PayPal account can pay straight away. `landing_page` moved from
+        // application_context to payment_source.paypal.experience_context
+        // (PayPal deprecated the old location), so it is set there.
+        //
+        // This is a preference, not a guarantee: PayPal still decides per buyer
+        // (country, risk, cookies). See the Honesty Charter.
+        payment_source: {
+          paypal: {
+            experience_context: {
+              landing_page: "GUEST_CHECKOUT",
+            },
+          },
+        },
         application_context: {
           brand_name: "OutshipAi",
           shipping_preference: "NO_SHIPPING",

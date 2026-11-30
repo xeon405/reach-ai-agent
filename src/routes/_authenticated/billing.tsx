@@ -30,6 +30,8 @@ const PLANS = [
       "Gmail integration",
       "Auto follow-ups (day 3)",
       "Personalized AI emails",
+      "Reply detection & alerts",
+      "A/B subject testing",
       "CSV import & export",
       "Email support",
     ],
@@ -41,11 +43,11 @@ const PLANS = [
     badge: "Most Popular",
     features: [
       "Everything in Starter",
-      "5x daily sending limit",
-      "AI Lead Finder (open directories)",
-      "Reply detection & alerts",
-      "CSV import & export",
-      "Chat support",
+      "4x daily sending limit (200/day)",
+      "4x lead capacity (1,000)",
+      "5 campaigns at a time",
+      "Arabic email writing",
+      "Priority email support",
     ],
     popular: true,
   },
@@ -343,13 +345,12 @@ function BillingPage() {
                       </>
                     ) : (
                       <>
-                        Pay ${p.price} with{" "}
-                        <span className="font-bold italic">PayPal</span>
+                        Pay ${p.price} — card or PayPal
                       </>
                     )}
                   </Button>
                   <p className="text-center text-[11px] text-muted-foreground">
-                    Secure checkout by PayPal · one-time payment
+                    Any major card or PayPal · no account needed · one-time
                   </p>
                 </div>
               ) : (
