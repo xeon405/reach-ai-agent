@@ -198,7 +198,16 @@ Deno.serve(async (req) => {
       plan: plan.id,
       amount_cents: payment.amount_cents,
       currency: payment.currency,
-      payload: { provider: "paypal", paypal_capture_id: captureId, paypal_order_id: orderId },
+      payload: {
+        provider: "paypal",
+        paypal_capture_id: captureId,
+        paypal_order_id: orderId,
+        // Same payer record as paypal-capture-order: whichever path settles
+        // the payment first must leave the country behind for tax evidence.
+        payer_country: resource?.payer?.address?.country_code ?? null,
+        payer_email: resource?.payer?.email_address ?? null,
+        payer_id: resource?.payer?.payer_id ?? null,
+      },
     });
     await audit("billing.plan_granted", { plan: plan.id, provider: "paypal", capture_id: captureId });
     return json({ ok: true, plan: plan.id, order_id: orderId });

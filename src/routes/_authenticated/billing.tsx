@@ -307,7 +307,7 @@ function BillingPage() {
                 <h3 className="text-lg font-semibold">{p.name}</h3>
                 <div className="mt-2 flex items-end gap-1">
                   <span className="text-4xl font-bold">${p.price}</span>
-                  <span className="text-base text-muted-foreground mb-1">one-time</span>
+                  <span className="text-base text-muted-foreground mb-1">USD · one-time</span>
                 </div>
                 <p className="mt-1 text-sm text-primary font-medium">
                   {planSummary(p.id as PlanId)}
@@ -350,6 +350,9 @@ function BillingPage() {
                   </Button>
                   <p className="text-center text-[11px] text-muted-foreground">
                     Any major card or PayPal · no account needed · one-time
+                  </p>
+                  <p className="text-center text-[11px] text-muted-foreground">
+                    Charged in USD. Your bank may add a conversion fee.
                   </p>
                 </div>
               ) : (

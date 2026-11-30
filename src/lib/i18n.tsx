@@ -31,7 +31,7 @@ const DICT: Record<string, { en: string; ar: string }> = {
   badge_support: { en: "✅ Human support within 24h", ar: "✅ دعم بشري خلال 24 ساعة" },
   security_link: { en: "🔒 See exactly how we protect your Gmail account", ar: "🔒 تعرّف على كيف نحمي حساب Gmail الخاص بك" },
   plan_popular: { en: "Most popular", ar: "الأكثر شيوعاً" },
-  per_month: { en: "one-time", ar: "دفعة واحدة" },
+  per_month: { en: "USD · one-time", ar: "USD · دفعة واحدة" },
   start_free: { en: "Start free", ar: "ابدأ مجاناً" },
   // Founder note
   founder_quote: {

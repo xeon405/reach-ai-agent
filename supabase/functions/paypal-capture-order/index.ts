@@ -33,6 +33,15 @@ interface CaptureEntity {
   amount?: { value?: string; currency_code?: string };
 }
 
+/** The payer block PayPal returns with a captured order. We keep the country
+ *  and the PayPal email on the event so an international sale is traceable
+ *  without a schema change: that is the record a VAT/GST filing asks for. */
+interface PayerEntity {
+  email_address?: string;
+  payer_id?: string;
+  address?: { country_code?: string };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -83,6 +92,7 @@ Deno.serve(async (req) => {
   }
 
   let captured: CaptureEntity | null = null;
+  let payer: PayerEntity | null = null;
   try {
     const res = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
       method: "POST",
@@ -101,6 +111,7 @@ Deno.serve(async (req) => {
       }
       const order = await detail.json();
       captured = order?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
+      payer = order?.payer ?? null;
       if (!captured) return json({ error: "Payment could not be confirmed" }, 502);
     } else if (!res.ok) {
       const text = await res.text();
@@ -118,6 +129,7 @@ Deno.serve(async (req) => {
     } else {
       const order = await res.json();
       captured = order?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
+      payer = order?.payer ?? null;
     }
   } catch (e) {
     console.error("[paypal-capture-order] fetch failed:", e instanceof Error ? e.message : e);
@@ -171,7 +183,17 @@ Deno.serve(async (req) => {
     plan: plan.id,
     amount_cents: payment.amount_cents,
     currency: payment.currency,
-    payload: { provider: "paypal", paypal_capture_id: captured.id, paypal_order_id: orderId },
+    payload: {
+      provider: "paypal",
+      paypal_capture_id: captured.id,
+      paypal_order_id: orderId,
+      // Where the money came from. Kept per payment because an international
+      // sale has to be attributable to a country for tax and for chargeback
+      // evidence, and PayPal is the only party that knows it.
+      payer_country: payer?.address?.country_code ?? null,
+      payer_email: payer?.email_address ?? null,
+      payer_id: payer?.payer_id ?? null,
+    },
   });
   await insertAudit(admin as any, {
     user_id: userId,
