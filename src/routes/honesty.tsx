@@ -74,7 +74,7 @@ const CHARTER = [
   {
     rule: "We separate software from promises",
     detail:
-      "Some things we offer are human commitments, not code: support replies within 24 hours, the onboarding call on the Agency plan, priority support, and early access to new features. We mark them as commitments because you cannot test them from a features list.",
+      "Some things we offer are human commitments, not code: support replies within 24 hours, the onboarding call on the Agency plan, and priority support. We mark them as commitments because you cannot test them from a features list.",
   },
   {
     rule: "We honor our commitments",
@@ -83,9 +83,9 @@ const CHARTER = [
     link: { to: "/terms", label: "Read our Terms" },
   },
   {
-    rule: "We pay for our mistakes",
+    rule: "We fix what we get wrong",
     detail:
-      "If you report a genuine flaw at any time — a feature that does not work as described, or a limitation we failed to disclose — we fix it and send you $1 as a thank-you. There is no time limit on reporting. We call it exactly what it is: a thank-you for a useful report, not a refund. The 14-day money-back guarantee is separate and unaffected.",
+      "If you find something broken or misdescribed — a feature that does not work as described, or a limitation we failed to list — tell us at any time. There is no time limit on reporting. We confirm it, fix it as soon as we can, and say publicly that we got it wrong. The 14-day money-back guarantee is separate and unaffected.",
     link: { to: "/refunds", label: "Refund policy" },
   },
   {

@@ -259,20 +259,32 @@ const plans = [
     nameKey: "plan_starter",
     price: 37,
     capKey: "cap_starter",
-    perkKeys: ["perk_ai","perk_fu","perk_warm","perk_spam"],
+    perkKeys: ["perk_all_core", "perk_reply_ab", "perk_arabic", "perk_tz", "perk_spam"],
   },
   {
     nameKey: "plan_growth",
     price: 79,
     capKey: "cap_growth",
-    perkKeys: ["perk_ai","perk_5camp","perk_reply","perk_ab","perk_tz"],
+    perkKeys: [
+      "perk_every_starter",
+      "perk_4x_send",
+      "perk_4x_leads",
+      "perk_5camp",
+      "perk_priority_support",
+    ],
     featured: true,
   },
   {
     nameKey: "plan_agency",
     price: 149,
     capKey: "cap_agency",
-    perkKeys: ["perk_unlim","perk_arabic","perk_bulk","perk_auto","badge_support"],
+    perkKeys: [
+      "perk_every_growth",
+      "perk_2_5x_send",
+      "perk_5x_leads",
+      "perk_unlim",
+      "perk_onboarding",
+    ],
   },
 ];
 
