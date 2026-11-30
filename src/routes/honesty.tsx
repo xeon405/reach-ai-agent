@@ -83,6 +83,12 @@ const CHARTER = [
     link: { to: "/terms", label: "Read our Terms" },
   },
   {
+    rule: "We pay for our mistakes",
+    detail:
+      "If you report a genuine flaw at any time — a feature that does not work as described, or a limitation we failed to disclose — we fix it and send you $1 as a thank-you. There is no time limit on reporting. We call it exactly what it is: a thank-you for a useful report, not a refund. The 14-day money-back guarantee is separate and unaffected.",
+    link: { to: "/refunds", label: "Refund policy" },
+  },
+  {
     rule: "We give exact measures",
     detail:
       "Every plan states its exact daily email cap; the free plan also states its 50-email lifetime cap. Your agent hard-stops at the limit — you will never be silently throttled or surprised with overage charges.",
@@ -126,7 +132,7 @@ function HonestyPage() {
           Our Honesty Charter
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-          What we do, what we do not do yet, and the eleven rules we hold ourselves to — written
+          What we do, what we do not do yet, and the twelve rules we hold ourselves to — written
           down so you can hold us to them.
         </p>
       </section>
@@ -212,7 +218,7 @@ function HonestyPage() {
         {/* The rules */}
         <div className="pt-4 text-center">
           <h2 className="font-display text-2xl font-black tracking-tight">
-            Eleven binding rules
+            Twelve binding rules
           </h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Written down so you can hold us to them.

@@ -105,7 +105,7 @@ function Terms() {
 
           <section>
             <h2 className="text-lg font-semibold">9. Refund Policy (Right of Return)</h2>
-            <p className="mt-2">Every paid plan includes a <strong>14-day money-back guarantee on your first payment</strong> — no forms and no reason needed. To request a refund, email support within 14 days of your payment and it will be processed in full on an account in good standing (not suspended for spam or abuse). Additionally, if a hidden defect is discovered that we cannot fix promptly, you are entitled to a full refund of your most recent payment at any point.</p>
+            <p className="mt-2">Every paid plan includes a <strong>14-day money-back guarantee on your first payment</strong> — no forms and no reason needed. To request a refund, email support within 14 days of your payment and it will be processed in full on an account in good standing (not suspended for spam or abuse). Separately, if you report a genuine flaw at any time — a feature that does not work as described, or a limitation we failed to disclose — we will fix it and send you <strong>$1</strong> as a thank-you. That thank-you is not a refund and does not extend or replace the 14-day window; it also does not affect any statutory right you may have.</p>
           </section>
 
           <section>

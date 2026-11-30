@@ -10,7 +10,7 @@ export const Route = createFileRoute("/refunds")({
       {
         name: "description",
         content:
-          "If you're not happy, you get your money back. 14-day money-back guarantee on your first payment, plus a hidden-defect guarantee anytime.",
+          "If you're not happy, you get your money back. 14-day money-back guarantee on your first payment, plus a $1 thank-you for reporting a genuine flaw at any time.",
       },
     ],
   }),
@@ -47,13 +47,17 @@ function RefundsPage() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
-          <h2 className="font-semibold">Hidden-defect guarantee (anytime)</h2>
+          <h2 className="font-semibold">Found a real flaw? We pay you $1</h2>
           <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-            If a flaw exists that we failed to disclose — a feature that doesn't work as described,
-            a limitation not listed on our{" "}
-            <Link to="/honesty" className="text-primary underline underline-offset-4">Honesty Charter</Link> —
-            you are entitled to a <strong>full refund of your most recent payment at any point</strong>,
-            even beyond the 14-day window. What we know, you know; what we missed, we pay for.
+            If you find something genuinely broken or misdescribed — a feature that doesn't work as
+            described, a limit we didn't list — tell us{" "}
+            <strong>at any time, with no time limit</strong>. If it's real, we fix it and send you{" "}
+            <strong>$1</strong> as a thank-you.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Be clear about what this is: a thank-you for a useful report, not a refund. It does not
+            replace the 14-day money-back guarantee above, and it does not take away any right you
+            already have under consumer law.
           </p>
         </div>
 
