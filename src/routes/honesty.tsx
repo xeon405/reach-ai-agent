@@ -42,7 +42,7 @@ const CANNOT = [
   "AI-written drafts are strong but not perfect. Read the one-click replies before you send them.",
   "Open tracking uses a standard invisible pixel, so opens are approximate. Contacts using strict privacy tools or text-only inboxes may not be counted. Replies, bounces and sentiment are tracked accurately.",
   "Some parts of the app interior are still English-only. The marketing site and customer emails are fully bilingual.",
-  "Scheduled sending delivers into each contact's local morning; we cannot control the exact minute.",
+  "Scheduled sending delivers into each contact's local morning, worked out from the country stored on the lead. A country with several time zones gets one window, chosen so nobody is emailed before 8am, and a lead with no country is sent 8–11am UTC. We cannot control the exact minute.",
   "Support is handled by our team within 24 hours, occasionally a little slower across time zones.",
   "We do not offer a done-for-you or agency service. Everything on this site is self-serve software you run yourself.",
   "Card checkout is provided by PayPal and depends on their own risk checks. Buyers in some countries, or with cards PayPal declines, may be asked to log in to a PayPal account or may be unable to pay by card. PayPal decides this per buyer — we cannot override it.",
