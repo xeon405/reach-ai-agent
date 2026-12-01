@@ -167,11 +167,11 @@ const faqs = [
   },
   {
     q: "How much does it cost?",
-    a: "Free gives you 50 emails in total — no card, no expiry, up to 10 a day. Paid plans are $37, $79, or $149 one-time depending on volume. One account connects one Gmail address. There is no auto-renewal and nothing to cancel; your plan stays active until you change it or a refund is processed.",
+    a: "Free gives you 100 emails in total — no card, no expiry, up to 15 a day. Paid plans are $37, $79, or $149 one-time depending on volume. One account connects one Gmail address. There is no auto-renewal and nothing to cancel; your plan stays active until you change it or a refund is processed.",
   },
   {
-    q: "Why is the free plan 50 emails instead of unlimited?",
-    a: "Because unlimited free sending is what spammers use, and their bad sending gets every other customer's mail filtered. 50 emails is enough to get real replies if the offer is right. When you need more, that's the point at which paying makes sense.",
+    q: "Why is the free plan 100 emails instead of unlimited?",
+    a: "Because unlimited free sending is what spammers use, and their bad sending gets every other customer's mail filtered. 100 emails is a full campaign with follow-ups — enough to get real replies if the offer is right. When you need more, that's the point at which paying makes sense.",
   },
   {
     q: "Why do you ask for my business name and address?",

@@ -53,7 +53,7 @@ const RUNTIME_MS = 50_000;
 const MAX_ATTEMPTS = 4;
 
 const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
-  free: { dailyEmails: 10 },
+  free: { dailyEmails: 15 },
   starter: { dailyEmails: 50 },
   growth: { dailyEmails: 200 },
   agency: { dailyEmails: 500 },

@@ -18,7 +18,7 @@ export interface PlanLimits {
  * Keep both in sync.
  */
 export const PLAN_LIMITS: Record<PlanId, PlanLimits> = {
-  free: { dailyEmails: 10, lifetimeEmails: 50, leads: 25, campaigns: 1 },
+  free: { dailyEmails: 15, lifetimeEmails: 100, leads: 25, campaigns: 1 },
   starter: { dailyEmails: 50, lifetimeEmails: null, leads: 250, campaigns: 1 },
   growth: { dailyEmails: 200, lifetimeEmails: null, leads: 1000, campaigns: 5 },
   agency: { dailyEmails: 500, lifetimeEmails: null, leads: 5000, campaigns: null },

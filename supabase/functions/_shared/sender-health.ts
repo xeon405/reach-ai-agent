@@ -104,9 +104,19 @@ export interface CapProfile {
   gmail_account_type?: string | null;
 }
 
+/**
+ * Emails a freshly connected mailbox may send on its first day.
+ *
+ * 15, not 5: a new Gmail's own ceiling is 500/day, and 15 is still far inside
+ * what a mailbox can absorb without being flagged. The ramp exists to stop a
+ * burst, not to make the first day feel broken — at 5/day a new customer
+ * cannot even test their own campaign.
+ */
+export const WARM_START = 15;
+
 /** Warm ramp value BEFORE health feedback (the ceiling a healthy sender can reach). */
 export function warmCap(planDaily: number, daysWarm: number, ceiling: number): number {
-  return Math.min(planDaily, 5 + daysWarm * 5, ceiling);
+  return Math.min(planDaily, WARM_START + daysWarm * 5, ceiling);
 }
 
 /**

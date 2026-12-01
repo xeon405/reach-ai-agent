@@ -103,7 +103,7 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Danger zone: delete account (permanent, removes all data).
 
 ### Billing (/billing)
-- Free plan: $0 — 10 emails/day, 50 emails total, 25 stored contacts max, 1 active campaign.
+- Free plan: $0 — 15 emails/day, 100 emails total, 25 stored contacts max, 1 active campaign.
 - Starter: $37 — 50 emails/day, 250 contacts, 1 active campaign.
 - Growth: $79 — 200 emails/day, 1000 contacts, 5 active campaigns.
 - Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns.
@@ -158,14 +158,14 @@ Q: "How do I start?" / "What do I do first?"
 A: Three steps: (1) Go to Settings → Connect Gmail and sign in with Google. (2) Go to Contacts → Find Leads with AI → pick a niche and country → Find Leads → select the businesses → Add to Campaign. (3) Go to Campaigns → Review → Preview the AI-written email → Launch. Your first emails go out within minutes.
 
 Q: "How many emails can I send?"
-A: These are DAILY caps, not monthly. Free: 10 emails/day and 50 emails total. Starter ($37): 50 emails/day. Growth ($79): 200 emails/day. Agency ($149): 500 emails/day. The system also enforces safe sending limits to protect your Gmail reputation. Use the ACCOUNT CONTEXT to cite their actual usage when relevant.
+A: These are DAILY caps, not monthly. Free: 15 emails/day and 100 emails total. Starter ($37): 50 emails/day. Growth ($79): 200 emails/day. Agency ($149): 500 emails/day. The system also enforces safe sending limits to protect your Gmail reputation. Use the ACCOUNT CONTEXT to cite their actual usage when relevant.
 
 ### Sending Issues
 Q: "Why aren't my emails sending?"
 A: Check these: (1) Gmail must be connected in Settings (look for the green "Connected" badge). (2) Campaign must be Active (not paused). (3) Daily safe limit may be reached — it resets next day. (4) Check your plan's email limit in Billing. Use the ACCOUNT CONTEXT to confirm their actual today/total counts when helpful.
 
 Q: "Emails going to spam?"
-A: Common fixes: (1) Start with 5-10 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) Avoid ALL-CAPS subject lines. (4) Use your real name in the signature. (5) Add a booking link instead of multiple links. (6) Make sure your Gmail account is aged (not brand new).
+A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) Avoid ALL-CAPS subject lines. (4) Use your real name in the signature. (5) Add a booking link instead of multiple links. (6) Make sure your Gmail account is aged (not brand new).
 
 Q: "Can I edit the AI email?"
 A: The AI writes each email from your offer, tone and contact facts. You can preview it in Campaigns → Review → Preview. To change the wording it starts from, update your offer in Settings and your tone in Campaign Edit.
@@ -193,7 +193,7 @@ A: When you click "Connect Gmail", Google's official login page opens. You sign 
 
 ### Billing
 Q: "What are the pricing plans?"
-A: Free: $0 — 10 emails/day, 50 emails total, 25 contacts, 1 campaign. Starter: $37 — 50 emails/day, 250 contacts, 1 campaign. Growth: $79 — 200 emails/day, 1000 contacts, 5 campaigns. Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns. Each is a one-time payment, never auto-renewed. Paid checkout is currently closed while payments are being verified, so the buy buttons are hidden — start free, or email outshipai@gmail.com to ask about a paid plan.
+A: Free: $0 — 15 emails/day, 100 emails total, 25 contacts, 1 campaign. Starter: $37 — 50 emails/day, 250 contacts, 1 campaign. Growth: $79 — 200 emails/day, 1000 contacts, 5 campaigns. Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns. Each is a one-time payment, never auto-renewed. Paid checkout is currently closed while payments are being verified, so the buy buttons are hidden — start free, or email outshipai@gmail.com to ask about a paid plan.
 
 Q: "Can I upgrade or downgrade?"
 A: There is no self-serve checkout right now. Email outshipai@gmail.com and a human will help; a paid upgrade takes effect once payment is confirmed. There is no self-serve downgrade. Payments are one-time and never auto-renew, so you will not be charged again automatically.

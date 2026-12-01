@@ -12,7 +12,7 @@ const corsHeaders = {
 };
 
 const PLAN_DAILY: Record<string, number> = {
-  free: 10,
+  free: 15,
   starter: 50,
   growth: 200,
   agency: 500,

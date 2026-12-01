@@ -308,7 +308,7 @@ function AdminPage() {
           {data.clusters.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No device or IP is shared between accounts yet. Anyone with many accounts is using a
-              different device or network each time — the 50-email cap is what limits them.
+              different device or network each time — the 100-email cap is what limits them.
             </p>
           ) : (
             <div className="space-y-3">

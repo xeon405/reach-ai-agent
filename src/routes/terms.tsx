@@ -110,7 +110,7 @@ function Terms() {
 
           <section>
             <h2 className="text-lg font-semibold">10. Honest Pricing &amp; Exact Limits</h2>
-            <p className="mt-2">The price displayed for each plan is the complete one-time price — there are no hidden fees, no overage charges, and no automatic renewal. Each plan states its exact daily email caps; the free plan also has a 50-email lifetime cap. The sending agent hard-stops at those limits. We do not use artificial scarcity, fake discounts, or invented urgency in any of our marketing.</p>
+            <p className="mt-2">The price displayed for each plan is the complete one-time price — there are no hidden fees, no overage charges, and no automatic renewal. Each plan states its exact daily email caps; the free plan also has a 100-email lifetime cap. The sending agent hard-stops at those limits. We do not use artificial scarcity, fake discounts, or invented urgency in any of our marketing.</p>
           </section>
 
           <section>

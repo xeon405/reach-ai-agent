@@ -139,7 +139,7 @@ export function SendingHealthCard() {
                   ? "No plan cap on this account. The limit shown is your Gmail account's own daily ceiling — Google enforces it and blocks the mailbox past it."
                   : health.measured
                     ? `Last measured ${new Date(health.lastMeasuredAt ?? "").toLocaleDateString()}. Above 3% bounces or 1% unsubscribes, the brakes cut the cap.`
-                    : "We start at 5 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
+                    : "We start at 15 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
             </span>
           </div>
         </>

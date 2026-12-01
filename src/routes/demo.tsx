@@ -198,7 +198,7 @@ function DemoPage() {
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center">
               <p className="text-sm font-medium">This is the part most tools skip: proof.</p>
               <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-                Start free with 50 emails, 10 a day. Connect Gmail, add your brand and street address, and every draft
+                Start free with 100 emails, 15 a day. Connect Gmail, add your brand and street address, and every draft
                 you review shows the same proof you just saw.
               </p>
               <Link to="/auth" className="mt-4 inline-flex">

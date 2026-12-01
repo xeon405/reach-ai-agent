@@ -3,6 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { COUNTRY_ISO } from "../_shared/osm.ts";
 import { insertAudit } from "../_shared/audit.ts";
+import { WARM_START } from "../_shared/sender-health.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
 import { shouldHoldForReview } from "../_shared/review-mode.ts";
 import { getKillSwitch } from "../_shared/intelligence-reads.ts";
@@ -15,7 +16,7 @@ const corsHeaders = {
 const BATCH_SIZE = 40;
 
 const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
-  free: { dailyEmails: 10 },
+  free: { dailyEmails: 15 },
   starter: { dailyEmails: 50 },
   growth: { dailyEmails: 200 },
   agency: { dailyEmails: 500 },
@@ -108,7 +109,7 @@ Deno.serve(async (req) => {
     ).data;
     const dailyCap = capExempt
       ? gmailCeiling
-      : Math.min(limits.dailyEmails, 5 + daysWarm * 5);
+      : Math.min(limits.dailyEmails, WARM_START + daysWarm * 5);
     const today = new Date().toISOString().split("T")[0];
     const sentTodayBase = profile.emails_sent_date === today ? (profile.emails_sent_today ?? 0) : 0;
     const remainingToday = dailyCap - sentTodayBase;

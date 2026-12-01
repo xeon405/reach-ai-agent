@@ -37,6 +37,16 @@ export const AI_METER_MAX_AGE_MS = 10 * 60 * 1000;
  *  ledger) => metering is degraded => conserve (§6.6). */
 export const AI_DRIFT_TOL_AHEAD = Number(Deno.env.get("AI_DRIFT_TOL_AHEAD") ?? "0.004");
 
+/**
+ * Plan caps used ONLY to size the AI pool (cap × AI_ALLOWANCE_PER_SEND).
+ *
+ * Deliberately left at the conservative 10 for free even though the free plan
+ * now allows 15/day: the pool is an allowance with ~3.4x headroom over the
+ * measured $0.00047/email, so $0.016/day still covers 15 real emails (~$0.007).
+ * Raising it would force a redeploy of every importer of this module for no
+ * behavioural gain, and an undersized pool fails closed, which is the safe
+ * direction for a cost guard.
+ */
 export const PLAN_EMAIL_CAPS: Record<string, number> = {
   free: 10,
   starter: 50,

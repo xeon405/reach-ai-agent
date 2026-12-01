@@ -174,7 +174,7 @@ function AboutPage() {
             — the limit exists so one plan can't be split across several mailboxes.
           </p>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Free is <strong className="text-foreground">50 emails in total</strong>, up to 10 a day,
+            Free is <strong className="text-foreground">100 emails in total</strong>, up to 15 a day,
             with no card and no expiry. It is finite on purpose: unlimited free sending is what
             spammers use, and their reputation damage follows every other customer's mail into the
             spam folder. We also allow one free trial per business, so a second account claiming the

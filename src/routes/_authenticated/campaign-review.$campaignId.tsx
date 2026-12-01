@@ -42,7 +42,7 @@ type Profile = {
   emails_sent_today: number | null; emails_sent_date: string | null;
 };
 
-const PLAN_LIMITS: Record<string, number> = { free: 10, starter: 50, growth: 200, agency: 500 };
+const PLAN_LIMITS: Record<string, number> = { free: 15, starter: 50, growth: 200, agency: 500 };
 
 function CampaignReviewPage() {
   const { campaignId } = Route.useParams();

@@ -26,7 +26,7 @@ import { effectivePlan } from "../_shared/effective-plan.ts";
 import { warmCap, computeHealthUpdate, measureRates, BRAKES } from "../_shared/sender-health.ts";
 
 const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
-  free: { dailyEmails: 10 },
+  free: { dailyEmails: 15 },
   starter: { dailyEmails: 50 },
   growth: { dailyEmails: 200 },
   agency: { dailyEmails: 500 },
