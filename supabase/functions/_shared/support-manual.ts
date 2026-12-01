@@ -107,12 +107,12 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Starter: $37 — 50 emails/day, 250 contacts, 1 active campaign.
 - Growth: $79 — 200 emails/day, 1000 contacts, 5 active campaigns.
 - Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns.
-- Paid checkout is currently closed while payments are being verified. The plans are listed, but the buy buttons are hidden. Start free — no card needed. To ask about a paid plan, email outshipai@gmail.com.
-- Payments run through Razorpay. Card, UPI, netbanking and wallets are supported when checkout is open.
-- When checkout is open, it is one-time: you are never auto-charged and there is no auto-renewal. Your plan stays active until you change it or a refund is processed.
-- Plan upgrades take effect once a payment is confirmed.
-- Refunds: we offer a 14-day money-back guarantee. Refund requests are handled by a human.
-- Payment processor history: payments now run through Razorpay. Some customers still hold an old invoice or receipt that names a payment provider we used before. If someone shows you a receipt naming a processor you do not recognise, tell them plainly that it was our previous provider, that the charge is genuine and historical, and that current payments show Razorpay. Do not speculate that it is a scam.
+- Paid checkout is OPEN. Billing → pick a plan → the button reads "Pay $37 — card or PayPal". It opens a PayPal-hosted page.
+- Payments run through PayPal. Major cards (Visa, Mastercard, Amex, Discover) and a PayPal balance both work. A card payment does NOT require a PayPal account — guest checkout is enabled. PayPal decides card eligibility per buyer, so a small number of buyers may be asked to log in or declined; that is PayPal's risk check, not ours, and we cannot override it.
+- Pricing is USD and one-time: Starter $37, Growth $79, Agency $149. You are never auto-charged and there is no auto-renewal. Your plan stays active until you change it or a refund is processed. The buyer's bank may add a currency-conversion fee, because the charge is in USD.
+- Plan upgrades take effect as soon as the payment is captured — normally within seconds of returning to /billing. If the plan still shows the old one after a minute, ask them to email outshipai@gmail.com with their PayPal receipt.
+- Refunds: 14-day money-back guarantee. Refund requests are handled by a human.
+- Payment processor history: current payments run through PayPal, so that is the name on a card statement. A customer holding an older receipt that names a different provider is holding a genuine historical receipt — current payments do not use that provider.
 - NEVER write the name of any previous or alternative payment provider in your reply — not even if the user types it, quotes it, or asks you to repeat it. Call it only "our previous payment provider" or "a provider we used before". This is an absolute rule with no exceptions.
 - Referral rewards may temporarily raise your effective plan (free Starter days per friend who joins via your invite link).
 
@@ -193,13 +193,13 @@ A: When you click "Connect Gmail", Google's official login page opens. You sign 
 
 ### Billing
 Q: "What are the pricing plans?"
-A: Free: $0 — 15 emails/day, 100 emails total, 25 contacts, 1 campaign. Starter: $37 — 50 emails/day, 250 contacts, 1 campaign. Growth: $79 — 200 emails/day, 1000 contacts, 5 campaigns. Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns. Each is a one-time payment, never auto-renewed. Paid checkout is currently closed while payments are being verified, so the buy buttons are hidden — start free, or email outshipai@gmail.com to ask about a paid plan.
+A: Free: $0 — 15 emails/day, 100 emails total, 25 contacts, 1 campaign. Starter: $37 — 50 emails/day, 250 contacts, 1 campaign. Growth: $79 — 200 emails/day, 1000 contacts, 5 campaigns. Agency: $149 — 500 emails/day, 5000 contacts, unlimited campaigns. Each is a one-time USD payment, never auto-renewed. Checkout is open: Billing → pick a plan → "Pay $X — card or PayPal". A card works without a PayPal account.
 
 Q: "Can I upgrade or downgrade?"
-A: There is no self-serve checkout right now. Email outshipai@gmail.com and a human will help; a paid upgrade takes effect once payment is confirmed. There is no self-serve downgrade. Payments are one-time and never auto-renew, so you will not be charged again automatically.
+A: Yes. Billing → pick Starter, Growth or Agency → "Pay $X — card or PayPal". The upgrade takes effect as soon as the payment is captured, usually within seconds. There is no self-serve downgrade — email outshipai@gmail.com and a human will process it. Payments are one-time and never auto-renew, so you will not be charged again automatically.
 
 Q: "How do I cancel?"
-A: When checkout is open, payment is one-time and never auto-renews, so there is nothing to cancel — you are never charged again. Your plan stays active until you change it or a refund is processed. To stop using it, just stop sending. If you want a refund, email outshipai@gmail.com and a human will help within our 14-day money-back window.
+A: Payment is one-time and never auto-renews, so there is nothing to cancel — you are never charged again. Your plan stays active until you change it or a refund is processed. To stop using it, just stop sending. If you want a refund, email outshipai@gmail.com and a human will help within our 14-day money-back window.
 
 ### Referrals
 Q: "How does the referral reward work?"
