@@ -11,6 +11,7 @@ import {
   Globe, Clock, Users, Zap, Pause, Rocket,
 } from "lucide-react";
 import { WhyThisEmail, type ProofBlocked, type ProofClaim, type ProofFact } from "@/components/why-this-email";
+import { invokeJson } from "@/lib/invoke";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaign-review/$campaignId")({
@@ -179,13 +180,17 @@ function CampaignReviewPage() {
     if (!campaign) return;
     setLaunching(true);
     try {
-      const { data, error } = await supabase.functions.invoke("send-campaign", {
-        body: { campaignId: campaign.id },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      const data = await invokeJson<{
+        queued?: number;
+        message?: string;
+        error?: string;
+      }>("send-campaign", { campaignId: campaign.id });
       setLaunchResult(data);
-      toast.success(data?.queued > 0 ? `Campaign launched! ${data.message}` : "Nothing new to send");
+      toast.success(
+        data?.queued && data.queued > 0
+          ? `Campaign launched! ${data.message ?? ""}`.trim()
+          : "Nothing new to send",
+      );
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Launch failed");
     } finally {
