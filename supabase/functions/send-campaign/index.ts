@@ -98,8 +98,17 @@ Deno.serve(async (req) => {
     if (!profile.gmail_connected || !tokenRow?.refresh_token) throw new Error("Gmail not connected. Connect it in Settings first.");
 
     const limits = PLAN_LIMITS[effectivePlan(profile)] ?? PLAN_LIMITS.starter;
+    const gmailCeiling = profile.gmail_account_type === "workspace" ? 2000 : 500;
     const daysWarm = Math.max(0, Math.floor((Date.now() - new Date(profile.created_at).getTime()) / 86400000));
-    const dailyCap = Math.min(limits.dailyEmails, 5 + daysWarm * 5);
+    // Admin/owner accounts skip the plan cap and the warm ramp. The mailbox
+    // ceiling stays: it is Google's limit, not ours, and going past it gets the
+    // Gmail account blocked.
+    const capExempt = (
+      await supabase.from("admins").select("user_id").eq("user_id", userId).maybeSingle()
+    ).data;
+    const dailyCap = capExempt
+      ? gmailCeiling
+      : Math.min(limits.dailyEmails, 5 + daysWarm * 5);
     const today = new Date().toISOString().split("T")[0];
     const sentTodayBase = profile.emails_sent_date === today ? (profile.emails_sent_today ?? 0) : 0;
     const remainingToday = dailyCap - sentTodayBase;

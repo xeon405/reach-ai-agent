@@ -6,6 +6,7 @@ type Health = {
   plan: string;
   planDaily: number;
   cap: number;
+  capExempt?: boolean;
   usedToday: number;
   phase: "ramp" | "steady" | "recovery";
   measured: boolean;
@@ -88,7 +89,12 @@ export function SendingHealthCard() {
                 Today: {health.usedToday} of {health.cap}
               </span>
               <span className="text-muted-foreground">
-                {remaining} left{health.cap >= health.planDaily ? " · full plan volume" : ""}
+                {remaining} left
+                {health.capExempt
+                  ? " · no plan limit"
+                  : health.cap >= health.planDaily
+                    ? " · full plan volume"
+                    : ""}
               </span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -129,9 +135,11 @@ export function SendingHealthCard() {
             <span>
               {health.phase === "recovery"
                 ? "Bounces or unsubscribes crossed the line, so the cap is cut and grows back only after clean days."
-                : health.measured
-                  ? `Last measured ${new Date(health.lastMeasuredAt ?? "").toLocaleDateString()}. Above 3% bounces or 1% unsubscribes, the brakes cut the cap.`
-                  : "We start at 5 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
+                : health.capExempt
+                  ? "No plan cap on this account. The limit shown is your Gmail account's own daily ceiling — Google enforces it and blocks the mailbox past it."
+                  : health.measured
+                    ? `Last measured ${new Date(health.lastMeasuredAt ?? "").toLocaleDateString()}. Above 3% bounces or 1% unsubscribes, the brakes cut the cap.`
+                    : "We start at 5 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
             </span>
           </div>
         </>

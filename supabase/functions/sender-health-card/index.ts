@@ -51,12 +51,16 @@ serve(async (req) => {
 
     const plan = effectivePlan(profile);
     const planDaily = PLAN_DAILY[plan] ?? 10;
-    const cap = await resolveDailyCap(
-      admin,
-      profile as CapProfile,
-      planDaily,
-      profile.gmail_account_type === "workspace" ? 2000 : 500,
-    );
+    const gmailCeiling = profile.gmail_account_type === "workspace" ? 2000 : 500;
+    // Must match what send-worker actually enforces, or the card reports a cap
+    // the account is not held to. Admins skip the plan cap and the ramp; the
+    // mailbox ceiling is Google's and stays.
+    const capExempt = (
+      await admin.from("admins").select("user_id").eq("user_id", userId).maybeSingle()
+    ).data;
+    const cap = capExempt
+      ? gmailCeiling
+      : await resolveDailyCap(admin, profile as CapProfile, planDaily, gmailCeiling);
 
     const { data: health } = await admin
       .from("sender_health")
@@ -74,6 +78,10 @@ serve(async (req) => {
       plan,
       planDaily,
       cap,
+      // True for accounts in public.admins: no plan cap, no warm ramp. The cap
+      // shown is then the mailbox ceiling, so the UI must not claim the 5/day
+      // ramp applies to them.
+      capExempt: Boolean(capExempt),
       usedToday,
       phase: fresh ? health?.phase ?? "ramp" : "ramp",
       measured: fresh,

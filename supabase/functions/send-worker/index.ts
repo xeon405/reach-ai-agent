@@ -13,7 +13,7 @@ import { COUNTRY_ISO } from "../_shared/osm.ts";
 import { encodeHeaderValue, getAccessToken, sendGmailRaw } from "../_shared/gmail.ts";
 import { insertAudit } from "../_shared/audit.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
-import { resolveDailyCap, type CapProfile } from "../_shared/sender-health.ts";
+import { resolveDailyCap } from "../_shared/sender-health.ts";
 import { getLeadScore, getNextSequenceHint, getOpenerHint, getSequenceCutoff, getSubjectHint, sequenceHintSuffix, strategyRef, type CampaignHint } from "../_shared/intelligence-reads.ts";
 import { signToken } from "../_shared/crypto.ts";
 import {
@@ -58,6 +58,30 @@ const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
   growth: { dailyEmails: 200 },
   agency: { dailyEmails: 500 },
 };
+
+/**
+ * Accounts in public.admins are exempt from the plan cap and from the warm-up
+ * ramp. That table has no client write path, so this cannot be self-granted.
+ *
+ * It does NOT lift the Gmail ceiling (500 consumer / 2,000 Workspace). That
+ * number is Google's, not ours: a mailbox that exceeds it gets blocked, and
+ * writing a larger plan number here would only change the claim.
+ */
+async function fetchCapExempt(
+  db: ReturnType<typeof createClient<any>>,
+  userIds: string[],
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const { data } = await db.from("admins").select("user_id").in("user_id", userIds);
+  return new Set((data ?? []).map((r: { user_id: string }) => r.user_id));
+}
+
+async function isCapExempt(
+  db: ReturnType<typeof createClient<any>>,
+  userId: string,
+): Promise<boolean> {
+  return (await fetchCapExempt(db, [userId])).has(userId);
+}
 
 /** The unknown-sender period: a new account's first 5 emails are held for
  *  review by default. The rule itself lives in _shared/review-mode.ts so it is
@@ -715,7 +739,10 @@ Deno.serve(async (req) => {
     const limits = PLAN_LIMITS[effectivePlan(profile)] ?? PLAN_LIMITS.starter;
     const ceil = profile.gmail_account_type === "workspace" ? 2000 : 500;
     const rules = await getUserRules(db, uid);
-    const healthCap = await resolveDailyCap(db, profile, limits.dailyEmails, ceil);
+    // Admin/owner accounts skip the plan cap and the warm ramp; the mailbox
+    // ceiling still applies because Google enforces it.
+    const exempt = await isCapExempt(db, uid);
+    const healthCap = exempt ? ceil : await resolveDailyCap(db, profile, limits.dailyEmails, ceil);
     // A user-set cap can only lower the plan/health cap, never raise it.
     const dailyCap = rules.daily_cap ? Math.min(healthCap, rules.daily_cap) : healthCap;
     const today = new Date().toISOString().split("T")[0];
@@ -753,7 +780,7 @@ Deno.serve(async (req) => {
   }
 
   /** THE 13-point eligibility gate. Returns null when eligible, else reason. */
-  async function eligibilityBlock(db: ReturnType<typeof createClient<any>>, job: QueueJob, profile: Record<string, any>, rules: UserRules): Promise<string | null> {
+  async function eligibilityBlock(db: ReturnType<typeof createClient<any>>, job: QueueJob, profile: Record<string, any>, rules: UserRules, dailyCap: number): Promise<string | null> {
     const { data: campaign } = await db.from("campaigns").select("id,status,autopilot").eq("id", job.campaign_id).maybeSingle();
     if (!campaign) return "campaign_missing";
     if (campaign.status !== "active") return "campaign_not_active";                       // 3
@@ -768,8 +795,10 @@ Deno.serve(async (req) => {
       .eq("user_id", job.user_id).ilike("email", lead.email).limit(1).maybeSingle();
     if (sup) return "lead_suppressed_db";                                                  // 5/7 (DB truth)
     if (!profile.gmail_connected) return "gmail_disconnected";                             // 1/2
-    const limits = PLAN_LIMITS[effectivePlan(profile)] ?? PLAN_LIMITS.starter;
-    const cap = await resolveDailyCap(db, profile as CapProfile, limits.dailyEmails, profile.gmail_account_type === "workspace" ? 2000 : 500);
+    // The cap was already resolved once for this user in getUserCtx; re-deriving
+    // it here was a second round trip and could disagree with the reservation
+    // below. Use the same number.
+    const cap = dailyCap;
     const today = new Date().toISOString().split("T")[0];
     const used = profile.emails_sent_date === today ? (profile.emails_sent_today ?? 0) : 0;
     if (used >= cap) return "daily_limit";                                                 // 9/10
@@ -779,7 +808,7 @@ Deno.serve(async (req) => {
   type JobOutcome = "sent" | "held" | "skipped";
 
   async function processJob(db: ReturnType<typeof createClient<any>>, job: QueueJob, ctx: UserCtx, _start: number): Promise<JobOutcome> {
-    const blockReason = await eligibilityBlock(db, job, ctx.profile, ctx.rules);
+    const blockReason = await eligibilityBlock(db, job, ctx.profile, ctx.rules, ctx.dailyCap);
     if (blockReason) {
       await db.from("send_queue").update({ status: "cancelled", last_error: blockReason, lease_until: null, updated_at: new Date().toISOString() }).eq("id", job.id);
       await insertAudit(db, { user_id: job.user_id, campaign_id: job.campaign_id, lead_id: job.lead_id, event: "email.cancelled", payload: { reason: blockReason } });
@@ -1177,6 +1206,10 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
       ? await db.from("profiles").select("*").in("id", userIds)
       : { data: [] };
     const profileMap = Object.fromEntries((profiles ?? []).map((p) => [p.id, p]));
+    // One read for the whole batch: admin/owner accounts skip the plan cap and
+    // the warm ramp in the follow-up path too, or follow-ups would stall at the
+    // ramp number while first-touch sends kept going.
+    const capExempt = await fetchCapExempt(db, userIds);
 
     // Rules travel with the profile so follow-ups obey the same quiet hours,
     // never-email list and custom cap as first-touch sends.
@@ -1316,7 +1349,9 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
         // ── DAILY CAP CHECK ──
         const limits = PLAN_LIMITS[effectivePlan(profile)] ?? PLAN_LIMITS.starter;
         const baseCap = profile.gmail_account_type === "workspace" ? 2000 : 500;
-        const healthCap = await resolveDailyCap(db, profile, limits.dailyEmails, baseCap);
+        const healthCap = capExempt.has(campaign.user_id)
+          ? baseCap
+          : await resolveDailyCap(db, profile, limits.dailyEmails, baseCap);
         const cap = rules.daily_cap ? Math.min(healthCap, rules.daily_cap) : healthCap;
         const reserved = dry ? true : (await db.rpc("reserve_send_slot", { p_user: campaign.user_id, p_cap: cap })).data;
         if (!reserved) {
