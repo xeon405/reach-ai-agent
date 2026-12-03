@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Logo } from "@/components/Logo";
 import { SupportChat } from "@/components/support-chat";
-import { Loader2 } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -27,18 +27,56 @@ const schema = z.object({
   password: z.string().min(6, "Min 6 characters").max(72),
 });
 
+/** signin/signup live in the tabs; reset asks for an email; recovery sets the
+ *  new password once the emailed link has been opened. */
+type Mode = "signin" | "signup" | "reset" | "recovery";
+
+/**
+ * A recovery link returns to /auth?mode=recovery with Supabase's tokens in the
+ * hash (#access_token=…&type=recovery), or with an #error=… block when the link
+ * was already used or has expired. Both must open the "choose a new password"
+ * screen — otherwise the client sees a valid session and bounces the user to
+ * the dashboard without ever letting them set a password.
+ */
+function initialMode(): Mode {
+  if (typeof window === "undefined") return "signin";
+  const query = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const recovery =
+    query.get("mode") === "recovery" ||
+    query.get("type") === "recovery" ||
+    hash.get("type") === "recovery" ||
+    Boolean(hash.get("error"));
+  return recovery ? "recovery" : "signin";
+}
+
 function AuthPage() {
   const { t } = useLang();
   const navigate = useNavigate();
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [resetSent, setResetSent] = useState(false);
 
+  // A signed-in visitor belongs in the app — except on a recovery link, where
+  // the session exists only so updateUser() can set the new password.
   useEffect(() => {
+    if (mode === "recovery") return;
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) navigate({ to: "/dashboard" });
     });
-  }, [navigate]);
+  }, [navigate, mode]);
+
+  // The client parses the recovery hash itself and emits this event once the
+  // session is usable. It is the reliable signal that the link was accepted.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") setMode("recovery");
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
 
   async function handleSignIn(e: React.FormEvent) {
     e.preventDefault();
@@ -65,7 +103,47 @@ function AuthPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     await creditReferral();
-    toast.success("Check your email to confirm your account.");
+    toast.success(t("auth_check_email"));
+  }
+
+  /** Always report the same thing, whether or not the address has an account —
+   *  Supabase deliberately does not reveal that, and neither should we. */
+  async function handleReset(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = z.string().email().safeParse(email.trim());
+    if (!parsed.success) return toast.error("Enter a valid email");
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/auth?mode=recovery`,
+    });
+    setLoading(false);
+    if (error) return toast.error(error.message);
+    setResetSent(true);
+  }
+
+  async function handleSavePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (password.length < 6) return toast.error(t("auth_pass_min"));
+    if (password !== confirm) return toast.error(t("auth_pass_mismatch"));
+    setLoading(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setLoading(false);
+    if (error) {
+      toast.error(/session/i.test(error.message) ? t("auth_reset_bad") : error.message);
+      if (/session/i.test(error.message)) setMode("reset");
+      return;
+    }
+    // The tokens in the hash are single-use; strip them so a refresh cannot
+    // replay the link.
+    try {
+      window.history.replaceState(null, "", "/auth");
+    } catch {
+      // Non-fatal — navigation below replaces the document anyway.
+    }
+    setPassword("");
+    setConfirm("");
+    toast.success(t("auth_reset_done"));
+    navigate({ to: "/dashboard" });
   }
 
   // Attribute signup to the referral link (?ref=CODE) if present — credits the referrer
@@ -103,46 +181,92 @@ function AuthPage() {
       <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center"><Logo /></div>
         <div className="rounded-2xl border border-border bg-card p-8 shadow-card">
-          <Tabs defaultValue="signin">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="signin">{t("auth_signin")}</TabsTrigger>
-              <TabsTrigger value="signup">{t("auth_signup")}</TabsTrigger>
-            </TabsList>
-
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-6 w-full"
-              onClick={handleGoogle}
-              disabled={loading}
-            >
-              <GoogleIcon /> {t("auth_google")}
-            </Button>
-
-            <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-              <div className="h-px flex-1 bg-border" /> {t("auth_or")} <div className="h-px flex-1 bg-border" />
-            </div>
-
-            <TabsContent value="signin">
-              <form onSubmit={handleSignIn} className="space-y-4">
-                <Field id="email" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
-                <Field id="password" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
-                <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_signin")}
+          {mode === "recovery" ? (
+            <form onSubmit={handleSavePassword} className="space-y-4">
+              <div className="space-y-1">
+                <h1 className="text-lg font-semibold">{t("auth_reset_title")}</h1>
+                <p className="text-sm text-muted-foreground">{t("auth_recovery_help")}</p>
+              </div>
+              <Field id="newpass" label={t("auth_new_pass")} value={password} onChange={setPassword} type="password" />
+              <Field id="newpass2" label={t("auth_confirm_pass")} value={confirm} onChange={setConfirm} type="password" />
+              <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_save_pass")}
+              </Button>
+              <BackToSignIn label={t("auth_back_signin")} onClick={() => setMode("signin")} />
+            </form>
+          ) : mode === "reset" ? (
+            resetSent ? (
+              <div className="space-y-4 text-center">
+                <h1 className="text-lg font-semibold">{t("auth_reset_sent_title")}</h1>
+                <p className="text-sm text-muted-foreground">{t("auth_reset_sent")}</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => { setResetSent(false); setMode("signin"); }}>
+                  {t("auth_back_signin")}
                 </Button>
-              </form>
-            </TabsContent>
-
-            <TabsContent value="signup">
-              <form onSubmit={handleSignUp} className="space-y-4">
-                <Field id="email2" label="Email" value={email} onChange={setEmail} type="email" />
-                <Field id="password2" label="Password" value={password} onChange={setPassword} type="password" />
+              </div>
+            ) : (
+              <form onSubmit={handleReset} className="space-y-4">
+                <div className="space-y-1">
+                  <h1 className="text-lg font-semibold">{t("auth_reset_title")}</h1>
+                  <p className="text-sm text-muted-foreground">{t("auth_reset_help")}</p>
+                </div>
+                <Field id="resetemail" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
                 <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Create account
+                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_reset_send")}
                 </Button>
+                <BackToSignIn label={t("auth_back_signin")} onClick={() => setMode("signin")} />
               </form>
-            </TabsContent>
-          </Tabs>
+            )
+          ) : (
+            <Tabs defaultValue="signin">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="signin">{t("auth_signin")}</TabsTrigger>
+                <TabsTrigger value="signup">{t("auth_signup")}</TabsTrigger>
+              </TabsList>
+
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-6 w-full"
+                onClick={handleGoogle}
+                disabled={loading}
+              >
+                <GoogleIcon /> {t("auth_google")}
+              </Button>
+
+              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="h-px flex-1 bg-border" /> {t("auth_or")} <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <TabsContent value="signin">
+                <form onSubmit={handleSignIn} className="space-y-4">
+                  <Field id="email" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
+                  <Field id="password" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
+                  <div className="-mt-1 text-right">
+                    <button
+                      type="button"
+                      onClick={() => { setMode("reset"); setResetSent(false); }}
+                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
+                    >
+                      {t("auth_forgot")}
+                    </button>
+                  </div>
+                  <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_signin")}
+                  </Button>
+                </form>
+              </TabsContent>
+
+              <TabsContent value="signup">
+                <form onSubmit={handleSignUp} className="space-y-4">
+                  <Field id="email2" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
+                  <Field id="password2" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
+                  <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_create")}
+                  </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
+          )}
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
           By continuing you agree to our{" "}
@@ -153,6 +277,18 @@ function AuthPage() {
 
       <SupportChat />
     </div>
+  );
+}
+
+function BackToSignIn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+    >
+      <ArrowLeft className="h-3.5 w-3.5" /> {label}
+    </button>
   );
 }
 
