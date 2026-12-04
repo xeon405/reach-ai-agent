@@ -57,6 +57,35 @@ function clean(value: unknown): string {
   return String(value ?? "").trim().toLowerCase();
 }
 
+// US state + ZIP ("tx 77021") is a country signal, not a two-letter country.
+// Nine of the owner's live leads carry exactly this in `country`, so without it
+// they all fell back to the sender's clock and would have been mailed at 8:30 PM
+// Houston time.
+const US_STATES = "al|ak|az|ar|ca|co|ct|de|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy|dc";
+const US_ZIP_RE = new RegExp(`^(?:${US_STATES})\\s+\\d{5}(?:-\\d{4})?$`);
+const UK_POST_RE = /^[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}$/;
+const CA_POST_RE = /^[a-z]\d[a-z]\s?\d[a-z]\d$/;
+const IN_PIN_RE = /^\d{6}$/;
+
+/** Country from a postcode fragment, when the "country" field actually holds a
+ *  postcode. Only unambiguous formats are accepted; anything else returns null
+ *  so the caller can try the next signal. */
+function isoFromPostal(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  const candidates = [value];
+  const words = value.split(/\s+/);
+  if (words.length > 2) candidates.push(words.slice(-2).join(" "));
+  if (words.length > 1) candidates.push(words.slice(-1).join(" "));
+  for (const c of candidates) {
+    if (US_ZIP_RE.test(c)) return "US";
+    if (UK_POST_RE.test(c)) return "GB";
+    if (CA_POST_RE.test(c)) return "CA";
+    if (IN_PIN_RE.test(c)) return "IN";
+  }
+  return null;
+}
+
 function isoFromToken(token: string): string | null {
   const t = token.replace(/\.$/, "").trim().toLowerCase();
   if (!t) return null;
@@ -64,6 +93,10 @@ function isoFromToken(token: string): string | null {
   if (ALIASES[t]) return ALIASES[t];
   if (COUNTRY_ISO[t]) return COUNTRY_ISO[t];
   return null;
+}
+
+function isoFromValue(value: string): string | null {
+  return isoFromToken(value) ?? isoFromPostal(value);
 }
 
 /**
@@ -75,7 +108,7 @@ function isoFromToken(token: string): string | null {
  * carries.
  */
 export function resolveCountryIso(lead: Record<string, any>): string | null {
-  const direct = isoFromToken(clean(lead.country));
+  const direct = isoFromValue(clean(lead.country));
   if (direct) return direct;
 
   const address = String(lead.address ?? "");
@@ -83,7 +116,7 @@ export function resolveCountryIso(lead: Record<string, any>): string | null {
     const parts = address.split(",").map((s) => s.trim()).filter(Boolean);
     // Walk from the end: the country (when present) is last, the postcode second.
     for (let i = parts.length - 1; i >= Math.max(0, parts.length - 4); i--) {
-      const iso = isoFromToken(parts[i]);
+      const iso = isoFromValue(parts[i]);
       if (iso) return iso;
     }
   }

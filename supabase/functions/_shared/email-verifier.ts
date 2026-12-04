@@ -204,6 +204,11 @@ const PLACEHOLDER_PATTERNS = [
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
 
+// Reserved / non-routable TLDs (RFC 2606 + .local). A real campaign currently
+// holds two `lead@live.test` rows: they can never receive mail, so they must be
+// rejected as invalid rather than queued and bounced.
+const BLOCKED_TLDS = new Set(["test", "invalid", "example", "localhost", "local", "internal"]);
+
 function syntaxValid(email: string): boolean {
   if (!EMAIL_REGEX.test(email)) return false;
   const [local, domain] = email.split("@");
@@ -214,6 +219,8 @@ function syntaxValid(email: string): boolean {
   if (local.includes("mailto")) return false;
   if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
   if (domain.startsWith("-") || domain.endsWith("-") || domain.includes("..")) return false;
+  const tld = domain.split(".").pop() ?? "";
+  if (BLOCKED_TLDS.has(tld)) return false;
   return true;
 }
 
