@@ -302,6 +302,32 @@ function buildRawEmail(
   return toBase64Url(email);
 }
 
+/**
+ * The greeting must stand on its own line.
+ *
+ * The writer is asked for short paragraphs but is free to fuse the greeting
+ * into the opening sentence — "Hi Mohammed, quick one — I'll keep this
+ * brief. OutshipAi is an AI sales agent…". One run-on line is exactly what a
+ * mail-merge blast looks like, and it is the first thing the recipient reads.
+ *
+ * Enforced here rather than in the prompt because the model does it maybe one
+ * time in ten, and a prompt instruction is a request, not a guarantee.
+ */
+function separateGreeting(body: string, arabic: boolean): string {
+  const re = arabic
+    ? /^((?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)[^،\n]{0,50}[،,])([ \t]*)/u
+    : /^((?:Hi|Hello|Hey|Dear|Good\s+morning|Good\s+afternoon|Greetings)\b[^,!\n]{0,50}[,!])([ \t]*)/i;
+  const m = body.match(re);
+  if (!m) return body;
+  // A greeting is a name, not a sentence: "Hi Mohammed," is one, while
+  // "Hello there — quick question." must be left exactly as written.
+  if (m[1].split(/\s+/).length > 6) return body;
+  const rest = body.slice(m[0].length);
+  if (!rest.trim()) return body;               // greeting on its own already
+  if (/^\r?\n\r?\n/.test(rest)) return body;   // already a paragraph break
+  return `${m[1]}\n\n${rest.replace(/^\r?\n+/, "")}`;
+}
+
 const ARAB_COUNTRIES = new Set([
   "SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "LB", "IQ", "PS", "YE", "LY", "TN", "DZ", "MA", "SD", "SY",
 ]);
@@ -979,7 +1005,7 @@ Deno.serve(async (req) => {
     }
 
     destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
-    bodyText = `${gen.body}${destLink2 ? (ctx.profile.website_url ? `\n\n🔗 See how it works & get started: ${destLink2}` : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`) : ""}${ctx.profile.signature ? `\n\n${sanitizeForPrompt(ctx.profile.signature, 400)}` : ""}
+    bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${destLink2 ? (ctx.profile.website_url ? `\n\n🔗 See how it works & get started: ${destLink2}` : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`) : ""}${ctx.profile.signature ? `\n\n${sanitizeForPrompt(ctx.profile.signature, 400)}` : ""}
 
 PS: I use an AI assistant (OutshipAi) to help manage my outreach — this note was drafted with its help.
 Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
@@ -1488,7 +1514,7 @@ Get your own AI outreach agent → ${SITE}
 
 Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time with me directly: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
 
-        const bodyText = `${gen.body}${footer}`;
+        const bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${footer}`;
         const originalSubject = (prevEmails ?? []).find((e) => e.sequence === 1)?.subject;
         const followBase = sanitizeSubject(originalSubject || gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company");
         const subject = followBase.toLowerCase().startsWith("re:") ? followBase : `Re: ${followBase}`;
