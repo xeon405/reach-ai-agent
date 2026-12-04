@@ -100,7 +100,7 @@ function templateEmail(
   arabic: boolean,
   _sequenceSuffix = "",
 ): { subject: string; body: string; openerKey: string | null } {
-  const leadName = sanitizeForPrompt(lead.name, 80);
+  const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
   const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
   const offer = sanitizeForPrompt(userOffer, 200);
   const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
@@ -125,7 +125,7 @@ function templateFollowUp(
   arabic: boolean,
 ): { subject: string; body: string } {
   const offer = sanitizeForPrompt(userOffer, 200);
-  const name = sanitizeForPrompt(leadName, 80);
+  const name = prettifyName(sanitizeForPrompt(leadName, 80));
   const company = sanitizeForPrompt(leadCompany, 120);
   const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
   const hint = currentStep >= totalSteps ? "one last" : "quick";
@@ -328,6 +328,22 @@ function separateGreeting(body: string, arabic: boolean): string {
   return `${m[1]}\n\n${rest.replace(/^\r?\n+/, "")}`;
 }
 
+/**
+ * "mohammed" -> "Mohammed".
+ *
+ * Lead imports are frequently all-lowercase, and the greeting is the first
+ * line the recipient reads. "Hi mohammed," looks like a database dump.
+ *
+ * Deliberately narrow: it only touches strings that are entirely lowercase
+ * ASCII, so "McDonald", "أحمد" and "d'Angelo" are returned exactly as given.
+ */
+function prettifyName(raw: unknown): string {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s) return "";
+  if (!/^[a-z][a-z' .-]*$/.test(s)) return s;
+  return s.replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
+}
+
 const ARAB_COUNTRIES = new Set([
   "SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "LB", "IQ", "PS", "YE", "LY", "TN", "DZ", "MA", "SD", "SY",
 ]);
@@ -404,7 +420,7 @@ async function generateEmail(
       blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
     };
   }
-  const leadName = sanitizeForPrompt(lead.name, 80);
+  const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
   const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
   const leadJobTitle = sanitizeForPrompt(lead.job_title, 80);
   const lang = arabic ? `
@@ -1005,7 +1021,18 @@ Deno.serve(async (req) => {
     }
 
     destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
-    bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${destLink2 ? (ctx.profile.website_url ? `\n\n🔗 See how it works & get started: ${destLink2}` : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`) : ""}${ctx.profile.signature ? `\n\n${sanitizeForPrompt(ctx.profile.signature, 400)}` : ""}
+    const signature = ctx.profile.signature ? sanitizeForPrompt(ctx.profile.signature, 400) : "";
+    // Never print the same URL twice. A signature that already names the site
+    // plus the auto-added "See how it works" line is the duplicate every
+    // recipient sees, and two identical links in a cold email read like a
+    // mail-merge. Compared without the scheme and trailing slash so
+    // "https://out-ship.com" and "out-ship.com/" still match.
+    const linkKey = destLink2.replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+    const linkAlreadySigned = Boolean(linkKey) && signature.toLowerCase().includes(linkKey);
+    const linkLine = destLink2 && !linkAlreadySigned
+      ? (ctx.profile.website_url ? `\n\n🔗 See how it works & get started: ${destLink2}` : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`)
+      : "";
+    bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${linkLine}${signature ? `\n\n${signature}` : ""}
 
 PS: I use an AI assistant (OutshipAi) to help manage my outreach — this note was drafted with its help.
 Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
@@ -1171,7 +1198,7 @@ Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Den
     const arc = followUpArc(currentStep, totalSteps);
     const promptContent = `${biContext}${leadFacts}${FOLLOWUP_COPY_CONTEXT}
 
-Write follow-up email #${currentStep} of ${totalSteps} to ${sanitizeForPrompt(leadName, 80)}, ${sanitizeForPrompt(leadJobTitle, 80)} at ${sanitizeForPrompt(leadCompany, 120)}.
+Write follow-up email #${currentStep} of ${totalSteps} to ${prettifyName(sanitizeForPrompt(leadName, 80))}, ${sanitizeForPrompt(leadJobTitle, 80)} at ${sanitizeForPrompt(leadCompany, 120)}.
 Our offer: ${sanitizeForPrompt(userOffer, 300)}
 Sender name: ${sanitizeForPrompt(senderName, 60)} — sign off with their actual name.
 
