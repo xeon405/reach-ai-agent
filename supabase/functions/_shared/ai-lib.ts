@@ -49,41 +49,46 @@ export function hashString(s: string): number {
 
 /** Human attention-grabbing opener angles. The AI adapts the IDEA to the lead
  *  using only facts we feed it — the examples show energy, not copyable words. */
+// Every angle below opens with the RECIPIENT. The angle is carried by the
+// second sentence, never by a comment about the email itself. Earlier versions
+// did the opposite ("This is going to look like a mass email", "One idea, one
+// question, then I'm done") and the writer copied them verbatim, which is how
+// real drafts ended up opening with "quick one — I'll keep this brief".
 export const ATTENTION_OPENERS: Array<{ key: string; style: string; example: string }> = [
   {
     key: "honest_automation",
-    style: "playfully honest — own that this is automated outreach and turn it into a compliment for the reader",
-    example: "This is going to look like a mass email — because I automated the boring part. The line you're reading was written for you, though.",
+    style: "open on a real detail about them, then own the automation as a compliment to the reader",
+    example: "{company} is the only {category} in {city} that {real detail}. That is also why the rest of this note is automated — the interesting part was worth writing by hand.",
   },
   {
     key: "specificity",
     style: "pin the lead down with the one real, specific thing that made you reach out (only use details provided — never invent)",
-    example: "You were the only {category} in {city} I found that does {real detail}. So I'm skipping the generic pitch.",
+    example: "{company} was the only {category} in {city} that {real detail}. So I'm skipping the generic pitch.",
   },
   {
     key: "zero_fluff",
-    style: "promise brevity up front, then actually keep it",
-    example: "One idea, one question, then I'm done.",
+    style: "name them first, then promise brevity and keep it",
+    example: "{company} does {real detail}, which is not what most {category} firms in {city} lead with. One idea, one question, then I'm done.",
   },
   {
     key: "breakup_tease",
-    style: "tease that this is (nearly) your final attempt — light and human, not needy",
-    example: "Last one from me — but it's worth 20 seconds, I promise.",
+    style: "tease that this is (nearly) your final attempt — after a real observation about them, light and human, not needy",
+    example: "{company} is the last {category} in {city} on my list. Before I stop: {real detail} looks like the part worth a conversation.",
   },
   {
     key: "contrast",
     style: "acknowledge they get pitched daily, then state the one-line difference you can defend",
-    example: "You get pitched every day. Here's the only difference I can defend: {one concrete thing we do for their situation}.",
+    example: "{company} probably gets the same five pitches a week. Here's the one difference I can defend: {one concrete thing we do for their situation}.",
   },
   {
     key: "short_flex",
-    style: "self-aware brevity flex",
-    example: "Shorter than most emails in your inbox today. That's the point.",
+    style: "be short and prove it — no announcement that the email is short",
+    example: "{company} has been in {city} long enough that I'll skip the introduction. Is {real detail} something you handle in-house?",
   },
   {
     key: "bet",
-    style: "pattern interrupt — a wry frame-flip or gentle bet",
-    example: "They say cold outreach doesn't work. I'm betting on a two-line opener instead.",
+    style: "pattern interrupt built on a real detail about them, with a wry frame-flip after it",
+    example: "{company} has {real detail}, so the usual vendor email would be a waste of your morning. Two lines, one question: {question}?",
   },
 ];
 
@@ -128,17 +133,92 @@ export function pickOpenerDirective(seed: string, opts?: { hasLeadFacts?: boolea
   return openerDirectiveFor(pickOpener(seed, opts));
 }
 
-/** Human few-shot voice examples. The AI matches this TONE, never the words. */
-export const COLD_EMAIL_FEWSHOTS = `REFERENCE VOICE EXAMPLES — match the tone (short, specific, human, a little self-aware). These demonstrate VOICE and STRUCTURE only — write your own sentences, never copy these:
+/** Human few-shot voice examples. The AI matches this TONE, never the words.
+ *
+ *  Two rules these examples must obey, because the model copies examples far
+ *  more faithfully than it follows instructions:
+ *    1. The first sentence after the greeting names the recipient and a real
+ *       bracket-slot fact. Never our product, never "quick one".
+ *    2. No claim to have researched, followed, read or noticed anything that is
+ *       not in LEAD FACTS. "I read a few clinic sites" was an invented research
+ *       claim and the writer reproduced it.
+ */
+export const COLD_EMAIL_FEWSHOTS = `REFERENCE VOICE EXAMPLES — match the tone (short, specific, human, a little self-aware). These demonstrate VOICE and STRUCTURE only — write your own sentences, never copy these. Square brackets are slots for facts from LEAD FACTS; never invent a value for one:
 --- Example A
-Subject: A junior marketer for your clinic
-Body: "Hi Sara, I read a few clinic sites in Amman today — yours is the only one that talks about membership plans, which is exactly what we help clinics launch. We run [pain-point] marketing for local [field] businesses. I can send you what your first month would look like — a one-word 'yes' is all it takes."
+Subject: A junior marketer for [company]
+Body: "Hi [name], [company] is the only [category] I can find in [city] that [one real detail from LEAD FACTS]. That detail is why I'm writing. We run the outbound that turns that kind of difference into booked calls, and I can send what month one would look like. One word back is enough."
 --- Example B
-Subject: I work with stores like yours
-Body: "Hey Omar, quick one. You run [store type], I run an outreach setup that books calls for similar stores. I'm not going to promise numbers — but I can show you one real result. Reply 'sample' and it's yours."
+Subject: The [category] question for [company]
+Body: "Hey [name], [company] sits in [city] and [one real detail from LEAD FACTS]. Is outbound already bringing you work, or is it all referrals? If it's referrals, I can show you what a booked-call week looks like — reply 'sample' and it's yours."
 --- Example C
 Subject: One idea for [company]
-Body: "Hi, I've been following what you're building at [company]. Most [field] firms in [city] don't have [one gap]. We fix that for businesses like yours so [outcome]. Want me to send a short plan?"`;
+Body: "Hi [name], [company] looks built around [one real detail from LEAD FACTS]. Most [category] firms in [city] leave that out of their outreach, which is why their emails read the same. We don't. Want a short plan for [company]?"`;
+
+/** Phrases that make an opener about the email instead of the reader. Kept in
+ *  one place so the prompt, the detector and the tests cannot drift apart. */
+export const BANNED_OPENER_PHRASES = [
+  "quick one",
+  "i'll keep this brief",
+  "i will keep this brief",
+  "i'll be brief",
+  "i'll get to the point",
+  "just a quick",
+  "one idea, one question",
+];
+
+/** The first sentence after the greeting. Used only to judge the opener. */
+export function firstBodySentence(body: string): string {
+  const withoutGreeting = String(body ?? "").replace(
+    /^(?:Hi|Hello|Hey|Dear|Good\s+morning|Good\s+afternoon|Greetings)\b[^\n]*\n+/i,
+    "",
+  );
+  return (withoutGreeting.split(/(?<=[.!?])\s+|\n+/)[0] ?? "").trim();
+}
+
+const FACT_STOPWORDS = new Set([
+  "the", "and", "for", "with", "ltd", "llc", "inc", "corp", "company", "group", "limited",
+]);
+
+/** Match needles for "does the opener mention them?" — the full value plus its
+ *  meaningful words, so "TechnBrains Pvt Ltd" matches a draft that says
+ *  "TechnBrains", and "The Dental Studio" matches "Dental". */
+function factNeedles(lead: Record<string, any>): string[] {
+  const out = new Set<string>();
+  for (const raw of [lead.company, lead.category, lead.city]) {
+    const value = String(raw ?? "").trim().toLowerCase();
+    if (value.length < 3) continue;
+    out.add(value);
+    for (const token of value.split(/[^a-z0-9&']+/)) {
+      if (token.length >= 4 && !FACT_STOPWORDS.has(token)) out.add(token);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * True when the opening is about us even though there was something real to say
+ * about them.
+ *
+ * The writer reliably defaults to the offer when the lead is hard to describe:
+ * "quick one — I'll keep this brief. OutshipAi is an AI sales agent…". That is
+ * the single line that makes the email read like a blast. Detected in code
+ * because a prompt rule is a request, not a guarantee.
+ */
+export function openerIsAboutSender(body: string, lead: Record<string, any>): boolean {
+  const first = firstBodySentence(body).toLowerCase();
+  if (!first) return false;
+
+  if (BANNED_OPENER_PHRASES.some((p) => first.includes(p))) return true;
+
+  const needles = factNeedles(lead);
+  if (needles.length > 0 && !needles.some((n) => first.includes(n))) return true;
+
+  const productPhrases = [
+    "outshipai", "ai sales agent", "our platform", "our product",
+    "we help", "we built", "we sell", "i'm reaching out", "i am reaching out",
+  ];
+  return productPhrases.some((p) => first.includes(p));
+}
 
 /** Compact, safe LEAD FACTS block — only present, real fields. Never invents. */
 export function buildLeadFacts(lead: Record<string, any>): string {

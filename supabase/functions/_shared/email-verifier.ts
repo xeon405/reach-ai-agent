@@ -164,6 +164,12 @@ const ROLE_PREFIXES = new Set([
   "general", "inquiries", "inquiry", "subscribe", "unsubscribe",
   "noreply", "no-reply", "donotreply", "do-not-reply", "mailer-daemon",
   "daemon", "root", "sysadmin", "it", "dev", "ops", "legal",
+  // cc@ is not a person and not a department with a decision-maker; it is a
+  // carbon-copy inbox, usually read by nobody.
+  "cc", "mail", "email", "orders", "bookings", "reservations", "partners",
+  "partnerships", "finance", "invoices", "payments", "purchasing",
+  "procurement", "wholesale", "returns", "shipping", "web", "website",
+  "digital", "newsletter", "social", "community", "events",
 ]);
 
 // --- Placeholder patterns ---
@@ -173,6 +179,7 @@ const PLACEHOLDER_PATTERNS = [
   /^foo@bar\.com$/i,
   /^xxx@xxx\./i,
   /^you@you/i,
+  /^you@(company|yourcompany|your-domain|yourdomain|domain|email|website|site|mysite)\./i,
   /^name@domain\./i,
   /^user@user/i,
   /^user@domain\./i,
@@ -198,7 +205,16 @@ const PLACEHOLDER_PATTERNS = [
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/;
 
 function syntaxValid(email: string): boolean {
-  return EMAIL_REGEX.test(email);
+  if (!EMAIL_REGEX.test(email)) return false;
+  const [local, domain] = email.split("@");
+  // A scraped "mailto:info@..." loses the colon somewhere upstream and arrives
+  // as "mailtoinfo@...". It is syntactically legal, so the old regex accepted
+  // it and marked it verified with 90 confidence. No real local part starts
+  // with "mailto".
+  if (local.includes("mailto")) return false;
+  if (local.startsWith(".") || local.endsWith(".") || local.includes("..")) return false;
+  if (domain.startsWith("-") || domain.endsWith("-") || domain.includes("..")) return false;
+  return true;
 }
 
 function domainFrom(email: string): string {
@@ -211,6 +227,26 @@ function isDisposable(domain: string): boolean {
 
 function isRoleEmail(local: string): boolean {
   return ROLE_PREFIXES.has(local.split("+")[0].split(".")[0]);
+}
+
+/**
+ * Shared gate: is this address a department/shared inbox rather than a person?
+ * The stored `email_is_role` column is used first, but it is only as fresh as
+ * the verifier that wrote it — this also catches older rows.
+ */
+export function isRoleAddress(email: string | null | undefined): boolean {
+  const local = String(email ?? "").toLowerCase().trim().split("@")[0] ?? "";
+  return Boolean(local) && isRoleEmail(local);
+}
+
+/**
+ * Pure syntax + placeholder check, no DNS. Used by the enqueue and send gates so
+ * a malformed address can never reach the wire, even if the verifier that wrote
+ * its stored status was the old one.
+ */
+export function isDeliverableAddress(email: string | null | undefined): boolean {
+  const lower = String(email ?? "").toLowerCase().trim().replace(/^mailto:/, "");
+  return syntaxValid(lower) && !isPlaceholder(lower);
 }
 
 function isPlaceholder(email: string): boolean {
@@ -246,7 +282,7 @@ export async function verifyEmail(
   email: string,
   websiteDomain?: string,
 ): Promise<EmailVerification> {
-  const lower = email.toLowerCase().trim();
+  const lower = email.toLowerCase().trim().replace(/^mailto:/, "");
   const local = lower.split("@")[0] ?? "";
   const domain = domainFrom(lower);
 

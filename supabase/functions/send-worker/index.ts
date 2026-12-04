@@ -9,13 +9,14 @@ import { APP_BASE_URL } from "../_shared/app-base-url.ts";
 import { groqChat, sanitizeForPrompt } from "../_shared/groq.ts";
 import { buildBIContext } from "../_shared/business-context.ts";
 import { openAiCall, type AiCallHandle } from "../_shared/ai-cost-gate.ts";
-import { COUNTRY_ISO } from "../_shared/osm.ts";
 import { encodeHeaderValue, getAccessToken, sendGmailRaw } from "../_shared/gmail.ts";
 import { insertAudit } from "../_shared/audit.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
 import { resolveDailyCap } from "../_shared/sender-health.ts";
 import { getLeadScore, getNextSequenceHint, getOpenerHint, getSequenceCutoff, getSubjectHint, sequenceHintSuffix, strategyRef, type CampaignHint } from "../_shared/intelligence-reads.ts";
 import { signToken } from "../_shared/crypto.ts";
+import { businessWindow } from "../_shared/send-window.ts";
+import { isRoleAddress, isDeliverableAddress } from "../_shared/email-verifier.ts";
 import {
   buildLeadFacts,
   COLD_EMAIL_FEWSHOTS,
@@ -25,6 +26,7 @@ import {
   hashString,
   openerByKey,
   openerDirectiveFor,
+  openerIsAboutSender,
   pickOpener,
 } from "../_shared/ai-lib.ts";
 import {
@@ -344,50 +346,6 @@ function prettifyName(raw: unknown): string {
   return s.replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
 }
 
-const ARAB_COUNTRIES = new Set([
-  "SA", "AE", "EG", "KW", "QA", "BH", "OM", "JO", "LB", "IQ", "PS", "YE", "LY", "TN", "DZ", "MA", "SD", "SY",
-]);
-
-const COUNTRY_TZ: Record<string, [number, number]> = {
-  US: [-8, -5], CA: [-8, -3.5], GB: [0, 0], IE: [0, 0], PT: [0, 0],
-  ES: [1, 1], FR: [1, 1], BE: [1, 1], NL: [1, 1], DE: [1, 1], CH: [1, 1], AT: [1, 1], IT: [1, 1],
-  SE: [1, 1], NO: [1, 1], DK: [1, 1], FI: [2, 2], PL: [1, 1], CZ: [1, 1], HU: [1, 1], RO: [2, 2], GR: [2, 2],
-  TR: [3, 3], RU: [3, 3], UA: [2, 2],
-  IN: [5.5, 5.5], PK: [5, 5], BD: [6, 6], LK: [5.5, 5.5], NP: [5.75, 5.75],
-  CN: [8, 8], HK: [8, 8], TW: [8, 8], JP: [9, 9], KR: [9, 9], SG: [8, 8], MY: [8, 8],
-  TH: [7, 7], VN: [7, 7], PH: [8, 8], ID: [7, 8],
-  AU: [8, 11], NZ: [12, 13],
-  BR: [-3, -2], AR: [-3, -3], CL: [-4, -4], CO: [-5, -5], MX: [-6, -6], PE: [-5, -5],
-  ZA: [2, 2], NG: [1, 1], KE: [3, 3], GH: [0, 0], EG: [2, 2],
-  SA: [3, 3], AE: [4, 4], KW: [3, 3], QA: [3, 3], BH: [3, 3], OM: [4, 4],
-  JO: [3, 3], LB: [2, 2], IQ: [3, 3], PS: [2, 2], YE: [3, 3], LY: [2, 2], TN: [1, 1], DZ: [1, 1], MA: [1, 1], SD: [2, 2], SY: [3, 3],
-  IL: [2, 2],
-};
-
-function normalizeCountry(country: string | null | undefined): string | null {
-  const raw = String(country ?? "").trim();
-  if (!raw) return null;
-  if (raw.length === 2) return raw.toUpperCase();
-  return COUNTRY_ISO[raw.toLowerCase()] ?? raw.toUpperCase().slice(0, 2);
-}
-
-function tzOffsetFor(country: string | null | undefined): number {
-  const iso = normalizeCountry(country);
-  if (!iso) return 0;
-  return COUNTRY_TZ[iso]?.[0] ?? 0;
-}
-
-function isBusinessMorning(country: string | null | undefined): boolean {
-  const hourUTC = new Date().getUTCHours();
-  const local = (hourUTC + tzOffsetFor(country) + 24) % 24;
-  return local >= 8 && local < 11;
-}
-
-function isArabicLead(country: string | null | undefined): boolean {
-  const iso = normalizeCountry(country);
-  return !!iso && ARAB_COUNTRIES.has(iso);
-}
-
 /** The writer's output plus its proof. The proof travels with the draft so a
  *  held email can show why each sentence exists, not only at preview time. */
 type GeneratedEmail = {
@@ -449,9 +407,15 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
 Our offer: ${sanitizeForPrompt(userOffer)}
 ${tone ? `\nTONE: ${tone}\n` : ""}
 A booking link is added automatically AFTER your text — do NOT type any URL yourself.
-${avoidHint ? `\nIMPORTANT — your previous draft scored poorly on spam analysis. ${avoidHint}\n` : ""}
+${avoidHint ? `\nIMPORTANT — the previous draft was rejected for these reasons. ${avoidHint}\n` : ""}
 ${sequenceSuffix}
 ${openerDirective}
+
+HARD RULE — THE FIRST SENTENCE IS ABOUT THE RECIPIENT:
+- The sentence immediately after the greeting must name their business (or, when there is no company, their category and city) and one real fact from LEAD FACTS.
+- Never open with the product name ("OutshipAi"), "I", "we", "our", "quick one", "I'll keep this brief", or any comment about the email itself.
+- Do not say what we sell until at least the second paragraph.
+- If LEAD FACTS is empty, open with one honest sentence about the kind of business you help — never a feature list about us.
 
 ${COLD_EMAIL_FEWSHOTS}
 
@@ -462,7 +426,7 @@ Rules for subject:
 
 Rules for body:
 - 60-120 words max. Short paragraphs (1-3 sentences each).
-- Open with the ATTENTION angle above, made specific using the LEAD FACTS — reference something real about them, never invent.
+- Use the ATTENTION angle, but the HARD RULE wins: the opening sentence must be about them, never about us.
 - Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
 - When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
 - NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
@@ -676,7 +640,7 @@ Deno.serve(async (req) => {
     }
 
     // ---------------- PASS 2: claimed queue jobs --------------------------------
-    let sent = 0, failed = 0, retried = 0, dead = 0, held = 0;
+    let sent = 0, failed = 0, retried = 0, dead = 0, held = 0, deferred = 0;
     const ctxs = new Map<string, UserCtx>();
 
     while (Date.now() - startedAt < RUNTIME_MS) {
@@ -755,10 +719,11 @@ Deno.serve(async (req) => {
           const outcome = await processJob(supabase, job, ctx!, startedAt);
           if (outcome === "sent") { sent++; ctx!.sentToday++; }
           else {
-            // A held draft or a skipped job did not use the slot. A held draft is
-            // a success for the owner, not a failure: it is waiting for them.
+            // A held draft, a deferred job or a skipped job did not use the
+            // slot. A held draft is a success for the owner, not a failure.
             try { await supabase.rpc("release_send_slot", { p_user: job.user_id }); } catch (_e) { /* best effort */ }
             if (outcome === "held") held++;
+            else if (outcome === "deferred") deferred++;
             else failed++;
           }
           await new Promise((r) => setTimeout(r, DELAY_MS));
@@ -783,7 +748,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return json({ ok: true, sent, held, failed, retried, dead, ...fuStats });
+    return json({ ok: true, sent, held, failed, retried, dead, deferred, ...fuStats });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }
@@ -844,6 +809,10 @@ Deno.serve(async (req) => {
     if (campaign.status !== "active") return "campaign_not_active";                       // 3
     const { data: lead } = await db.from("leads").select("*").eq("id", job.lead_id).maybeSingle();
     if (!lead) return "lead_missing";                                                     // 4
+    // Shared inboxes (info@, sales@, contact@, cc@) have no owner to reply.
+    // The stored flag only exists for rows verified after the checker was added,
+    // so the local-part rule is the backstop for older imports.
+    if (lead.email_is_role === true || isRoleAddress(lead.email)) return "role_inbox";     // 4b
     if (lead.status === "suppressed" || lead.lifecycle === "SUPPRESSED") return "lead_suppressed"; // 7
     if (lead.unsubscribed || lead.status === "unsubscribed" || lead.lifecycle === "UNSUBSCRIBED") return "lead_unsubscribed"; // 6
     if (lead.status === "bounced" || lead.lifecycle === "BOUNCED") return "lead_bounced";  // 7b
@@ -863,7 +832,7 @@ Deno.serve(async (req) => {
     return null;
   }
 
-  type JobOutcome = "sent" | "held" | "skipped";
+  type JobOutcome = "sent" | "held" | "skipped" | "deferred";
 
   async function processJob(db: ReturnType<typeof createClient<any>>, job: QueueJob, ctx: UserCtx, _start: number): Promise<JobOutcome> {
     const blockReason = await eligibilityBlock(db, job, ctx.profile, ctx.rules, ctx.dailyCap);
@@ -876,6 +845,43 @@ Deno.serve(async (req) => {
     const { data: lead } = await db.from("leads").select("*").eq("id", job.lead_id).single();
     if (!lead) return "skipped";
 
+    // Recipient business hours. A job outside 08:00-10:59 waits; it is never
+    // cancelled. "Instant" used to bypass this entirely, which is how a Texas
+    // lead got mail at 3:50 AM local. The retry is the exact next 8 AM, not a
+    // blind "+1 hour" that would keep waking up in the middle of the night.
+    const win = businessWindow(lead, new Date(), ctx.rules.timezone || "UTC");
+    if (!win.open) {
+      const retryAt = win.nextOpenAt.toISOString();
+      await db.from("send_queue").update({
+        status: "pending",
+        lease_until: null,
+        last_error: "outside_business_hours",
+        next_retry_at: retryAt,
+        // Claiming increments `attempts`; a deferral is not a delivery attempt
+        // and must not eat into the retry budget that marks a job dead.
+        attempts: Math.max(0, (job.attempts ?? 1) - 1),
+        updated_at: new Date().toISOString(),
+      }).eq("id", job.id);
+      if (job.last_error !== "outside_business_hours") {
+        await insertAudit(db, {
+          user_id: job.user_id,
+          campaign_id: job.campaign_id,
+          lead_id: job.lead_id,
+          event: "email.deferred",
+          payload: {
+            job_id: job.id,
+            reason: "outside_business_hours",
+            country: win.country,
+            local_hour: Number(win.localHour.toFixed(2)),
+            window: [8, 11],
+            source: win.source,
+            retry_at: retryAt,
+          },
+        });
+      }
+      return "deferred";
+    }
+
     // Idempotency: never double-send a first touch
     const { data: prior } = await db.from("emails_sent").select("id")
       .eq("campaign_id", job.campaign_id).eq("lead_id", lead.id).eq("sequence", 1).limit(1).maybeSingle();
@@ -886,7 +892,7 @@ Deno.serve(async (req) => {
 
     // Domain syntax + MX pre-check (pre-check only — bounces handled separately)
     const domain = String(lead.email ?? "").split("@")[1]?.toLowerCase().trim();
-    if (!domain || !/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(lead.email)) {
+    if (!domain || !isDeliverableAddress(lead.email)) {
       await db.from("leads").update({ status: "invalid" }).eq("id", lead.id);
       await db.from("send_queue").update({ status: "cancelled", last_error: "invalid_email", lease_until: null, updated_at: new Date().toISOString() }).eq("id", job.id);
       return "skipped";
@@ -1013,10 +1019,24 @@ Deno.serve(async (req) => {
       if (subs.length > 0) gen.subject = subs[Math.floor(Math.random() * subs.length)];
     }
     let check = localSpamScore(gen.subject, gen.body);
-    if (check.score < 60 && check.hint && aiGate.mode === "ai") {
+    const openerBad = openerIsAboutSender(gen.body, lead);
+    if (aiGate.mode === "ai" && ((check.score < 60 && check.hint) || openerBad)) {
+      const hints = [
+        check.score < 60 ? check.hint : "",
+        openerBad
+          ? "Your draft opened with a sentence about us, or about the email itself. Rewrite so the first sentence after the greeting names the recipient's business and one verified fact from LEAD FACTS. Do not mention our product until the second paragraph, and never open with \"quick one\" or \"I'll keep this brief\"."
+          : "",
+      ].filter(Boolean).join(" ");
       try {
-        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", check.hint, seqSuffix, aiGate, openerHint?.key ?? null, toneText);
-        if (localSpamScore(retry.subject, retry.body).score > check.score) gen = retry;
+        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText);
+        const retryCheck = localSpamScore(retry.subject, retry.body);
+        const retryBad = openerIsAboutSender(retry.body, lead);
+        // A retry that fixes the opener is worth keeping even if the spam score
+        // is unchanged; a retry that fixes neither is discarded.
+        if ((openerBad && !retryBad) || retryCheck.score > check.score) {
+          gen = retry;
+          check = retryCheck;
+        }
       } catch { /* keep original */ }
     }
 
@@ -1215,6 +1235,7 @@ ${bookingLink ? `A booking link exists: ${sanitizeForPrompt(bookingLink, 200)}. 
 Rules:
 - Subject: Keep the SAME subject as the previous email (or a slight variation). Do NOT create a new subject.
 - Body: 30-80 words. Natural, conversational. Acknowledge you've reached out before.
+- The first sentence after the greeting must reference their business by name, not our product. Never open with "quick one" or a description of what we sell.
 - Follow the ARC PHASE above exactly — every step must feel like a different, thoughtful touch, never a re-send dressed up.
 - Return ONLY a JSON object: {"subject":"...","body":"line1\\nline2"}
 The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT — WRITE IN ARABIC with professional Gulf business tone. Keep company names in Latin script." : ""}`;
@@ -1331,12 +1352,27 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           continue;
         }
 
+        // Same business-hours rule as the first touch, for the same reason: a
+        // follow-up at 3 AM is worse than one tomorrow. Defer, never cancel.
+        const fuWin = businessWindow(lead, new Date(), rules.timezone || "UTC");
+        if (!fuWin.open) {
+          if (dry) {
+            dryDecisions.push({ lead_id: lead.id, email: lead.email, decision: "deferred_business_hours", step: (lead.followup_step ?? 0) + 1 });
+          } else {
+            await db.from("leads")
+              .update({ next_followup_at: fuWin.nextOpenAt.toISOString() })
+              .eq("id", lead.id);
+          }
+          continue;
+        }
+
         // ── SAFETY RE-CHECK: every blocking condition ──
         const reasons: string[] = [];
         if (lead.unsubscribed || ["unsubscribed", "bounced", "suppressed"].includes(lead.status)) reasons.push("lead_state");
         if (["UNSUBSCRIBED", "BOUNCED", "SUPPRESSED"].includes(lead.lifecycle ?? "")) reasons.push("lifecycle");
         if ((lead.conv_mode ?? "AI_AUTOPILOT") === "HUMAN") reasons.push("human_takeover");
         if (isNeverEmail(lead.email, rules.never_emails)) reasons.push("never_email");
+        if (lead.email_is_role === true || isRoleAddress(lead.email)) reasons.push("role_inbox");
         if (campaign.status !== "active") reasons.push("campaign_inactive");
         if (!campaign.followups_enabled) reasons.push("followups_disabled");
 

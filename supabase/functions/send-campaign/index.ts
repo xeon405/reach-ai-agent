@@ -1,12 +1,13 @@
 // SEND-CAMPAIGN — enqueue only. All sending lives in `send-worker`.
 // Campaigns create jobs in send_queue; workers claim them safely.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { COUNTRY_ISO } from "../_shared/osm.ts";
 import { insertAudit } from "../_shared/audit.ts";
 import { WARM_START } from "../_shared/sender-health.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
 import { shouldHoldForReview } from "../_shared/review-mode.ts";
 import { getKillSwitch } from "../_shared/intelligence-reads.ts";
+import { businessWindow } from "../_shared/send-window.ts";
+import { isRoleAddress, isDeliverableAddress } from "../_shared/email-verifier.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -21,39 +22,6 @@ const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
   growth: { dailyEmails: 200 },
   agency: { dailyEmails: 500 },
 };
-
-const COUNTRY_TZ: Record<string, [number, number]> = {
-  US: [-8, -5], CA: [-8, -3.5], GB: [0, 0], IE: [0, 0], PT: [0, 0],
-  ES: [1, 1], FR: [1, 1], BE: [1, 1], NL: [1, 1], DE: [1, 1], CH: [1, 1], AT: [1, 1], IT: [1, 1],
-  SE: [1, 1], NO: [1, 1], DK: [1, 1], FI: [2, 2], PL: [1, 1], CZ: [1, 1], HU: [1, 1], RO: [2, 2], GR: [2, 2],
-  TR: [3, 3], RU: [3, 3], UA: [2, 2],
-  IN: [5.5, 5.5], PK: [5, 5], BD: [6, 6], LK: [5.5, 5.5], NP: [5.75, 5.75],
-  CN: [8, 8], HK: [8, 8], TW: [8, 8], JP: [9, 9], KR: [9, 9], SG: [8, 8], MY: [8, 8],
-  TH: [7, 7], VN: [7, 7], PH: [8, 8], ID: [7, 8],
-  AU: [8, 11], NZ: [12, 13],
-  BR: [-3, -2], AR: [-3, -3], CL: [-4, -4], CO: [-5, -5], MX: [-6, -6], PE: [-5, -5],
-  ZA: [2, 2], NG: [1, 1], KE: [3, 3], GH: [0, 0], EG: [2, 2],
-  SA: [3, 3], AE: [4, 4], KW: [3, 3], QA: [3, 3], BH: [3, 3], OM: [4, 4],
-  JO: [3, 3], LB: [2, 2], IQ: [3, 3], PS: [2, 2], YE: [3, 3], LY: [2, 2], TN: [1, 1], DZ: [1, 1], MA: [1, 1], SD: [2, 2], SY: [3, 3],
-  IL: [2, 2],
-};
-
-function normalizeCountry(country: string | null | undefined): string | null {
-  const raw = String(country ?? "").trim();
-  if (!raw) return null;
-  if (raw.length === 2) return raw.toUpperCase();
-  return COUNTRY_ISO[raw.toLowerCase()] ?? raw.toUpperCase().slice(0, 2);
-}
-
-function tzOffsetFor(country: string | null | undefined): number {
-  const iso = normalizeCountry(country);
-  return iso ? COUNTRY_TZ[iso]?.[0] ?? 0 : 0;
-}
-
-function isBusinessMorning(country: string | null | undefined): boolean {
-  const local = (new Date().getUTCHours() + tzOffsetFor(country) + 24) % 24;
-  return local >= 8 && local < 11;
-}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -117,9 +85,16 @@ Deno.serve(async (req) => {
       return json({ queued: 0, error: `Daily limit reached (gradual send ramp cap: ${dailyCap}/day while your sender builds reputation).` }, 429);
     }
 
+    const { data: ruleRow } = await supabase
+      .from("user_rules")
+      .select("timezone")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const fallbackTz = String(ruleRow?.timezone ?? "UTC");
+
     const { data: leads } = await supabase
       .from("leads")
-      .select("id, email, country, created_at")
+      .select("id, email, country, address, email_status, email_is_role, created_at")
       .eq("campaign_id", campaignId)
       .eq("status", "new")
       .eq("unsubscribed", false)
@@ -151,15 +126,52 @@ Deno.serve(async (req) => {
         }
       }
     }
-    const freshLeads = (leads as Array<{ id: string; email?: string | null; country?: string | null }>).filter((l) => !dupeIds.has(l.id));
+    const freshLeads = (leads as Array<{
+      id: string;
+      email?: string | null;
+      country?: string | null;
+      address?: string | null;
+      email_status?: string | null;
+      email_is_role?: boolean | null;
+    }>).filter((l) => !dupeIds.has(l.id));
     if (freshLeads.length === 0) return json({ queued: 0, message: `${dupeIds.size} duplicates skipped` });
+
+    // Two kinds of address are never worth a send:
+    //   * shared inboxes — info@, sales@, contact@, cc@ — where nobody owns the
+    //     reply. Cold email to these is what makes a campaign look like a blast.
+    //   * addresses the verifier already proved invalid (placeholder, dead
+    //     domain, "mailtoinfo@..." scraped with the prefix glued on).
+    // Both leave the "new" pool permanently, so they cannot be retried every run.
+    const roleLeadIds = freshLeads
+      .filter((l) => l.email_is_role === true || isRoleAddress(l.email))
+      .map((l) => l.id);
+    if (roleLeadIds.length > 0) {
+      await supabase.from("leads").update({ status: "skipped" }).in("id", roleLeadIds);
+      for (const id of roleLeadIds) {
+        await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, lead_id: id, event: "lead.role_inbox_skipped", payload: {} });
+      }
+    }
+    const invalidStatusIds = freshLeads
+      .filter((l) => String(l.email_status ?? "").toLowerCase() === "invalid" && !roleLeadIds.includes(l.id))
+      .map((l) => l.id);
+    if (invalidStatusIds.length > 0) {
+      await supabase.from("leads").update({ status: "invalid" }).in("id", invalidStatusIds);
+      await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, event: "lead.invalid_address_skipped", payload: { count: invalidStatusIds.length } });
+    }
+    const candidates = freshLeads.filter((l) => !roleLeadIds.includes(l.id) && !invalidStatusIds.includes(l.id));
+    if (candidates.length === 0) {
+      return json({
+        queued: 0,
+        message: `${roleLeadIds.length} shared inbox${roleLeadIds.length === 1 ? "" : "es"} skipped · ${invalidStatusIds.length} invalid address${invalidStatusIds.length === 1 ? "" : "es"} skipped`,
+      });
+    }
 
     // Fast-fail MX pre-check (worker re-validates; bounce handling stays separate)
     const invalidLeadIds: string[] = [];
     const domainCache = new Map<string, boolean>();
-    for (const l of freshLeads) {
+    for (const l of candidates) {
       const domain = String(l.email ?? "").split("@")[1]?.toLowerCase().trim();
-      if (!domain || !/^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(String(l.email))) { invalidLeadIds.push(l.id); continue; }
+      if (!domain || !isDeliverableAddress(l.email)) { invalidLeadIds.push(l.id); continue; }
       if (!domainCache.has(domain)) {
         try {
           const mx = await Deno.resolveDns(domain, "MX");
@@ -172,12 +184,20 @@ Deno.serve(async (req) => {
       await supabase.from("leads").update({ status: "invalid" }).in("id", invalidLeadIds);
       await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, event: "lead.invalid_mx", payload: { count: invalidLeadIds.length } });
     }
-    const deliverable = freshLeads.filter((l) => !invalidLeadIds.includes(l.id));
+    const deliverable = candidates.filter((l) => !invalidLeadIds.includes(l.id));
     if (deliverable.length === 0) return json({ queued: 0, message: `${invalidLeadIds.length} undeliverable emails skipped` });
 
-    const instant = campaign.delivery === "instant";
-    const eligible = instant ? deliverable : deliverable.filter((l: { country?: string | null }) => isBusinessMorning(l.country));
-    const waiting = deliverable.length - eligible.length;
+    // Queue every deliverable lead now, but let the worker hold any job whose
+    // recipient is not in their 08:00-10:59 window. "Instant" used to skip this
+    // entirely, which is how a Texas lead got mail at 3:50 AM. Holding at enqueue
+    // (rather than dropping the lead) means the job survives until morning.
+    const now = new Date();
+    const windows = new Map<string, Date | null>();
+    for (const l of deliverable) {
+      const win = businessWindow(l, now, fallbackTz);
+      windows.set(l.id, win.open ? null : win.nextOpenAt);
+    }
+    const waiting = [...windows.values()].filter(Boolean).length;
 
     // Idempotency: uniq_queue_job blocks duplicate live jobs per (campaign, lead)
     // Advisory queue priority (Stage 6): a fresh lead_score reorders jobs within
@@ -188,8 +208,8 @@ Deno.serve(async (req) => {
     const scoreToggle = await getKillSwitch(supabase, "lead_score.enabled", { userId, campaignId });
     const scoreByLead = new Map<string, number>();
     if (scoreToggle) {
-      const { data: scoreRows } = eligible.length
-        ? await supabase.from("lead_score").select("lead_id, score, expires_at").in("lead_id", eligible.map((e) => e.id))
+      const { data: scoreRows } = deliverable.length
+        ? await supabase.from("lead_score").select("lead_id, score, expires_at").in("lead_id", deliverable.map((e) => e.id))
         : { data: [] };
       const nowMs = Date.now();
       for (const s of scoreRows ?? []) {
@@ -200,12 +220,13 @@ Deno.serve(async (req) => {
         } catch { /* skip */ }
       }
     }
-    const rows = eligible.map((l: { id: string }, i: number) => ({
+    const rows = deliverable.map((l, i) => ({
       user_id: userId,
       campaign_id: campaignId,
       lead_id: l.id,
       variant: campaign.ab_test ? (i % 2 === 0 ? "A" : "B") : null,
       priority: scoreByLead.get(l.id) ?? 0.5,
+      next_retry_at: windows.get(l.id)?.toISOString() ?? null,
     }));
     let inserted = rows.length;
     if (rows.length > 0) {
@@ -242,14 +263,14 @@ Deno.serve(async (req) => {
         `${inserted} email${inserted === 1 ? "" : "s"} queued — ${
           held
             ? "each one waits in Review for your OK"
-            : instant
-              ? "sending now"
-              : "sending as each lead enters their morning"
+            : "each sends when it is 8–11 AM for the recipient"
         }`,
       );
     }
-    if (waiting > 0 && !instant) parts.push(`${waiting} waiting for their local morning`);
+    if (waiting > 0) parts.push(`${waiting} waiting for their local morning`);
     if (invalidLeadIds.length > 0) parts.push(`${invalidLeadIds.length} undeliverable skipped`);
+    if (roleLeadIds.length > 0) parts.push(`${roleLeadIds.length} shared inbox${roleLeadIds.length === 1 ? "" : "es"} skipped`);
+    if (invalidStatusIds.length > 0) parts.push(`${invalidStatusIds.length} invalid address${invalidStatusIds.length === 1 ? "" : "es"} skipped`);
     if (dupeIds.size > 0) parts.push(`${dupeIds.size} duplicates skipped`);
 
     await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, event: "campaign.started", payload: { queued: inserted } });
