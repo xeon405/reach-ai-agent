@@ -254,11 +254,29 @@ function buildRawEmail(
   threadId?: string | null
 ): string {
   const boundary = "oai-alt-" + Math.random().toString(36).slice(2);
+
+  // The opt-out has to live INSIDE the parts. It used to sit after the closing
+  // boundary, which makes it the MIME epilogue — text a client is entitled to
+  // ignore, and most do. So the only visible way out was "reply with
+  // UNSUBSCRIBE" in a paragraph nobody saw. A recipient who cannot find an
+  // opt-out presses "Report spam" instead, and complaint rate is the signal
+  // that costs a Gmail sender its placement.
+  const plain = `${plainBody}\n\n--\nDon't want these emails? Unsubscribe here: ${unsubUrl}`;
+  const footer = `<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0">Don't want these emails? <a href="${unsubUrl}" style="color:#777">Unsubscribe here</a>.</p>`;
+  const html = htmlBody.includes("</body>")
+    ? htmlBody.replace("</body>", `${footer}</body>`)
+    : `${htmlBody}${footer}`;
+
   const headers = [
     `To: ${to}`,
+    // Gmail fills From in from the authenticated account when omitted, but an
+    // explicit one keeps the sender identity stable across filters.
+    ...(fromEmail ? [`From: ${fromEmail}`] : []),
     `Subject: ${encodeHeaderValue(subject)}`,
     `MIME-Version: 1.0`,
-    `List-Unsubscribe: <${unsubUrl}>, <mailto:${fromEmail}?subject=unsubscribe>`,
+    ...(fromEmail
+      ? [`List-Unsubscribe: <${unsubUrl}>, <mailto:${fromEmail}?subject=unsubscribe>`]
+      : [`List-Unsubscribe: <${unsubUrl}>`]),
     `List-Unsubscribe-Post: List-Unsubscribe=One-Click`,
     ...(threadId ? [`In-Reply-To: ${threadId}`, `References: ${threadId}`] : []),
     `Content-Type: multipart/alternative; boundary="${boundary}"`,
@@ -270,18 +288,16 @@ function buildRawEmail(
     `Content-Type: text/plain; charset=utf-8`,
     `Content-Transfer-Encoding: 8bit`,
     ``,
-    plainBody,
+    plain,
     ``,
     `--${boundary}`,
     `Content-Type: text/html; charset=utf-8`,
     `Content-Transfer-Encoding: 8bit`,
     ``,
-    htmlBody,
+    html,
     ``,
     `--${boundary}--`,
     ``,
-    `--`,
-    `You received this one-time email. Reply with UNSUBSCRIBE or use the link above to opt out.`,
   ].join("\n");
   return toBase64Url(email);
 }
