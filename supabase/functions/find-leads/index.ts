@@ -27,6 +27,8 @@ type Lead = {
   rating: number | null; source: string;
   category: string; place_id: string;
   email_source?: string; email_source_url?: string;
+  /** Person the crawled address belongs to, when the page states it. */
+  contact_name?: string | null;
   email_status?: string; email_confidence?: number;
   email_is_role?: boolean; email_is_disposable?: boolean;
   email_verification_reason?: string;
@@ -211,6 +213,7 @@ serve(async (req) => {
             name: l.name,
             email: l.email,
             company: l.company,
+            contact_name: (l as { contact_name?: string | null }).contact_name ?? null,
             job_title: l.job_title,
             country: l.country,
             city: l.city,
@@ -267,6 +270,16 @@ serve(async (req) => {
         source = "open-business-directory";
       }
     }
+
+    // A business whose site named a person becomes that person as the contact,
+    // with the business kept in `company`. This is the difference between
+    // "Hi Sarah," and "Hi Acme Creative," — and it needs no schema change
+    // because `name` is already the greeting field.
+    leads = leads.map((l) =>
+      l.contact_name
+        ? { ...l, name: l.contact_name, company: l.company || l.name }
+        : l
+    );
 
     // Dedupe per business (same website host + city, or same company name when no
     // website): keep the lead with an email, prefer mailto-sourced emails.

@@ -9,6 +9,10 @@ export interface EnrichedEmail {
   source_url: string;
   source_type: "text" | "mailto" | "metadata";
   confidence: number;
+  /** The human the address belongs to, when the page makes it unambiguous.
+   *  Without this the lead's `name` stays the business name, the greeting reads
+   *  "Hi Acme Creative," and the whole email looks like a merge. */
+  person_name: string | null;
 }
 
 export interface EnrichmentResult {
@@ -47,6 +51,96 @@ function normalizeEmail(raw: string): string {
   return raw.toLowerCase().trim().replace(/\s+/g, "");
 }
 
+// ── Person names ───────────────────────────────────────────────────────────
+// The crawl used to keep only the address and discard the markup around it, so
+// `Sarah Chen, Founder — sarah@acme.com` arrived as a bare address and the
+// greeting fell back to the company name. These helpers keep the name, but only
+// when the page makes the link unambiguous: either the address itself encodes a
+// first/last pair, or the name sits next to a job title AND agrees with the
+// address. "Meet The Team" can never survive that test.
+
+const NOT_A_NAME = new Set([
+  "info", "sales", "support", "contact", "hello", "hi", "admin", "office", "team",
+  "company", "agency", "studio", "design", "creative", "marketing", "media", "digital",
+  "web", "website", "email", "mail", "enquiries", "enquiry", "privacy", "policy",
+  "terms", "careers", "jobs", "press", "billing", "accounts", "service", "help",
+  "orders", "order", "booking", "bookings", "membership", "subscriptions",
+  "newsletter", "editor", "legal", "partners", "partner", "general", "reception",
+  "about", "meet", "our", "us", "we", "the", "and", "no", "reply", "noreply",
+  "donotreply", "mailer", "daemon", "webmaster", "postmaster", "hostmaster",
+  "abuse", "security", "root", "ops", "dev", "hr", "pr", "cs", "ir", "it",
+]);
+
+const nameToken = (t: string) => /^[a-z]{2,20}$/.test(t) && !NOT_A_NAME.has(t);
+
+function titleCase(token: string): string {
+  return token.replace(/(^|[-'])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+/** 700 characters before the address, 300 after: the name is usually a heading
+ *  above the mailto, but sometimes it is the link text itself. */
+function htmlContext(html: string, index: number): string {
+  const start = Math.max(0, index - 700);
+  return html.slice(start, Math.min(html.length, index + 300));
+}
+
+const TITLE_RE = /([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z'\-]{1,24}){0,2})\s*(?:,|–|—|-|\||·|\s){0,3}\s*(?:co[-\s]?founder|founder|ceo|chief executive|owner|director|managing director|principal|managing partner|partner|president)/i;
+
+/** Any name-shaped text in the page that matches the address's local part. */
+function agreedName(rawContext: string, local: string): string | null {
+  const parts = local.split(/[._-]+/).filter(Boolean);
+  const wanted = new Set(parts);
+  const shapes: string[] = [];
+  for (const tag of ["h1", "h2", "h3", "h4", "strong", "b", "figcaption"]) {
+    const re = new RegExp(`<${tag}[^>]*>([^<]{2,60})</${tag}>`, "gi");
+    for (const match of rawContext.matchAll(re)) shapes.push(match[1]);
+  }
+  for (const alt of rawContext.matchAll(/alt=["']([^"']{2,40})["']/gi)) shapes.push(alt[1]);
+  const plain = rawContext.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+  shapes.push(plain);
+
+  for (const shape of shapes) {
+    const tokens = shape.toLowerCase().replace(/[^a-z'\- ]/g, " ").split(/\s+/).filter(Boolean);
+    if (tokens.length === 0 || tokens.length > 3) continue;
+    if (!tokens.every(nameToken)) continue;
+    if (!tokens.some((t) => wanted.has(t))) continue;
+    return tokens.map(titleCase).join(" ");
+  }
+  return null;
+}
+
+/**
+ * The human behind an address, or null when the page does not make it clear.
+ * Null is the safe answer: the caller keeps the business name instead of
+ * inventing a person.
+ */
+export function personNameFor(email: string, rawContext: string): string | null {
+  const local = email.split("@")[0]?.toLowerCase() ?? "";
+  if (!local) return null;
+  const parts = local.split(/[._-]+/).filter(Boolean);
+
+  // `sarah.chen@` / `sarah_chen@` / `sarah-chen@` — the pair is the name.
+  if (parts.length === 2 && nameToken(parts[0]) && nameToken(parts[1])) {
+    return `${titleCase(parts[0])} ${titleCase(parts[1])}`;
+  }
+
+  const plain = rawContext.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+
+  // Name sitting immediately before a job title.
+  const titled = plain.match(TITLE_RE);
+  if (titled) {
+    const tokens = titled[1].toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length >= 2 && tokens.length <= 3 && tokens.every(nameToken)) {
+      if (parts.length === 0 || tokens.some((t) => parts.includes(t))) {
+        return tokens.map(titleCase).join(" ");
+      }
+    }
+  }
+
+  // `sarah@` next to a heading that also says Sarah.
+  return agreedName(rawContext, local);
+}
+
 function isValidCandidate(email: string): boolean {
   if (email.length > 254) return false;
   const [local, domain] = email.split("@");
@@ -74,18 +168,28 @@ function extractEmailsFromHtml(html: string, pageUrl: string): EnrichedEmail[] {
     const email = normalizeEmail(m[1]);
     if (isValidCandidate(email) && !seen.has(email)) {
       seen.add(email);
-      results.push({ email, source_url: pageUrl, source_type: "mailto", confidence: 95 });
+      results.push({
+        email,
+        source_url: pageUrl,
+        source_type: "mailto",
+        confidence: 95,
+        person_name: personNameFor(email, htmlContext(html, m.index)),
+      });
     }
   }
 
   // 2. Visible text emails
-  const textEmails = html.match(EMAIL_RE) ?? [];
-  for (const raw of textEmails) {
-    const email = normalizeEmail(raw);
-    if (isValidCandidate(email) && !seen.has(email)) {
-      seen.add(email);
-      results.push({ email, source_url: pageUrl, source_type: "text", confidence: 80 });
-    }
+  for (const match of html.matchAll(EMAIL_RE)) {
+    const email = normalizeEmail(match[0]);
+    if (!isValidCandidate(email) || seen.has(email)) continue;
+    seen.add(email);
+    results.push({
+      email,
+      source_url: pageUrl,
+      source_type: "text",
+      confidence: 80,
+      person_name: personNameFor(email, htmlContext(html, match.index ?? 0)),
+    });
   }
 
   // 3. HTML metadata (og:email, etc.) — lower confidence
@@ -94,7 +198,13 @@ function extractEmailsFromHtml(html: string, pageUrl: string): EnrichedEmail[] {
     const email = normalizeEmail(meta[1]);
     if (isValidCandidate(email) && !seen.has(email)) {
       seen.add(email);
-      results.push({ email, source_url: pageUrl, source_type: "metadata", confidence: 60 });
+      results.push({
+        email,
+        source_url: pageUrl,
+        source_type: "metadata",
+        confidence: 60,
+        person_name: personNameFor(email, htmlContext(html, meta.index)),
+      });
     }
   }
 

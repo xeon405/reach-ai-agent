@@ -323,6 +323,9 @@ async function searchRegion(
           return {
             ...base,
             email: best.email,
+            // Keep the human the crawl found on the page, so the greeting can
+            // address a person instead of the company.
+            contact_name: best.person_name ?? null,
             email_source: best.source_type === "mailto" ? "website-mailto" : "website-text",
             email_source_url: best.source_url,
           };

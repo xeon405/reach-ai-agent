@@ -127,6 +127,7 @@ export async function searchDirectory(niche: NicheSelector, iso: string, limit: 
               return {
                 ...lead,
                 email: best.email,
+                contact_name: best.person_name ?? null,
                 email_source: best.source_type === "mailto" ? "website-mailto" : "website-text",
                 email_source_url: best.source_url,
               };
