@@ -10,7 +10,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { enrichWebsiteEmails } from "../_shared/website-email-enrichment.ts";
+import { enrichWebsiteEmails, pickBestEmail } from "../_shared/website-email-enrichment.ts";
 import { verifyEmail } from "../_shared/email-verifier.ts";
 
 const DAILY_CAP = 150;
@@ -37,11 +37,6 @@ function domainOf(website: string): string | undefined {
   } catch {
     return undefined;
   }
-}
-
-function bestEmail(emails: Awaited<ReturnType<typeof enrichWebsiteEmails>>["emails"]) {
-  const rank = (t: string) => (t === "mailto" ? 2 : t === "text" ? 1 : 0);
-  return emails.slice().sort((a, b) => rank(b.source_type) - rank(a.source_type) || b.confidence - a.confidence)[0];
 }
 
 serve(async (req) => {
@@ -93,7 +88,7 @@ serve(async (req) => {
       const row = list[idx++];
       try {
         const enrichment = await enrichWebsiteEmails(row.website);
-        const best = bestEmail(enrichment.emails);
+        const best = pickBestEmail(enrichment.emails);
         const patch: Record<string, unknown> = { email_crawl_at: new Date().toISOString() };
         if (best) {
           const v = await verifyEmail(best.email, domainOf(row.website));

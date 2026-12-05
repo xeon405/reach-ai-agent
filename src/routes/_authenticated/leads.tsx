@@ -6,9 +6,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Download, Search, Plus, Upload, Sparkles, Trash2, Pencil } from "lucide-react";
+import { Download, Search, Plus, Upload, Sparkles, Trash2, Pencil, Globe } from "lucide-react";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
+import { parseCsv, cell, normalizeWebsite, headerRow, dataRows } from "@/lib/csv-import";
 
 export const Route = createFileRoute("/_authenticated/leads")({
   component: LeadsPage,
@@ -19,6 +20,9 @@ type Lead = {
   country: string | null; email: string | null; status: string; created_at: string;
   campaign_id: string | null;
   followup_step: number | null; followup_status: string | null; next_followup_at: string | null;
+  website: string | null;
+  email_status: string | null;
+  email_is_role: boolean | null;
 };
 
 type Campaign = { id: string; name: string };
@@ -108,8 +112,9 @@ function LeadsPage() {
   const [campaignFilter, setCampaignFilter] = useState("all");
   const [addOpen, setAddOpen] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [enriching, setEnriching] = useState(false);
   const [form, setForm] = useState({
-    name: "", email: "", company: "", job_title: "", country: "", campaign_id: ""
+    name: "", email: "", company: "", job_title: "", country: "", campaign_id: "", website: ""
   });
   const [bulkText, setBulkText] = useState("");
 
@@ -135,8 +140,12 @@ function LeadsPage() {
   }
 
   async function addLead() {
-    if (!form.email) { toast.error("Email is required"); return; }
-    if (!EMAIL_RE.test(form.email)) { toast.error("Please enter a valid email address"); return; }
+    const website = normalizeWebsite(form.website);
+    if (!form.email && !website) {
+      toast.error("Enter an email, or a website we can look the email up from");
+      return;
+    }
+    if (form.email && !EMAIL_RE.test(form.email)) { toast.error("Please enter a valid email address"); return; }
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
 
@@ -172,19 +181,45 @@ function LeadsPage() {
       return;
     }
 
-    const { error } = await supabase.from("leads").insert({
+    const { data: inserted, error } = await supabase.from("leads").insert({
       user_id: u.user.id,
       name: form.name || null,
-      email: form.email,
+      email: form.email || null,
       company: form.company || null,
       job_title: form.job_title || null,
       country: form.country || null,
+      website,
       campaign_id: form.campaign_id || null,
       status: "new",
-    });
+    }).select("id").single();
     if (error) { toast.error(error.message); return; }
-    toast.success("Contact added!");
-    setForm({ name: "", email: "", company: "", job_title: "", country: "", campaign_id: "" });
+
+    // A website-only contact is not a lead yet. Look the address up now so the
+    // user learns immediately whether that business publishes one.
+    if (!form.email && inserted?.id) {
+      setEnriching(true);
+      try {
+        const { data, error: enrichErr } = await supabase.functions.invoke("enrich-leads", {
+          body: { lead_ids: [inserted.id] },
+        });
+        if (enrichErr || data?.error) {
+          toast.error(data?.message ?? "Saved, but the website lookup failed");
+        } else if ((data?.filled ?? 0) > 0) {
+          toast.success(
+            data.named > 0
+              ? `Saved — found ${data.named > 1 ? "a named contact" : "a named contact"} at that website`
+              : "Saved — found a published email",
+          );
+        } else {
+          toast.warning("Saved, but no email is published on that website");
+        }
+      } finally {
+        setEnriching(false);
+      }
+    } else {
+      toast.success("Contact added!");
+    }
+    setForm({ name: "", email: "", company: "", job_title: "", country: "", campaign_id: "", website: "" });
     setAddOpen(false);
     load();
   }
@@ -194,54 +229,132 @@ function LeadsPage() {
     if (!file) return;
     setImporting(true);
     const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
+    if (!u.user) { setImporting(false); return; }
 
     const text = await file.text();
-    const lines = text.trim().split("\n");
-    const headers = lines[0].split(",").map((h) => h.replace(/"/g, "").trim().toLowerCase());
-    const rows = lines.slice(1).map((line) => {
-      const vals = line.split(",").map((v) => v.replace(/"/g, "").trim());
-      const obj: Record<string, string> = {};
-      headers.forEach((h, i) => { obj[h] = vals[i] ?? ""; });
-      return obj;
-    });
+    const table = parseCsv(text);
+    if (table.length < 2) {
+      toast.error("That file has no data rows");
+      setImporting(false);
+      e.target.value = "";
+      return;
+    }
+    const headers = headerRow(table);
+    const rows = dataRows(table, headers);
 
     let imported = 0;
+    let skipped = 0;
     let capped = false;
+    const toEnrich: string[] = [];
+
     for (const row of rows) {
-      const email = row["email"] || row["email address"] || row["e-mail"];
-      if (!email || !EMAIL_RE.test(email)) continue;
-      const { error } = await supabase.from("leads").insert({
-        user_id: u.user.id,
-        email,
-        name: row["name"] || row["full name"] || null,
-        company: row["company"] || row["organization"] || null,
-        job_title: row["job title"] || row["title"] || row["position"] || null,
-        country: row["country"] || form.country || null,
-        // CSV rows used to arrive with no campaign, so they never got picked up
-        // by send-campaign and sat in the list forever. Attach the campaign
-        // selected in this dialog, and let the file override it when it names one.
-        campaign_id: row["campaign_id"] || form.campaign_id || null,
-        status: "new",
-      });
+      const rawEmail = cell(row, "email");
+      const email = rawEmail && EMAIL_RE.test(rawEmail) ? rawEmail : "";
+      const website = normalizeWebsite(cell(row, "website"));
+      // A row is useful if it carries either a reachable address, or a site we
+      // can crawl for one. Requiring an email is what made a scraped directory
+      // of businesses useless.
+      if (!email && !website) { skipped++; continue; }
+
+      const { data: inserted, error } = await supabase
+        .from("leads")
+        .insert({
+          user_id: u.user.id,
+          email: email || null,
+          name: cell(row, "name") || null,
+          company: cell(row, "company") || null,
+          job_title: cell(row, "job_title") || null,
+          country: cell(row, "country") || form.country || null,
+          city: cell(row, "city") || null,
+          phone: cell(row, "phone") || null,
+          website,
+          // CSV rows used to arrive with no campaign, so they never got picked
+          // up by send-campaign and sat in the list forever. Attach the campaign
+          // selected in this dialog, and let the file override it when it names one.
+          campaign_id: cell(row, "campaign_id") || form.campaign_id || null,
+          status: "new",
+        })
+        .select("id")
+        .single();
+
       if (error) {
         if (error.code === "P0001") { capped = true; break; }
+        skipped++;
         continue;
       }
       imported++;
+      if (!email) toEnrich.push(inserted.id);
+    }
+
+    // Fill the missing addresses before reporting. The function is capped at 20
+    // ids per call, so send batches of 10 and stop after 40 — anything beyond
+    // that is one click away with "Find missing emails".
+    const batch = toEnrich.slice(0, 40);
+    let found = 0, named = 0, role = 0;
+    for (let i = 0; i < batch.length; i += 10) {
+      const { data, error } = await supabase.functions.invoke("enrich-leads", {
+        body: { lead_ids: batch.slice(i, i + 10) },
+      });
+      if (error || data?.error) break;
+      found += data?.filled ?? 0;
+      named += data?.named ?? 0;
+      role += data?.role_inboxes ?? 0;
     }
 
     if (capped) {
       toast.error(`Imported ${imported}, then reached your plan's lead limit. Delete some leads or upgrade to import the rest.`);
+    } else if (imported === 0) {
+      toast.error(skipped > 0 ? "No rows had an email or a website" : "Nothing imported");
     } else {
-      toast.success(`Imported ${imported} leads!`);
+      const parts = [`${imported} imported`];
+      if (found > 0) parts.push(`${found} email${found === 1 ? "" : "s"} found on their website`);
+      if (named > 0) parts.push(`${named} named contact${named === 1 ? "" : "s"}`);
+      if (role > 0) parts.push(`${role} shared inbox${role === 1 ? "" : "es"}`);
+      if (toEnrich.length > batch.length) parts.push(`${toEnrich.length - batch.length} can be looked up next`);
+      toast.success(parts.join(" · "));
     }
     setImporting(false);
     load();
     e.target.value = "";
   }
 
+  // Website lookup for leads that are still missing an address. Three rounds of
+  // 20 keeps one click under a minute; the button stays for the rest.
+  async function findMissingEmails() {
+    setEnriching(true);
+    let found = 0, named = 0, role = 0, remaining = 0;
+    try {
+      for (let round = 0; round < 3; round++) {
+        const { data, error } = await supabase.functions.invoke("enrich-leads", { body: {} });
+        if (error || data?.error) {
+          toast.error(data?.message ?? error?.message ?? "Website lookup failed");
+          break;
+        }
+        found += data?.filled ?? 0;
+        named += data?.named ?? 0;
+        role += data?.role_inboxes ?? 0;
+        remaining = data?.remaining ?? 0;
+        if ((data?.checked ?? 0) === 0 || remaining === 0) break;
+      }
+      const parts = [`${found} email${found === 1 ? "" : "s"} found`];
+      if (named > 0) parts.push(`${named} named`);
+      if (role > 0) parts.push(`${role} shared inbox`);
+      if (remaining > 0) parts.push(`${remaining} still have no published address`);
+      toast.success(parts.join(" · "));
+    } finally {
+      setEnriching(false);
+      load();
+    }
+  }
+
   const countries = useMemo(() => Array.from(new Set(leads.map((l) => l.country).filter(Boolean))) as string[], [leads]);
+
+  // Leads that have a website but no address: the queue the lookup button
+  // drains. Counted from what is loaded, so it can be slightly conservative.
+  const missingWebsiteCount = useMemo(
+    () => leads.filter((l) => !l.email && !!l.website).length,
+    [leads],
+  );
 
   const campaignMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -348,6 +461,13 @@ function LeadsPage() {
             <input type="file" accept=".csv" className="hidden" onChange={importCsv} />
           </label>
 
+          {missingWebsiteCount > 0 && (
+            <Button variant="outline" onClick={findMissingEmails} disabled={enriching}>
+              <Globe className="mr-1.5 h-3.5 w-3.5" />
+              {enriching ? "Looking up..." : `Find missing emails (${missingWebsiteCount})`}
+            </Button>
+          )}
+
           {/* AI Find Leads */}
           <Button
             variant="outline"
@@ -367,8 +487,10 @@ function LeadsPage() {
               <div className="space-y-3">
                 <Input placeholder="Full name" value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                <Input placeholder="Email address *" value={form.email}
+                <Input placeholder="Email address (or leave blank and add a website)" value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                <Input placeholder="Website — we look the email up from it" value={form.website}
+                  onChange={(e) => setForm({ ...form, website: e.target.value })} />
                 <Input placeholder="Company" value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })} />
                 <Input placeholder="Job title" value={form.job_title}
@@ -554,7 +676,29 @@ function LeadsPage() {
                 <td className="max-w-[140px] truncate px-4 py-3" title={l.company ?? ""}>{l.company ?? "—"}</td>
                 <td className="max-w-[120px] truncate px-4 py-3" title={l.job_title ?? ""}>{l.job_title ?? "—"}</td>
                 <td className="px-4 py-3">{l.country ?? "—"}</td>
-                <td className="px-4 py-3 text-muted-foreground">{l.email ?? "—"}</td>
+                <td className="px-4 py-3 text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <span className="truncate">{l.email ?? "—"}</span>
+                    {l.email && l.email_is_role && (
+                      <span
+                        className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300"
+                        title="Shared inbox — sending skips this address until it is replaced with a named person's"
+                      >
+                        shared
+                      </span>
+                    )}
+                    {l.email && !l.email_is_role && l.email_status === "invalid" && (
+                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                        invalid
+                      </span>
+                    )}
+                    {!l.email && l.website && (
+                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                        no email
+                      </span>
+                    )}
+                  </div>
+                </td>
                 <td className="px-4 py-3">
                   {l.campaign_id && campaignMap[l.campaign_id] ? (
                     <span className="inline-block max-w-[140px] truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary" title={campaignMap[l.campaign_id]}>

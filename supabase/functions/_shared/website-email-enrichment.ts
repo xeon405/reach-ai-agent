@@ -22,6 +22,20 @@ export interface EnrichmentResult {
   domain: string;
 }
 
+/**
+ * The address most likely to reach a human. A named address beats a shared
+ * inbox; a mailto: link beats an address that merely appears in page text.
+ * Both callers that persist an address use this so they cannot disagree.
+ */
+export function pickBestEmail(emails: EnrichedEmail[]): EnrichedEmail | undefined {
+  const rank = (e: EnrichedEmail) =>
+    (e.person_name ? 3 : 0) +
+    (e.source_type === "mailto" ? 2 : e.source_type === "text" ? 1 : 0);
+  return emails
+    .slice()
+    .sort((a, b) => rank(b) - rank(a) || b.confidence - a.confidence)[0];
+}
+
 const EMAIL_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}/g;
 
 const DISPOSABLE = new Set([
@@ -60,11 +74,11 @@ function normalizeEmail(raw: string): string {
 // address. "Meet The Team" can never survive that test.
 
 const NOT_A_NAME = new Set([
-  "info", "sales", "support", "contact", "hello", "hi", "admin", "office", "team",
+  "info", "sales", "support", "contact", "hello", "hi", "hey", "admin", "office", "team",
   "company", "agency", "studio", "design", "creative", "marketing", "media", "digital",
-  "web", "website", "email", "mail", "enquiries", "enquiry", "privacy", "policy",
+  "web", "website", "email", "mail", "blog", "news", "enquiries", "enquiry", "privacy", "policy",
   "terms", "careers", "jobs", "press", "billing", "accounts", "service", "help",
-  "orders", "order", "booking", "bookings", "membership", "subscriptions",
+  "orders", "order", "booking", "bookings", "membership", "subscriptions", "subscribe",
   "newsletter", "editor", "legal", "partners", "partner", "general", "reception",
   "about", "meet", "our", "us", "we", "the", "and", "no", "reply", "noreply",
   "donotreply", "mailer", "daemon", "webmaster", "postmaster", "hostmaster",
@@ -110,11 +124,47 @@ function agreedName(rawContext: string, local: string): string | null {
 }
 
 /**
+ * `geoff@acme.com` plus exactly one "Geoff Graham" anywhere on the page. A
+ * single-token address carries no surname, so the page has to supply it — and
+ * only when there is exactly one such person, otherwise we would be guessing
+ * which Geoff the mailbox belongs to.
+ */
+function uniqueFullName(html: string, local: string): string | null {
+  const plain = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+  const escaped = local.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Case-insensitive on the first name (pages write "Geoff"), but the surname
+  // must still look like a proper name, so "geoff@..." does not match prose.
+  const re = new RegExp(`\\b${escaped}\\s+([A-Za-z][a-z'\\-]{1,24})\\b`, "gi");
+  const found = new Set<string>();
+  for (const match of plain.matchAll(re)) {
+    const surname = match[1];
+    if (!/^[A-Z][a-z'\-]{1,24}$/.test(surname)) continue;
+    if (NOT_A_NAME.has(surname.toLowerCase())) continue;
+    found.add(`${local} ${surname}`.toLowerCase());
+  }
+  if (found.size !== 1) return null;
+  const [full] = [...found];
+  return full.split(" ").map(titleCase).join(" ");
+}
+
+/**
  * The human behind an address, or null when the page does not make it clear.
  * Null is the safe answer: the caller keeps the business name instead of
  * inventing a person.
  */
 export function personNameFor(email: string, rawContext: string): string | null {
+  return personNameIn(email, rawContext, rawContext);
+}
+
+/**
+ * Same, with the whole page available for the single-token case. `window` is
+ * the markup next to the address; `page` is the document it came from.
+ */
+export function personNameIn(email: string, window: string, page: string): string | null {
   const local = email.split("@")[0]?.toLowerCase() ?? "";
   if (!local) return null;
   const parts = local.split(/[._-]+/).filter(Boolean);
@@ -124,7 +174,7 @@ export function personNameFor(email: string, rawContext: string): string | null 
     return `${titleCase(parts[0])} ${titleCase(parts[1])}`;
   }
 
-  const plain = rawContext.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
+  const plain = window.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
 
   // Name sitting immediately before a job title.
   const titled = plain.match(TITLE_RE);
@@ -138,7 +188,15 @@ export function personNameFor(email: string, rawContext: string): string | null 
   }
 
   // `sarah@` next to a heading that also says Sarah.
-  return agreedName(rawContext, local);
+  const agreed = agreedName(window, local);
+  if (agreed) return agreed;
+
+  // `geoff@` with no nearby markup: accept one unambiguous full name on the page.
+  if (parts.length === 1 && nameToken(parts[0])) {
+    return uniqueFullName(page, local);
+  }
+
+  return null;
 }
 
 function isValidCandidate(email: string): boolean {
@@ -173,7 +231,7 @@ function extractEmailsFromHtml(html: string, pageUrl: string): EnrichedEmail[] {
         source_url: pageUrl,
         source_type: "mailto",
         confidence: 95,
-        person_name: personNameFor(email, htmlContext(html, m.index)),
+        person_name: personNameIn(email, htmlContext(html, m.index), html),
       });
     }
   }
@@ -188,7 +246,7 @@ function extractEmailsFromHtml(html: string, pageUrl: string): EnrichedEmail[] {
       source_url: pageUrl,
       source_type: "text",
       confidence: 80,
-      person_name: personNameFor(email, htmlContext(html, match.index ?? 0)),
+      person_name: personNameIn(email, htmlContext(html, match.index ?? 0), html),
     });
   }
 
@@ -203,7 +261,7 @@ function extractEmailsFromHtml(html: string, pageUrl: string): EnrichedEmail[] {
         source_url: pageUrl,
         source_type: "metadata",
         confidence: 60,
-        person_name: personNameFor(email, htmlContext(html, meta.index)),
+        person_name: personNameIn(email, htmlContext(html, meta.index), html),
       });
     }
   }

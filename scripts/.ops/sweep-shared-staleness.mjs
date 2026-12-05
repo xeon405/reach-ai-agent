@@ -8,22 +8,28 @@ const SHARED = join(FUNCS, "_shared");
 const IMPORT_RE = /(?:from\s*|import\s*)\s*["'](\.[^"']+)["']/g;
 
 function collectShared(entry) {
-  const seen = new Set();
+  // Two sets on purpose. `seen` used to serve as both the visited list and the
+  // result list, so a shared module was added to the results and then skipped
+  // when it reached the front of the queue -- the walk never looked inside any
+  // _shared file. That made a transitive dependency (find-leads -> osm.ts ->
+  // website-email-enrichment.ts) invisible to the staleness check.
+  const shared = new Set();
+  const visited = new Set();
   const queue = [entry];
   while (queue.length) {
     const file = queue.pop();
-    if (seen.has(file)) continue;
-    seen.add(file);
+    if (visited.has(file)) continue;
+    visited.add(file);
     if (!existsSync(file)) continue;
     let src;
     try { src = readFileSync(file, "utf8").replace(/\/\/.*$/gm, ""); } catch { continue; }
     for (const m of src.matchAll(IMPORT_RE)) {
       const full = normalize(join(dirname(file), m[1]));
-      if (full.startsWith(SHARED)) seen.add(full);
+      if (full.startsWith(SHARED)) shared.add(full);
       if (full.startsWith(FUNCS)) queue.push(full);
     }
   }
-  return [...seen].filter((f) => f.startsWith(SHARED));
+  return [...shared].filter((f) => f.startsWith(SHARED));
 }
 
 const fns = await fetch(

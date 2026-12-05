@@ -33,14 +33,14 @@ const ANSWERS: Record<string, string> = {
     "Hi! I'm the OutshipAi Guide. Ask me anything about the app — finding and saving leads, campaigns, follow-ups, Gmail setup, or your plan.",
   THANKS: "You're welcome! If anything else comes up, just ask.",
   OVERVIEW:
-    "OutshipAi finds local business leads, writes personalized cold emails, sends them from your own Gmail, runs follow-ups, and classifies replies. You can start on the free plan.",
+    "OutshipAi finds businesses in your niche from public listings and the email each one publishes, writes personalized cold emails, sends them from your own Gmail, runs follow-ups, and classifies replies. You can start on the free plan.",
   WEBSITE: "We're at https://out-ship.com — that's the site you're on right now.",
   IDENTITY_AI:
     "Yes — I'm the OutshipAi Guide, an AI assistant. For anything about your account, email outshipai@gmail.com.",
   IDENTITY_TEAM:
     "OutshipAi is built by a small team focused on making cold outreach simple and safe for small businesses. For more about the team, email outshipai@gmail.com.",
   LEAD_FINDING:
-    "Open Contacts → Find Leads with AI. Pick a niche (or type one) and a country, then click Find Leads. Results come from Google Maps. Select the businesses you want, then click Add to Campaign. Only email contacts whose address shows as verified.",
+    "Open Contacts → Find Leads with AI. Pick a niche and a country, then click Find Leads — results are real businesses from Google Maps plus whatever email each one publishes. Select the ones you want and click Add to Campaign. Cards marked 'shared inbox' (info@, hello@) are skipped at send time, so add a named person's address to use those.",
   GMAIL_SETUP:
     "Go to Settings → Connect Gmail and sign in with Google. OutshipAi gets permission to send email and to read your inbox so it can find replies to your outreach — never your password. You can disconnect anytime in Settings.",
   FOLLOWUPS:
