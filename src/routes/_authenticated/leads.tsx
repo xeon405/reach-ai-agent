@@ -113,6 +113,10 @@ function LeadsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [importing, setImporting] = useState(false);
   const [enriching, setEnriching] = useState(false);
+  // Set when the last lookup found nothing left to try. Without it the button
+  // stays on screen forever for sites that publish no address at all, and every
+  // click looks like a failure.
+  const [lookupExhausted, setLookupExhausted] = useState(false);
   const [form, setForm] = useState({
     name: "", email: "", company: "", job_title: "", country: "", campaign_id: "", website: ""
   });
@@ -232,6 +236,7 @@ function LeadsPage() {
     if (!u.user) { setImporting(false); return; }
 
     const text = await file.text();
+    setLookupExhausted(false);
     const table = parseCsv(text);
     if (table.length < 2) {
       toast.error("That file has no data rows");
@@ -322,7 +327,7 @@ function LeadsPage() {
   // 20 keeps one click under a minute; the button stays for the rest.
   async function findMissingEmails() {
     setEnriching(true);
-    let found = 0, named = 0, role = 0, remaining = 0;
+    let found = 0, named = 0, role = 0, remaining = 0, checkedTotal = 0;
     try {
       for (let round = 0; round < 3; round++) {
         const { data, error } = await supabase.functions.invoke("enrich-leads", { body: {} });
@@ -334,13 +339,19 @@ function LeadsPage() {
         named += data?.named ?? 0;
         role += data?.role_inboxes ?? 0;
         remaining = data?.remaining ?? 0;
+        checkedTotal += data?.checked ?? 0;
         if ((data?.checked ?? 0) === 0 || remaining === 0) break;
       }
-      const parts = [`${found} email${found === 1 ? "" : "s"} found`];
-      if (named > 0) parts.push(`${named} named`);
-      if (role > 0) parts.push(`${role} shared inbox`);
-      if (remaining > 0) parts.push(`${remaining} still have no published address`);
-      toast.success(parts.join(" · "));
+      if (checkedTotal === 0 && found === 0) {
+        setLookupExhausted(true);
+        toast.info("Every lead with a website has been checked — none of the remaining sites publish an address.");
+      } else {
+        const parts = [`${found} email${found === 1 ? "" : "s"} found`];
+        if (named > 0) parts.push(`${named} named`);
+        if (role > 0) parts.push(`${role} shared inbox`);
+        if (remaining > 0) parts.push(`${remaining} still unchecked`);
+        toast.success(parts.join(" · "));
+      }
     } finally {
       setEnriching(false);
       load();
@@ -461,7 +472,7 @@ function LeadsPage() {
             <input type="file" accept=".csv" className="hidden" onChange={importCsv} />
           </label>
 
-          {missingWebsiteCount > 0 && (
+          {missingWebsiteCount > 0 && !lookupExhausted && (
             <Button variant="outline" onClick={findMissingEmails} disabled={enriching}>
               <Globe className="mr-1.5 h-3.5 w-3.5" />
               {enriching ? "Looking up..." : `Find missing emails (${missingWebsiteCount})`}
