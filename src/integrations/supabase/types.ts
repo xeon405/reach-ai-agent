@@ -1552,6 +1552,7 @@ export type Database = {
           domain_verified: boolean
           dont_claim: string | null
           email: string | null
+          email_voice: string | null
           emails_sent_date: string | null
           emails_sent_today: number
           emails_sent_total: number
@@ -1597,6 +1598,7 @@ export type Database = {
           domain_verified?: boolean
           dont_claim?: string | null
           email?: string | null
+          email_voice?: string | null
           emails_sent_date?: string | null
           emails_sent_today?: number
           emails_sent_total?: number
@@ -1642,6 +1644,7 @@ export type Database = {
           domain_verified?: boolean
           dont_claim?: string | null
           email?: string | null
+          email_voice?: string | null
           emails_sent_date?: string | null
           emails_sent_today?: number
           emails_sent_total?: number

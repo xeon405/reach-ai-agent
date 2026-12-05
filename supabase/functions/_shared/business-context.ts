@@ -88,7 +88,7 @@ function normaliseCities(raw: unknown): string[] {
 
 export function buildBIContext(
   profile: Record<string, unknown>,
-  opts: { sharePhone?: boolean } = {},
+  opts: { sharePhone?: boolean; forColdEmail?: boolean } = {},
 ): string {
   const parts: string[] = [];
   // Deliberately terse. This block competes for the model's attention with the
@@ -107,7 +107,11 @@ export function buildBIContext(
   if (opts.sharePhone && profile.phone)
     parts.push(`Owner's direct phone (the ONLY number you may ever share, and only when the lead asks to call or asks for a number): ${clean(profile.phone, 40)}`);
   if (profile.autopilot_niche) parts.push(`Chosen niche: ${clean(profile.autopilot_niche, 70)}`);
-  if (profile.communication_style)
+  // `communication_style` is product knowledge for the support agent ("what
+  // should OutshipAi communicate?"), not a voice sample. In cold email it was
+  // injecting a pitch and sometimes a URL into the writer's prompt, competing
+  // with the rules that forbid both. Cold email gets `email_voice` instead.
+  if (profile.communication_style && !opts.forColdEmail)
     parts.push(`Tone & style: ${clean(profile.communication_style, 160)}`);
   // A hard rule the model can skim past is worse than a short one it obeys, so
   // this keeps the leading rules and the owner's own summary line.

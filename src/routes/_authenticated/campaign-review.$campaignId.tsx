@@ -294,7 +294,7 @@ function CampaignReviewPage() {
             <span className="text-xs text-muted-foreground">Follow-ups</span>
             <p className="text-sm font-medium flex items-center gap-1.5">
               {campaign.followups_enabled !== false ? (
-                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (four follow-ups: day 3, 7, 14, 21)</>
+                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (two follow-ups: day 3 and 10)</>
               ) : (
                 <><Pause className="h-3.5 w-3.5 text-muted-foreground" /> Disabled</>
               )}

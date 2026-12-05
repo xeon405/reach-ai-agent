@@ -105,11 +105,12 @@ function templateEmail(
   const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
   const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
   const offer = sanitizeForPrompt(userOffer, 200);
+  const offerLine = offer.replace(/[.\s]+$/, "");
   const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
   const subject = arabic ? arabicFallbackSubject(leadCompany) : pickFallbackSubject(userOffer, leadCompany);
   const body = arabic
     ? `السلام عليكم ${leadName}،\n\nأكتب إليك لأن ${offer} قد تكون مفيدة لشركة ${leadCompany}.\n\nهل لديك بضع دقائق لقراءة رسالة سريعة؟\n\nمع التحية،\n${sign}`
-    : `Hi ${leadName},\n\nI'm reaching out because ${offer} may be a good fit for ${leadCompany}.\n\nWould you be open to a quick look?\n\nBest regards,\n${sign}`;
+    : `Hi ${leadName},\n\n${offerLine}.\n\nIf that is relevant to ${leadCompany}, reply and I will send the details.\n\nBest regards,\n${sign}`;
   // The template uses no attention angle, and claiming one would corrupt the
   // opener statistics with rows no model ever saw.
   return { subject, body, openerKey: null };
@@ -130,10 +131,10 @@ function templateFollowUp(
   const name = prettifyName(sanitizeForPrompt(leadName, 80));
   const company = sanitizeForPrompt(leadCompany, 120);
   const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
-  const hint = currentStep >= totalSteps ? "one last" : "quick";
+  const last = currentStep >= totalSteps;
   const body = arabic
     ? `السلام عليكم ${name}،\n\nتواصلت معك مسبقًا بخصوص ${offer} لشركة ${company}. أردت فقط أن أُذكّرك بأهميتها إن كان ذلك مفيدًا لك.\n\nمع التحية،\n${sign}`
-    : `Hi ${name},\n\nFollowing up on my earlier message about ${offer} for ${company}.\n\nThis ${hint} note is just to keep it on your radar — happy to share more if useful.\n\nBest regards,\n${sign}`;
+    : `Hi ${name},\n\n${last ? "Last note from me" : "A short follow-up"} on ${offer} for ${company}. If it is useful, reply and I will send one example.\n\nBest regards,\n${sign}`;
   return { subject: "Re: Quick question", body };
 }
 
@@ -369,6 +370,7 @@ async function generateEmail(
   gate?: AiCallHandle,
   openerOverride: string | null = null,
   tone = "",
+  voice = "",
 ): Promise<GeneratedEmail> {
   if (gate && gate.mode !== "ai") {
     return {
@@ -406,6 +408,7 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   const promptContent = `${biContext}${factsToPromptBlock(facts)}Write a short, PERSONALIZED cold email from ${sanitizeForPrompt(senderName, 60)} ("the sender") to ${leadName}, ${leadJobTitle} at ${leadCompany}.
 Our offer: ${sanitizeForPrompt(userOffer)}
 ${tone ? `\nTONE: ${tone}\n` : ""}
+${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}
 A booking link is added automatically AFTER your text — do NOT type any URL yourself.
 ${avoidHint ? `\nIMPORTANT — the previous draft was rejected for these reasons. ${avoidHint}\n` : ""}
 ${sequenceSuffix}
@@ -930,6 +933,7 @@ Deno.serve(async (req) => {
     let destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
     let bodyText: string;
     let toneText = "";
+    let voiceText = "";
 
     if (stored) {
       gen = { subject: stored.subject, body: "", openerKey: stored.openerKey, facts: [], claims: [], blocked: [] };
@@ -937,7 +941,7 @@ Deno.serve(async (req) => {
       bodyText = stored.body;
     } else {
 
-    const biCtx = buildBIContext(ctx.profile);
+    const biCtx = buildBIContext(ctx.profile, { forColdEmail: true });
     // Tone is a campaign rule, not a model guess. Empty means the prompt is
     // byte-identical to before this setting existed.
     const { data: campTone } = await db
@@ -946,6 +950,7 @@ Deno.serve(async (req) => {
       .eq("id", job.campaign_id)
       .maybeSingle();
     toneText = toneInstruction(String(campTone?.tone ?? ""));
+    voiceText = sanitizeForPrompt(String(ctx.profile.email_voice ?? ""), 600);
 
     // Stage 6: campaign-tracked next-step advice (36h fresh, kill-switch gated).
     // Advisory-only: null => prompts byte-identical to today. Applied => the
@@ -1006,7 +1011,8 @@ Deno.serve(async (req) => {
           seqSuffix,
           aiGate,
           openerHint?.key ?? null,
-          toneText
+          toneText,
+          voiceText
         )
       : {
           ...templateEmail(String(ctx.profile.name ?? "Best regards"), lead, String(ctx.profile.offer ?? "our service"), leadLang === "ar", seqSuffix),
@@ -1028,7 +1034,7 @@ Deno.serve(async (req) => {
           : "",
       ].filter(Boolean).join(" ");
       try {
-        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText);
+        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText);
         const retryCheck = localSpamScore(retry.subject, retry.body);
         const retryBad = openerIsAboutSender(retry.body, lead);
         // A retry that fixes the opener is worth keeping even if the spam score
@@ -1211,7 +1217,8 @@ Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Den
     openerDirective = "",
     leadFacts = "",
     sequenceSuffix = "",
-    gate?: AiCallHandle
+    gate?: AiCallHandle,
+    voice = ""
   ): Promise<{ subject: string; body: string }> {
     if (gate && gate.mode !== "ai") return templateFollowUp(senderName, leadName, leadCompany, userOffer, currentStep, totalSteps, arabic);
     const history = previousEmails.map((e, i) => `Email ${i + 1}:\n${e}`).join("\n\n");
@@ -1221,6 +1228,7 @@ Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Den
 Write follow-up email #${currentStep} of ${totalSteps} to ${prettifyName(sanitizeForPrompt(leadName, 80))}, ${sanitizeForPrompt(leadJobTitle, 80)} at ${sanitizeForPrompt(leadCompany, 120)}.
 Our offer: ${sanitizeForPrompt(userOffer, 300)}
 Sender name: ${sanitizeForPrompt(senderName, 60)} — sign off with their actual name.
+${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}
 
 Previous emails sent to this lead (for context — do NOT repeat their openers, phrasing, asks, links or answers):
 ${history || "(no previous emails available)"}
@@ -1484,7 +1492,9 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
         }
 
         // ── GATHER CONTEXT FOR AI ──
-        const biCtx = buildBIContext(profile);
+        const biCtx = buildBIContext(profile, { forColdEmail: true });
+        const fuVoice = sanitizeForPrompt(String(profile.email_voice ?? ""), 600);
+        const totalTouches = (seqByCampaign.get(campaign.id)?.length ?? 0) + 1;
         const firstName = (lead.name ?? "there").split(" ")[0];
 
         // Fetch previous emails for this lead+campaign (for AI context)
@@ -1523,7 +1533,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
                   String(profile.offer ?? "our service"),
                   previousBodies,
                   nextStep,
-                  14,
+                  totalTouches,
                   destLink,
                   biCtx,
                   leadLang === "ar",
@@ -1531,6 +1541,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
                   buildLeadFacts(lead),
                   fuSeqSuffix,
                   fuGate ?? undefined,
+                  fuVoice,
                 )
               : templateFollowUp(
                   String(profile.name ?? "Best regards"),
@@ -1538,7 +1549,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
                   lead.company ?? "your company",
                   String(profile.offer ?? "our service"),
                   nextStep,
-                  14,
+                  totalTouches,
                   leadLang === "ar",
                 ));
 
@@ -1554,7 +1565,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               String(profile.offer ?? "our service"),
               previousBodies,
               nextStep,
-              14,
+              totalTouches,
               destLink,
               biCtx,
               leadLang === "ar",
@@ -1562,6 +1573,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               buildLeadFacts(lead),
               fuSeqSuffix,
               fuGate!,
+              fuVoice,
             );
             if (localSpamScore(retry.subject, retry.body).score > check.score) {
               Object.assign(gen, retry);

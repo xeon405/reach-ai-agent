@@ -80,7 +80,7 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Referral rewards: inviting friends via your invite link can grant FREE temporary plan upgrades (e.g., 7 days of Starter).
 
 ### Follow-Up System
-- Four follow-ups by default per campaign: day 3, 7, 14 and 21 after the first email.
+- Two follow-ups by default per campaign: day 3 and day 10 after the first email.
 - Longer custom sequences are possible, but never describe a schedule that is not the default one.
 - Follow-ups are AI-generated with full context: previous emails, lead info, campaign offer, booking link, Arabic support.
 - Automatically cancels when a lead replies.
@@ -174,7 +174,7 @@ A: The AI writes each email from your offer, tone and contact facts. You can pre
 
 ### Follow-Ups
 Q: "How do follow-ups work?"
-A: By default, four follow-ups: day 3, day 7, day 14 and day 21 after the first email. Each one is AI-generated with the context of the earlier emails, and the sequence stops automatically when the lead replies. You can toggle follow-ups off for a campaign, and a campaign can be given a longer custom sequence if you want one.
+A: By default, two follow-ups: day 3 and day 10 after the first email. Each one is AI-generated with the context of the earlier emails, and the sequence stops automatically when the lead replies. You can toggle follow-ups off for a campaign. The two-touch default is deliberate: on a consumer Gmail capped around 35 sends a day, four follow-ups spend most of your volume re-contacting people you already emailed.
 
 Q: "Can I turn off follow-ups?"
 A: Yes. Go to Campaigns → pencil (Edit) → toggle "Enable follow-ups" off. This stops all pending follow-ups for that campaign.

@@ -44,7 +44,7 @@ const ANSWERS: Record<string, string> = {
   GMAIL_SETUP:
     "Go to Settings → Connect Gmail and sign in with Google. OutshipAi gets permission to send email and to read your inbox so it can find replies to your outreach — never your password. You can disconnect anytime in Settings.",
   FOLLOWUPS:
-    "By default, four follow-ups go out on day 3, 7, 14 and 21 after the first email. They stop automatically when the lead replies. You can turn them off per campaign in Campaigns → Edit → Follow-ups.",
+    "By default, two follow-ups go out on day 3 and day 10 after the first email. They stop automatically when the lead replies. You can turn them off per campaign in Campaigns → Edit → Follow-ups.",
   PAUSE_CAMPAIGN:
     "Go to Campaigns and click the pause button on the campaign. Click play to resume. Pausing stops new sends from that campaign.",
   SEE_REPLIES:

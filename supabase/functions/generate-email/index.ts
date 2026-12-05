@@ -63,7 +63,7 @@ serve(async (req) => {
     // Sender identity: real name/signature so the AI never signs "[Your Name]"
     const { data: prof } = await supabase
       .from("profiles")
-      .select("name, company, signature, booking_link")
+      .select("name, company, signature, booking_link, email_voice")
       .eq("id", userId)
       .single();
     const senderName = sanitizeForPrompt(prof?.name ?? "", 60);
@@ -116,6 +116,7 @@ serve(async (req) => {
       offer: sanitizeForPrompt(yourOffer ?? "our service", 200),
       bookingLink: bookingLink || undefined,
       signature: senderSig || undefined,
+      voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
       arabic,
       openerDirective,
     });

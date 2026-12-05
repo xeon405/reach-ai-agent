@@ -101,13 +101,22 @@ export function buildFactWriterPrompt(args: {
   signature?: string;
   arabic?: boolean;
   openerDirective?: string;
+  voice?: string;
 }): string {
   const facts = factsToPromptBlock(args.facts);
+  // A voice sample is the sender's own words, so it is the strongest style
+  // signal in the prompt. It is a sample to imitate, never text to copy: the
+  // model reproducing a sentence verbatim would send the same line twice.
+  const voice = String(args.voice ?? "").trim();
+  const voiceBlock = voice
+    ? `\n## THE SENDER'S OWN VOICE\nThis is how the sender actually writes to a prospect. Match its rhythm, sentence length and word choice. Never copy a sentence from it verbatim:\n"""\n${voice}\n"""\n`
+    : "";
   return `${facts}
 
 ## WHO YOU ARE WRITING FOR
 Sender: ${args.senderName || "the sender"} at ${args.senderCompany || "their company"}
 Offer: ${args.offer || "their service"}${args.bookingLink ? `\nBooking link: ${args.bookingLink}` : ""}
+${voiceBlock}
 
 ## THE ONE RULE
 Every sentence that states a number, a name, a place, a rating, or anything
@@ -120,6 +129,7 @@ Return JSON only, no markdown fence, no commentary:
 {"draft":"the email body with real line breaks","claims":[{"sentence":"exact sentence from the draft","fact_ids":["f1"]}]}
 
 Rules for the draft:
+- Write in the sender's voice, not a generic sales voice.${args.voice ? " The voice sample above is the reference: imitate its rhythm and word choice, never its exact sentences." : ""}
 - Plain text. Greeting on its own line. Sign off as: Best regards, ${args.senderName || args.senderCompany || "the team"}
 - Maximum 90 words. Short sentences. No subject line.
 - No placeholders like [Your Name].

@@ -95,6 +95,7 @@ function SettingsPage() {
   const [countries, setCountries] = useState<string[]>([]);
   const [cities, setCities] = useState("");
   const [communicationStyle, setCommunicationStyle] = useState("");
+  const [emailVoice, setEmailVoice] = useState("");
   const [dontClaim, setDontClaim] = useState("");
   const [phone, setPhone] = useState("");
   const [networkMode, setNetworkMode] = useState(false);
@@ -174,6 +175,7 @@ function SettingsPage() {
         setJobTitles((p.icp as Record<string, string> | null)?.jobTitle ?? "");
         setIndustries((p.icp as Record<string, string> | null)?.industry ?? "");
         setCommunicationStyle(p.communication_style ?? "");
+        setEmailVoice(p.email_voice ?? "");
         setDontClaim(p.dont_claim ?? "");
         setPhone(p.phone ?? "");
         setNetworkMode(p.network_mode ?? false);
@@ -251,6 +253,7 @@ function SettingsPage() {
         icp: { jobTitle: jobTitles || null, industry: industries || null, companySize, countries },
         cities: parseCityList(cities),
         communication_style: communicationStyle.trim() || null,
+        email_voice: emailVoice.trim() || null,
         dont_claim: dontClaim.trim() || null,
         phone: phone.trim() || null,
         network_mode: networkMode,
@@ -364,6 +367,15 @@ function SettingsPage() {
           <Label>What should OutshipAi communicate?</Label>
           <Textarea rows={2} value={communicationStyle} onChange={(e) => setCommunicationStyle(e.target.value)}
             placeholder="e.g. Be direct, focus on results, sound like a peer." />
+          <p className="text-[11px] text-muted-foreground">Used when the AI answers leads and supports customers. Product facts, not writing style.</p>
+        </div>
+        <div className="space-y-1.5">
+          <Label>How you actually write to a prospect</Label>
+          <Textarea rows={3} value={emailVoice} onChange={(e) => setEmailVoice(e.target.value)}
+            placeholder={"e.g. I run OutshipAi. We do the outbound most agencies don't have time for. I write short, direct, no hype."} />
+          <p className="text-[11px] text-muted-foreground">
+            Two or three sentences in your own words. The cold-email writer matches this rhythm and vocabulary — it never copies the sentences. Leave it blank to keep the current style.
+          </p>
         </div>
         <div className="space-y-1.5">
           <Label>What should OutshipAi NEVER claim?</Label>

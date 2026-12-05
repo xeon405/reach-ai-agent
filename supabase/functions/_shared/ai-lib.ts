@@ -58,37 +58,22 @@ export const ATTENTION_OPENERS: Array<{ key: string; style: string; example: str
   {
     key: "honest_automation",
     style: "open on a real detail about them, then own the automation as a compliment to the reader",
-    example: "{company} is the only {category} in {city} that {real detail}. That is also why the rest of this note is automated — the interesting part was worth writing by hand.",
+    example: "{company} does {real detail}, which is the part worth writing by hand. The rest of this note is automated.",
   },
   {
     key: "specificity",
     style: "pin the lead down with the one real, specific thing that made you reach out (only use details provided — never invent)",
-    example: "{company} was the only {category} in {city} that {real detail}. So I'm skipping the generic pitch.",
+    example: "{company} does {real detail}. That is the one thing I wanted to check with you, so I will skip the generic pitch.",
   },
   {
     key: "zero_fluff",
-    style: "name them first, then promise brevity and keep it",
-    example: "{company} does {real detail}, which is not what most {category} firms in {city} lead with. One idea, one question, then I'm done.",
-  },
-  {
-    key: "breakup_tease",
-    style: "tease that this is (nearly) your final attempt — after a real observation about them, light and human, not needy",
-    example: "{company} is the last {category} in {city} on my list. Before I stop: {real detail} looks like the part worth a conversation.",
+    style: "name them first, then get to the single question without announcing that the email is short",
+    example: "{company} does {real detail}. Here is the one question I have.",
   },
   {
     key: "contrast",
-    style: "acknowledge they get pitched daily, then state the one-line difference you can defend",
-    example: "{company} probably gets the same five pitches a week. Here's the one difference I can defend: {one concrete thing we do for their situation}.",
-  },
-  {
-    key: "short_flex",
-    style: "be short and prove it — no announcement that the email is short",
-    example: "{company} has been in {city} long enough that I'll skip the introduction. Is {real detail} something you handle in-house?",
-  },
-  {
-    key: "bet",
-    style: "pattern interrupt built on a real detail about them, with a wry frame-flip after it",
-    example: "{company} has {real detail}, so the usual vendor email would be a waste of your morning. Two lines, one question: {question}?",
+    style: "acknowledge the email is one of many, then state the one-line difference you can defend — never claim to know their inbox",
+    example: "You get a lot of these. Here is the one difference I can defend: {one concrete thing we do for their situation}.",
   },
 ];
 
@@ -143,16 +128,16 @@ export function pickOpenerDirective(seed: string, opts?: { hasLeadFacts?: boolea
  *       not in LEAD FACTS. "I read a few clinic sites" was an invented research
  *       claim and the writer reproduced it.
  */
-export const COLD_EMAIL_FEWSHOTS = `REFERENCE VOICE EXAMPLES — match the tone (short, specific, human, a little self-aware). These demonstrate VOICE and STRUCTURE only — write your own sentences, never copy these. Square brackets are slots for facts from LEAD FACTS; never invent a value for one:
+export const COLD_EMAIL_FEWSHOTS = `REFERENCE VOICE EXAMPLES — match the tone (short, specific, human, no performance). These demonstrate VOICE and STRUCTURE only — write your own sentences, never copy these. Square brackets are slots for facts from LEAD FACTS; never invent a value for one:
 --- Example A
-Subject: A junior marketer for [company]
-Body: "Hi [name], [company] is the only [category] I can find in [city] that [one real detail from LEAD FACTS]. That detail is why I'm writing. We run the outbound that turns that kind of difference into booked calls, and I can send what month one would look like. One word back is enough."
+Subject: A question about [company]
+Body: "Hi [name], [company] is the only [category] I can find in [city] that [one real detail from LEAD FACTS]. That detail is why I am writing. I run outbound for firms like yours — the list, the first email, the follow-up. Reply and I will send one example built for [company]."
 --- Example B
-Subject: The [category] question for [company]
-Body: "Hey [name], [company] sits in [city] and [one real detail from LEAD FACTS]. Is outbound already bringing you work, or is it all referrals? If it's referrals, I can show you what a booked-call week looks like — reply 'sample' and it's yours."
+Subject: [company] and outbound
+Body: "Hey [name], [company] sits in [city] and [one real detail from LEAD FACTS]. Is outbound already bringing you work, or is it all referrals? If it is referrals, reply 'sample' and I will send what a booked-call week looks like."
 --- Example C
 Subject: One idea for [company]
-Body: "Hi [name], [company] looks built around [one real detail from LEAD FACTS]. Most [category] firms in [city] leave that out of their outreach, which is why their emails read the same. We don't. Want a short plan for [company]?"`;
+Body: "Hi [name], [company] looks built around [one real detail from LEAD FACTS]. I have one idea for how that could bring in more of the work you want. Want me to send it?"`;
 
 /** Phrases that make an opener about the email instead of the reader. Kept in
  *  one place so the prompt, the detector and the tests cannot drift apart. */
@@ -389,7 +374,7 @@ export const SUPPORT_FEWSHOTS = `## GREAT-ANSWER PATTERNS (match this behavior; 
 /** Step-aware follow-up arc. Each phase has a distinct JOB so the reminder
  *  chain reads like a person thinking, not a broken record.
  *  Outbound step numbering includes the initial email (step 1); the default
- *  campaign has four follow-ups (steps 2..5) on day 3, 7, 14 and 21. */
+ *  campaign has two follow-ups (steps 2..3) on day 3 and day 10. */
 export function followUpArc(step: number, totalSteps: number): string {
   const final = step >= totalSteps;
   const late = step >= Math.max(9, Math.ceil(totalSteps * 0.6));
