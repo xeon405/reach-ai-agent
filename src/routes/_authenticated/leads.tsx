@@ -152,6 +152,11 @@ function LeadsPage() {
           name: rest[0] || null,
           email,
           company: rest[1] || null,
+          // The country picker sits above this textarea, so a pasted batch must
+          // inherit it. Without this the lead has no country, the send window
+          // falls back to the sender's timezone, and a US lead is mailed at
+          // 9:30 PM their time while the UI said nothing.
+          country: form.country || null,
           campaign_id: form.campaign_id || null,
           status: "new",
         };
@@ -212,7 +217,11 @@ function LeadsPage() {
         name: row["name"] || row["full name"] || null,
         company: row["company"] || row["organization"] || null,
         job_title: row["job title"] || row["title"] || row["position"] || null,
-        country: row["country"] || null,
+        country: row["country"] || form.country || null,
+        // CSV rows used to arrive with no campaign, so they never got picked up
+        // by send-campaign and sat in the list forever. Attach the campaign
+        // selected in this dialog, and let the file override it when it names one.
+        campaign_id: row["campaign_id"] || form.campaign_id || null,
         status: "new",
       });
       if (error) {
@@ -410,7 +419,8 @@ function LeadsPage() {
                     className="mt-2 w-full rounded-lg border border-input bg-background p-2.5 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
                   />
                   <p className="mt-1 text-[11px] text-muted-foreground">
-                    One lead per line: email — or name, email, company
+                    One lead per line: email — or name, email, company. Country and campaign
+                    come from the fields above, so set them before you paste.
                   </p>
                 </div>
               </div>
