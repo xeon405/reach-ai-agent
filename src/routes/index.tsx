@@ -190,7 +190,7 @@ const steps = [
     n: "02",
     icon: Search,
     title: "We research & write",
-    text: "Your agent finds ideal prospects, validates them, and drafts personalized cold emails in your voice.",
+    text: "Your agent finds businesses in your niche, checks the address they publish, and drafts a first email that opens with them.",
   },
   {
     n: "03",
@@ -378,7 +378,7 @@ function Landing() {
               Your AI sales agent <br /> finds, writes &amp; sends.
             </h1>
             <p className="text-base md:text-lg text-neutral-500 dark:text-neutral-400 font-normal leading-relaxed max-w-[420px]">
-              OutshipAi builds your lead list, writes personalized cold emails with AI, and sends them on autopilot — while you focus on closing.
+              OutshipAi builds a lead list from public business listings, writes the first email for each, and follows up on autopilot — while you focus on closing.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a
@@ -766,7 +766,7 @@ function Landing() {
         <div data-reveal className="reveal cta-band">
           <h2 className="font-display text-3xl font-black tracking-tight md:text-4xl">Ready to outsource your cold outreach?</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-white/70 md:text-base">
-            OutshipAi finds the leads, writes the emails, follows up, and hands you ready-to-talk leads — so you only close.
+            OutshipAi finds businesses in your niche, writes the emails, follows up, and hands you the replies — so you only close.
           </p>
           <div className="mt-8 flex justify-center">
             <Button asChild size="lg" className="h-12 bg-white px-8 text-black hover:bg-white/90 hover:shadow-lg">
@@ -784,7 +784,7 @@ function Landing() {
             <div>
               <Logo />
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                Your AI sales agent — finds the leads, writes the cold emails, follows up, and surfaces hot replies. On autopilot.
+                Your AI sales agent — finds businesses in your niche, writes the cold emails, follows up, and surfaces hot replies. On autopilot.
               </p>
             </div>
             <FooterCol title="Product">

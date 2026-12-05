@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   ArrowLeft, Sparkles, Loader2, Check, MapPin, Phone, Star, Globe, Mail,
   Search, Shield, ShieldCheck, ShieldAlert, ShieldX, X, Building2, Map,
-  Filter, Plus, ChevronDown, AlertTriangle,
+  Filter, Plus, ChevronDown, AlertTriangle, Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -40,6 +40,14 @@ type AreaSuggestion = {
 };
 
 const PRESET_NICHES = [
+  // Business-to-business first: these are the buyers for outbound software.
+  // A gym or a salon sells to consumers and will not pay for cold-email tooling.
+  { label: "Marketing agencies", value: "marketing agency" },
+  { label: "SEO agencies", value: "seo agency" },
+  { label: "Web design", value: "web design" },
+  { label: "Recruiters", value: "recruitment agency" },
+  { label: "IT services", value: "it services" },
+  { label: "Consultants", value: "business consultant" },
   { label: "Dentists", value: "dentist" },
   { label: "Gyms", value: "gym" },
   { label: "Restaurants", value: "restaurant" },
@@ -88,6 +96,7 @@ function LeadFinderPage() {
   const [newCampaignName, setNewCampaignName] = useState("");
   const [creatingCampaign, setCreatingCampaign] = useState(false);
   const [confirmCount, setConfirmCount] = useState<number | null>(null);
+  const [confirmShared, setConfirmShared] = useState(0);
 
   useEffect(() => {
     supabase.from("campaigns").select("id, name").then(({ data }) => setCampaigns((data as Campaign[]) ?? []));
@@ -120,7 +129,15 @@ function LeadFinderPage() {
     const unknown = results.filter((l) => l.email_status === "unknown").length;
     const invalid = results.filter((l) => l.email_status === "invalid").length;
     const withWebsite = results.filter((l) => !!l.website).length;
-    return { total, withEmail, verified, risky, unknown, invalid, withWebsite };
+    // A lead is only sendable if it has an address, the address is not a shared
+    // inbox, and the address passed verification. The finder used to count every
+    // result as a lead, so "12 leads found" could mean 12 that the sender would
+    // cancel on the first run.
+    const sharedInbox = results.filter((l) => !!l.email && l.email_is_role === true).length;
+    const ready = results.filter(
+      (l) => !!l.email && l.email_is_role !== true && l.email_status !== "invalid",
+    ).length;
+    return { total, withEmail, verified, risky, unknown, invalid, withWebsite, sharedInbox, ready };
   }, [results]);
 
   // --- Search ---
@@ -278,16 +295,21 @@ function LeadFinderPage() {
         }));
 
       let savedCount = 0;
+      let savedShared = 0;
       let dupeCount = existingEmails.size;
       let capped = false;
       for (const row of rows) {
         const { error } = await supabase.from("leads").insert(row);
-        if (!error) savedCount++;
+        if (!error) {
+          savedCount++;
+          if (row.email_is_role === true) savedShared++;
+        }
         else if (error.code === "23505") dupeCount++; // unique constraint violation
         else if (error.code === "P0001") { capped = true; break; } // plan lead cap
       }
 
       setConfirmCount(savedCount);
+      setConfirmShared(savedShared);
       if (capped) {
         toast.error(
           `Added ${savedCount}, then reached your plan's lead limit. Delete some leads or upgrade to keep saving.`,
@@ -324,6 +346,9 @@ function LeadFinderPage() {
   }
 
   const selectedInvalid = [...selected].filter((i) => results[i]?.email_status === "invalid").length;
+  const selectedSharedInbox = [...selected].filter(
+    (i) => !!results[i]?.email && results[i]?.email_is_role === true,
+  ).length;
 
   async function requestIntro(m: NetworkMatch) {
     setSendingNetwork(m.target_user_id);
@@ -354,7 +379,8 @@ function LeadFinderPage() {
             <Sparkles className="h-5 w-5 text-primary" /> AI Lead Finder
           </h1>
           <p className="text-sm text-muted-foreground">
-            Discover real businesses, verify emails, review and add to campaigns
+            Find real businesses and the email they publish. Businesses whose only address is a
+            shared inbox are marked and skipped at send time — add a named person's address to use them.
           </p>
         </div>
       </div>
@@ -525,6 +551,14 @@ function LeadFinderPage() {
           {/* Statistics Bar */}
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Badge variant="secondary">{stats.total} total</Badge>
+            <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800">
+              <Check className="mr-1 h-3 w-3" />{stats.ready} ready to email
+            </Badge>
+            {stats.sharedInbox > 0 && (
+              <Badge className="bg-slate-100 text-slate-700 dark:bg-slate-800/40 dark:text-slate-300 border-slate-200 dark:border-slate-700">
+                <Users className="mr-1 h-3 w-3" />{stats.sharedInbox} shared inbox — skipped
+              </Badge>
+            )}
             <Badge variant="secondary"><Mail className="mr-1 h-3 w-3" />{stats.withEmail} with email</Badge>
             {stats.verified > 0 && (
               <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800">
@@ -621,8 +655,23 @@ function LeadFinderPage() {
               {filtered.length !== results.length && ` (filtered from ${results.length})`}
             </h2>
             <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(filtered.map((_, fi) => results.indexOf(filtered[fi]))))}>
-                Select all
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setSelected(
+                    new Set(
+                      filtered
+                        .map((lead) => results.indexOf(lead))
+                        .filter((i) => {
+                          const l = results[i];
+                          return !!l?.email && l.email_is_role !== true && l.email_status !== "invalid";
+                        }),
+                    ),
+                  )
+                }
+              >
+                Select {filtered.filter((l) => !!l.email && l.email_is_role !== true && l.email_status !== "invalid").length} ready
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())}>
                 Deselect all
@@ -636,6 +685,7 @@ function LeadFinderPage() {
               const i = results.indexOf(lead);
               const isInvalid = lead.email_status === "invalid";
               const isRisky = lead.email_status === "risky";
+              const isSharedInbox = !!lead.email && lead.email_is_role === true;
               return (
                 <div
                   key={i}
@@ -681,6 +731,12 @@ function LeadFinderPage() {
                     <div className="mb-2 flex items-center gap-1 rounded-md bg-amber-100 dark:bg-amber-900/30 px-2 py-1 text-xs font-medium text-amber-700 dark:text-amber-400">
                       <AlertTriangle className="h-3 w-3 shrink-0" />
                       Use with caution
+                    </div>
+                  )}
+                  {isSharedInbox && (
+                    <div className="mb-2 flex items-start gap-1 rounded-md bg-slate-100 dark:bg-slate-800/40 px-2 py-1 text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <Users className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span>Shared inbox — sending is skipped. Add a named address to use it.</span>
                     </div>
                   )}
 
@@ -799,6 +855,12 @@ function LeadFinderPage() {
                     {selectedInvalid} invalid — will be added but not recommended for sending
                   </span>
                 )}
+                {selectedSharedInbox > 0 && (
+                  <span className="text-xs text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                    <Users className="h-3 w-3" />
+                    {selectedSharedInbox} shared inbox — added, but sending skips them
+                  </span>
+                )}
               </div>
               <Button onClick={saveSelected} disabled={saving || creatingCampaign} className="bg-primary">
                 {(saving || creatingCampaign) ? (
@@ -822,6 +884,12 @@ function LeadFinderPage() {
                   ? `Assigned to campaign. Go to Campaigns to launch when ready.`
                   : `Added as unassigned leads. Assign them to a campaign from the Leads page.`}
               </p>
+              {confirmShared > 0 && (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  {confirmShared === 1 ? "1 of these is a shared inbox" : `${confirmShared} of these are shared inboxes`} —
+                  sending skips them until you replace the address with a named person's.
+                </p>
+              )}
               <div className="flex items-center justify-center gap-2">
                 <Button variant="ghost" size="sm" onClick={() => { setSaved(false); setConfirmCount(null); }}>
                   Search again

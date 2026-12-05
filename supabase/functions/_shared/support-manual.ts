@@ -66,6 +66,8 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Select individual businesses or "Select all".
 - Click "Add to Campaign" to save the selected businesses and attach them to a campaign.
 - Each saved contact gets email verification status.
+- What it finds is a BUSINESS, plus whatever email that business publishes on its own website. It does not have a people database and cannot look up an owner's private address. When a site publishes a named address (sarah.chen@acme.com) the name is kept and used in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), the card is marked "shared inbox" and sending skips it, because the greeting would otherwise read "Hi Acme Ltd," and expose the email as bulk mail.
+- Named decision-makers come from the user, from LinkedIn, or from a people-data provider such as Apollo or Hunter. We do not bundle one.
 
 ### Campaigns (/campaigns)
 - Create a campaign: click "New Campaign", give it a name, then click Create. Your offer and business details come from Settings.
@@ -217,7 +219,7 @@ Q: "How do I find leads?"
 A: Go to Contacts → Find Leads with AI → select a niche (or type custom) → pick a country → click Find Leads. Results come from Google Maps. Select the businesses you want → Add to Campaign.
 
 Q: "How accurate are the leads?"
-A: Leads come from Google Maps business listings, so names and addresses are reliable. Email verification checks DNS records to flag valid, risky, or invalid addresses. We recommend only emailing "verified" addresses.
+A: The businesses are real and come from Google Maps listings, so company name, address and phone are reliable. The email is whatever the business publishes on its own site, so it may be a shared inbox rather than a person. Verification checks DNS records to flag valid, risky or invalid addresses — it cannot prove a mailbox exists. We recommend emailing only named addresses that are marked verified; shared inboxes are skipped automatically.
 
 ### Support
 Q: "How do I contact support?"
