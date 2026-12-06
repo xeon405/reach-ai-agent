@@ -152,7 +152,7 @@ function CampaignReviewPage() {
           leadId: lead.id,
           leadName: lead.name ?? "there",
           leadCompany: lead.company ?? "your company",
-          leadJobTitle: lead.job_title ?? "professional",
+          leadJobTitle: lead.job_title ?? "",
           yourCompany: profile?.name ?? "OutshipAi",
           yourOffer: profile?.offer ?? "our service",
         },
@@ -261,7 +261,12 @@ function CampaignReviewPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard icon={<Users className="h-4 w-4" />} label="Total Leads" value={stats.total} />
         <SummaryCard icon={<Check className="h-4 w-4 text-emerald-500" />} label="Eligible to Send" value={stats.eligible} accent={stats.eligible > 0} />
-        <SummaryCard icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />} label="Verified" value={stats.verified} />
+        <SummaryCard
+          icon={<ShieldCheck className="h-4 w-4 text-emerald-500" />}
+          label="Domain verified"
+          value={stats.verified}
+          hint="The domain takes mail; the mailbox itself was not probed"
+        />
         <SummaryCard icon={<AlertTriangle className="h-4 w-4 text-amber-500" />} label="Risky / Invalid" value={stats.risky + stats.invalid} />
       </div>
 
@@ -360,7 +365,7 @@ function CampaignReviewPage() {
             Leads ({stats.eligible} eligible of {stats.total})
           </h2>
           <div className="flex gap-2">
-            {stats.verified > 0 && <Badge className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800">{stats.verified} verified</Badge>}
+            {stats.verified > 0 && <Badge title="Domain accepts mail — the mailbox itself was not probed" className="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800">{stats.verified} domain verified</Badge>}
             {stats.risky > 0 && <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400 border-amber-200 dark:border-amber-800">{stats.risky} risky</Badge>}
             {stats.unknown > 0 && <Badge variant="secondary">{stats.unknown} unknown</Badge>}
             {stats.invalid > 0 && <Badge className="bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800">{stats.invalid} invalid</Badge>}
@@ -403,7 +408,7 @@ function CampaignReviewPage() {
                          lead.email_status === "risky" ? <ShieldAlert className="h-3 w-3" /> :
                          lead.email_status === "invalid" ? <ShieldX className="h-3 w-3" /> :
                          <Shield className="h-3 w-3" />}
-                        {lead.email_status} {lead.email_confidence ? `(${lead.email_confidence}%)` : ""}
+                        {lead.email_status === "verified" ? "domain verified" : lead.email_status} {lead.email_confidence ? `(${lead.email_confidence}%)` : ""}
                       </span>
                     )}
                     {isSuppressed && <Badge variant="destructive" className="text-xs">{lead.status}</Badge>}
@@ -517,13 +522,14 @@ function CampaignReviewPage() {
   );
 }
 
-function SummaryCard({ icon, label, value, accent }: { icon: React.ReactNode; label: string; value: number; accent?: boolean }) {
+function SummaryCard({ icon, label, value, accent, hint }: { icon: React.ReactNode; label: string; value: number; accent?: boolean; hint?: string }) {
   return (
     <div className={`rounded-xl border p-4 ${accent ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20" : "border-border bg-card"}`}>
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {icon} {label}
       </div>
       <div className="mt-1 text-2xl font-bold">{value}</div>
+      {hint && <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>}
     </div>
   );
 }

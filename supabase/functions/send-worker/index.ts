@@ -33,6 +33,7 @@ import {
   factsFromLead,
   guardDraft,
   parseWriterJson,
+  recipientPhrase,
 } from "../_shared/fact-writer.ts";
 import { type Claim, type Fact, factsToPromptBlock } from "../_shared/fact-layer.ts";
 import { shouldHoldJob } from "../_shared/review-mode.ts";
@@ -405,7 +406,7 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   const facts = factsFromLead(lead, {
     extra: [{ kind: "offer", value: userOffer, source: "you" }],
   });
-  const promptContent = `${biContext}${factsToPromptBlock(facts)}Write a short, PERSONALIZED cold email from ${sanitizeForPrompt(senderName, 60)} ("the sender") to ${leadName}, ${leadJobTitle} at ${leadCompany}.
+  const promptContent = `${biContext}${factsToPromptBlock(facts)}Write a short, PERSONALIZED cold email from ${sanitizeForPrompt(senderName, 60)} ("the sender") to ${recipientPhrase(leadName, leadCompany, leadJobTitle)}.
 Our offer: ${sanitizeForPrompt(userOffer)}
 ${tone ? `\nTONE: ${tone}\n` : ""}
 ${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}
@@ -429,6 +430,7 @@ Rules for subject:
 
 Rules for body:
 - 60-120 words max. Short paragraphs (1-3 sentences each).
+- The greeting names the recipient as given above: the business, or the person's first name. Never greet an industry phrase, a job title, or a name you were not given.
 - Use the ATTENTION angle, but the HARD RULE wins: the opening sentence must be about them, never about us.
 - Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
 - When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
@@ -1225,7 +1227,7 @@ Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Den
     const arc = followUpArc(currentStep, totalSteps);
     const promptContent = `${biContext}${leadFacts}${FOLLOWUP_COPY_CONTEXT}
 
-Write follow-up email #${currentStep} of ${totalSteps} to ${prettifyName(sanitizeForPrompt(leadName, 80))}, ${sanitizeForPrompt(leadJobTitle, 80)} at ${sanitizeForPrompt(leadCompany, 120)}.
+Write follow-up email #${currentStep} of ${totalSteps} to ${recipientPhrase(prettifyName(sanitizeForPrompt(leadName, 80)), sanitizeForPrompt(leadCompany, 120), sanitizeForPrompt(leadJobTitle, 80))}.
 Our offer: ${sanitizeForPrompt(userOffer, 300)}
 Sender name: ${sanitizeForPrompt(senderName, 60)} — sign off with their actual name.
 ${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}

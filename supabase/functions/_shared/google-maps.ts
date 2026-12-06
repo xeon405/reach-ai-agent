@@ -91,17 +91,67 @@ function formatCategory(types: string[] | undefined, primaryType?: string): stri
   return raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+// Google writes an address as comma parts and drops the country when it was
+// not asked for one:
+//   "25 E Washington St Ste 1921, Chicago, IL 60602, USA" -> Chicago / USA
+//   "2501 E 11th St, Austin, TX 78702"                    -> Austin  / USA
+//   "12 High St, Birmingham B3 1QS, UK"                  -> Birmingham / UK
+// The old version assumed the four-part shape, so every address without a
+// country put the street in `city` and "tx 78702" in `country`. `city` is fed
+// to the writer as a lead fact, so that bug reached the emails themselves.
+const US_STATE_ZIP = /^[A-Z]{2}\s+\d{5}(?:-\d{4})?$/i;
+const US_ZIP = /^\d{5}(?:-\d{4})?$/;
+const CA_POSTAL = /^[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i;
+const UK_POSTAL = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+// "Karnataka 560001" — a region name followed by India's six-digit PIN.
+const REGION_PIN = /^\S.*\s\d{6}$/;
+
+/** A part that is, or ends with, a postcode. Google glues the postcode onto
+ *  the city for the UK ("Birmingham B3 1QS"), so the city can come back with
+ *  it. Returns null when the part carries no postcode. */
+function fromPostal(part: string): { city: string; country: string } | null {
+  const p = part.trim();
+  if (!p) return null;
+  if (US_STATE_ZIP.test(p) || US_ZIP.test(p)) return { city: "", country: "USA" };
+  if (CA_POSTAL.test(p)) return { city: "", country: "Canada" };
+  if (UK_POSTAL.test(p)) return { city: "", country: "UK" };
+  if (REGION_PIN.test(p)) return { city: "", country: "India" };
+  const glued = p.match(/^(.*\S)\s+[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i);
+  return glued ? { city: glued[1], country: "UK" } : null;
+}
+
+function isCountryName(part: string): boolean {
+  const p = part.trim().toLowerCase();
+  return p === "united states of america" || COUNTRY_REGIONS[p] !== undefined;
+}
+
 // Parse city and country from Google's formattedAddress
-// Example: "25 E Washington St Ste 1921, Chicago, IL 60602, USA" -> city="Chicago", country="USA"
-function parseCityCountry(formattedAddress: string | undefined, fallbackCountry: string): { city: string; country: string } {
+export function parseCityCountry(formattedAddress: string | undefined, fallbackCountry: string): { city: string; country: string } {
   if (!formattedAddress) return { city: "", country: fallbackCountry };
-  const parts = formattedAddress.split(",").map((s) => s.trim());
-  if (parts.length >= 3) {
-    const city = parts[parts.length - 3] ?? "";
-    const country = parts[parts.length - 1] ?? fallbackCountry;
-    return { city, country };
+  const parts = formattedAddress.split(",").map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return { city: "", country: fallbackCountry };
+
+  const tail = parts[parts.length - 1];
+  const tailPostal = fromPostal(tail);
+  if (tailPostal) {
+    // "…, Austin, TX 78702" — postcode last, so the city sits before it.
+    return { city: tailPostal.city || parts[parts.length - 2] || "", country: tailPostal.country };
   }
-  return { city: parts.length >= 2 ? parts[parts.length - 2] : "", country: fallbackCountry };
+
+  if (parts.length >= 3) {
+    const middle = fromPostal(parts[parts.length - 2]);
+    if (middle || isCountryName(tail)) {
+      // "…, Chicago, IL 60602, USA" | "…, Austin, USA" | "…, Birmingham B3 1QS, UK"
+      const city = middle ? (middle.city || parts[parts.length - 3] || "") : parts[parts.length - 2];
+      return { city, country: tail || fallbackCountry };
+    }
+  }
+
+  if (parts.length >= 3) {
+    // Unrecognised country and no postcode: keep the old four-part reading.
+    return { city: parts[parts.length - 3], country: tail || fallbackCountry };
+  }
+  return { city: parts[0], country: fallbackCountry };
 }
 
 export function isGoogleMapsAvailable(): boolean {
@@ -295,7 +345,10 @@ async function searchRegion(
         const base = {
           name: c.place.displayName?.text || "",
           company: c.place.displayName?.text || "",
-          job_title: phrases[0],
+          // The search phrase is the niche, not a person's title. Storing it
+          // here made the writer greet "Hi boutique b2b agencies," — a title is
+          // only set when a real contact brings one.
+          job_title: "",
           country: countryName,
           city,
           website: c.website,

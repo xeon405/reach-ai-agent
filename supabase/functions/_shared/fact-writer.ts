@@ -83,6 +83,25 @@ export function factsFromLead(
   return out;
 }
 
+/** Who the writer is addressing, in one phrase.
+ *
+ *  `name` is the person when the lead is a person, otherwise the business.
+ *  Two live rows showed why this needs a rule: a Google Maps lead stores the
+ *  company in `name` and (until it was fixed) the search phrase in
+ *  `job_title`, so "to {name}, {job_title} at {company}" read
+ *  "to Living Proof Creative, boutique b2b agencies at Living Proof Creative"
+ *  and the model greeted the industry phrase. A business is addressed as
+ *  "the team at X"; a title is only used when it belongs to a person. */
+export function recipientPhrase(name: unknown, company: unknown, jobTitle?: unknown): string {
+  const person = String(name ?? "").trim();
+  const org = String(company ?? "").trim();
+  const title = String(jobTitle ?? "").trim();
+  const isBusiness = !person || (!!org && person.toLowerCase() === org.toLowerCase());
+  if (isBusiness) return org ? `the team at ${org}` : "the business";
+  if (!title) return org ? `${person} at ${org}` : person;
+  return `${person}, ${title} at ${org}`;
+}
+
 /** A Google Maps link a human can open to check the listing. Built from the
  *  name, not from an invented place id. */
 export function listingUrl(name: unknown, address: unknown): string {
@@ -102,6 +121,8 @@ export function buildFactWriterPrompt(args: {
   arabic?: boolean;
   openerDirective?: string;
   voice?: string;
+  /** Who the email is addressed to, from recipientPhrase(). */
+  recipient?: string;
 }): string {
   const facts = factsToPromptBlock(args.facts);
   // A voice sample is the sender's own words, so it is the strongest style
@@ -115,7 +136,7 @@ export function buildFactWriterPrompt(args: {
 
 ## WHO YOU ARE WRITING FOR
 Sender: ${args.senderName || "the sender"} at ${args.senderCompany || "their company"}
-Offer: ${args.offer || "their service"}${args.bookingLink ? `\nBooking link: ${args.bookingLink}` : ""}
+Offer: ${args.offer || "their service"}${args.recipient ? `\nRecipient: ${args.recipient}` : ""}${args.bookingLink ? `\nBooking link: ${args.bookingLink}` : ""}
 ${voiceBlock}
 
 ## THE ONE RULE
@@ -131,6 +152,7 @@ Return JSON only, no markdown fence, no commentary:
 Rules for the draft:
 - Write in the sender's voice, not a generic sales voice.${args.voice ? " The voice sample above is the reference: imitate its rhythm and word choice, never its exact sentences." : ""}
 - Plain text. Greeting on its own line. Sign off as: Best regards, ${args.senderName || args.senderCompany || "the team"}
+- The greeting names the business, or the person's first name when you were given one. Never greet an industry phrase, a job title, or a name you were not given.
 - Maximum 90 words. Short sentences. No subject line.
 - No placeholders like [Your Name].
 - One clear next step, phrased as a question.

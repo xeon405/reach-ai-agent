@@ -7,6 +7,7 @@ import {
   factsFromLead,
   guardDraft,
   listingUrl,
+  recipientPhrase,
 } from "../_shared/fact-writer.ts";
 
 const corsHeaders = {
@@ -55,9 +56,12 @@ serve(async (req) => {
     }
 
     const { leadId, leadName, leadCompany, leadJobTitle, yourCompany, yourOffer } = await req.json();
-    if (!leadName || !leadCompany || !leadJobTitle) {
-      throw new Error("leadName, leadCompany and leadJobTitle are required");
+    if (!leadName || !leadCompany) {
+      throw new Error("leadName and leadCompany are required");
     }
+    // A title is optional: only a real contact has one. A business lead is
+    // addressed as "the team at X", not as a title or an industry phrase.
+    const jobTitle = typeof leadJobTitle === "string" ? leadJobTitle.trim() : "";
     if (groqKeys().length === 0) throw new Error("No GROQ API keys configured");
 
     // Sender identity: real name/signature so the AI never signs "[Your Name]"
@@ -100,7 +104,7 @@ serve(async (req) => {
       extra: [
         { kind: "name", value: leadName, source: "you" },
         { kind: "company", value: leadCompany, source: "you" },
-        { kind: "job_title", value: leadJobTitle, source: "you" },
+        ...(jobTitle ? [{ kind: "job_title" as const, value: jobTitle, source: "you" as const }] : []),
         { kind: "offer", value: yourOffer ?? "our service", source: "you" },
       ],
     });
@@ -119,6 +123,7 @@ serve(async (req) => {
       voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
       arabic,
       openerDirective,
+      recipient: recipientPhrase(leadName, leadCompany, jobTitle),
     });
 
     const raw = await groqChat([{ role: "user", content: writerPrompt }], {

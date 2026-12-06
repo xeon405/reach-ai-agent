@@ -173,8 +173,8 @@ function CampaignsPage() {
   }
 
   async function handleGenerateEmail() {
-    if (!aiForm.leadName || !aiForm.leadCompany || !aiForm.leadJobTitle) {
-      toast.error("Please fill in all contact details");
+    if (!aiForm.leadName || !aiForm.leadCompany) {
+      toast.error("Please fill in the name and company");
       return;
     }
     setGenerating(true);
@@ -244,7 +244,7 @@ function CampaignsPage() {
                   </div>
                   <div>
                     <label className="text-sm font-medium">Job Title</label>
-                    <Input placeholder="Marketing Manager" value={aiForm.leadJobTitle}
+                    <Input placeholder="Optional — only if you know their title" value={aiForm.leadJobTitle}
                       onChange={(e) => setAiForm({ ...aiForm, leadJobTitle: e.target.value })} />
                   </div>
                   <div>
@@ -396,7 +396,7 @@ function CampaignsPage() {
                       type="button"
                       onClick={() => setDelivery(c, c.delivery === "instant" ? "smart" : "instant")}
                       className={`rounded-full border px-3 py-1 text-xs transition-colors ${c.delivery === "instant" ? "border-warning bg-warning/10 text-warning" : "border-border text-muted-foreground hover:text-foreground"}`}
-                      title={c.delivery === "instant" ? "Sends instantly on launch — may land in off-hours" : "Holds the send until each contact's local morning (8–11am)"}
+                      title={c.delivery === "instant" ? "Sends instantly on launch — may land in off-hours" : "Holds the send until it is morning where the contact is, and never before 8am"}
                     >
                       {c.delivery === "instant" ? <><Zap className="mr-1 inline h-3 w-3" /> Instant send</> : <><Clock className="mr-1 inline h-3 w-3" /> Local morning</>}
                     </button>
