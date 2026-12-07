@@ -168,7 +168,12 @@ function CampaignReviewPage() {
       if (!body) return;
       const link = profile?.website_url || profile?.booking_link || "";
       const fullBody = `${body}${link ? `\n\nSee how it works & get started: ${link}` : ""}${profile?.signature ? `\n\n${profile.signature}` : ""}`;
-      setPreviewEmail({ subject: `Quick question about ${lead.company ?? "your business"}`, body: fullBody });
+      setPreviewEmail({
+        subject: typeof data?.subject === "string" && data.subject
+          ? data.subject
+          : `Quick question about ${lead.company ?? "your business"}`,
+        body: fullBody,
+      });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Preview failed");
     } finally {

@@ -3,12 +3,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { groqChat, groqKeys, sanitizeForPrompt } from "../_shared/groq.ts";
 import { containsArabic, pickOpenerDirective } from "../_shared/ai-lib.ts";
 import {
-  buildFactWriterPrompt,
   factsFromLead,
   guardDraft,
   listingUrl,
-  recipientPhrase,
+  parseWriterJson,
+  recipientGreeting,
 } from "../_shared/fact-writer.ts";
+import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
+import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -113,17 +115,18 @@ serve(async (req) => {
       hasLeadFacts: Boolean(leadCategory && leadCity),
     });
 
-    const writerPrompt = buildFactWriterPrompt({
+    // The same prompt the sender uses. Preview and Send must ask the model the
+    // same question, or the draft shown is not the email that goes out.
+    const writerPrompt = buildColdEmailPrompt({
       facts,
       senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
-      senderCompany: sanitizeForPrompt(yourCompany ?? prof?.company ?? "our company", 120),
-      offer: sanitizeForPrompt(yourOffer ?? "our service", 200),
-      bookingLink: bookingLink || undefined,
-      signature: senderSig || undefined,
+      leadName,
+      leadCompany,
+      leadJobTitle: jobTitle,
+      offer: yourOffer ?? "our service",
       voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
       arabic,
       openerDirective,
-      recipient: recipientPhrase(leadName, leadCompany, jobTitle),
     });
 
     const raw = await groqChat([{ role: "user", content: writerPrompt }], {
@@ -132,13 +135,37 @@ serve(async (req) => {
       context: { fn: "generate-email", kind: "gen_email", user_id: userId },
     });
 
-    // Parse, then enforce. A sentence that cannot point at a verified fact is
-    // removed here, and the reason travels back with the draft. Empty content
-    // means: do not send this, there is nothing true to say yet.
-    const outcome = guardDraft(raw, facts);
+    // Parse, then enforce. A sentence that asserts something checkable about
+    // this business must cite a fact; the pitch and the ask do not. A draft
+    // that survives as a fragment is replaced with the same fixed template the
+    // sender uses, so Preview shows what would actually go out.
+    const outcome = guardDraft(raw, facts, {
+      lenient: true,
+      anchors: [leadName, leadCompany, leadCity ?? "", leadCategory ?? ""]
+        .map((v) => String(v ?? "").trim())
+        .filter((v) => v.length >= 4),
+      greeting: recipientGreeting(leadName, leadCompany),
+      signOff: arabic
+        ? `مع التحية،\n${senderName || "OutshipAi"}`
+        : `Best regards,\n${senderName || "OutshipAi"}`,
+    });
+
+    const fallback = outcome.empty
+      ? fallbackEmail({
+        senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
+        lead: { name: leadName, company: leadCompany },
+        offer: sanitizeForPrompt(yourOffer ?? "our service", 200),
+        arabic,
+      })
+      : null;
 
     return json({
-      content: outcome.content,
+      content: fallback ? fallback.body : outcome.content,
+      // The subject the sender would use, so Preview does not invent one.
+      subject: fallback
+        ? fallback.subject
+        : sanitizeSubject(parseWriterJson(raw)?.subject ?? "", yourOffer ?? "our service", leadCompany, arabic),
+      fallback_used: Boolean(fallback),
       claims: outcome.claims,
       facts: outcome.facts,
       blocked: outcome.blocked,

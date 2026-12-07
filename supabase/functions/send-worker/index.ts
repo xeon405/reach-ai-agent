@@ -19,7 +19,6 @@ import { businessWindow } from "../_shared/send-window.ts";
 import { isRoleAddress, isDeliverableAddress } from "../_shared/email-verifier.ts";
 import {
   buildLeadFacts,
-  COLD_EMAIL_FEWSHOTS,
   containsArabic,
   detectLeadLanguage,
   followUpArc,
@@ -33,9 +32,13 @@ import {
   factsFromLead,
   guardDraft,
   parseWriterJson,
+  prettifyName,
+  recipientGreeting,
   recipientPhrase,
 } from "../_shared/fact-writer.ts";
-import { type Claim, type Fact, factsToPromptBlock } from "../_shared/fact-layer.ts";
+import { arabicFallbackSubject, fallbackEmail, pickFallbackSubject, sanitizeSubject } from "../_shared/fallback-email.ts";
+import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
+import { type Claim, type Fact } from "../_shared/fact-layer.ts";
 import { shouldHoldJob } from "../_shared/review-mode.ts";
 import {
   DEFAULT_RULES,
@@ -92,31 +95,6 @@ async function isCapExempt(
 
 const SITE = APP_BASE_URL;
 
-/** Deterministic cold-email template (Stage 7 conserve path: metering degraded /
- *  ceiling tripped / per-call guard). No LLM, no ledger, no debit. Mirrors the
- *  AI output's structure so downstream (spam check, tracking, footer) is
- *  untouched. Never contains banned words, URLs, caps, or placeholders. */
-function templateEmail(
-  senderName: string,
-  lead: Record<string, any>,
-  userOffer: string,
-  arabic: boolean,
-  _sequenceSuffix = "",
-): { subject: string; body: string; openerKey: string | null } {
-  const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
-  const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
-  const offer = sanitizeForPrompt(userOffer, 200);
-  const offerLine = offer.replace(/[.\s]+$/, "");
-  const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
-  const subject = arabic ? arabicFallbackSubject(leadCompany) : pickFallbackSubject(userOffer, leadCompany);
-  const body = arabic
-    ? `السلام عليكم ${leadName}،\n\nأكتب إليك لأن ${offer} قد تكون مفيدة لشركة ${leadCompany}.\n\nهل لديك بضع دقائق لقراءة رسالة سريعة؟\n\nمع التحية،\n${sign}`
-    : `Hi ${leadName},\n\n${offerLine}.\n\nIf that is relevant to ${leadCompany}, reply and I will send the details.\n\nBest regards,\n${sign}`;
-  // The template uses no attention angle, and claiming one would corrupt the
-  // opener statistics with rows no model ever saw.
-  return { subject, body, openerKey: null };
-}
-
 /** Deterministic follow-up template (Stage 7 conserve path). Same shape as the
  *  AI follow-up: acknowledges the earlier email, no URLs, no banned words. */
 function templateFollowUp(
@@ -140,49 +118,6 @@ function templateFollowUp(
 }
 
 
-/** Curated, boring, deliverable fallback subjects — used when AI generation
- *  produces something unusable (gibberish, repeated characters, spammy caps). */
-function pickFallbackSubject(offer: string, company: string): string {
-  const short = sanitizeForPrompt(String(offer || "my services"), 60).replace(/[,;:].*$/s, "").trim();
-  const companyShort = sanitizeForPrompt(String(company || "your company"), 40);
-  const list = [
-    `Quick question about ${companyShort}`,
-    `Idea for ${companyShort}`,
-    short ? `Helping with ${short}` : `An idea for ${companyShort}`,
-    `Reaching out to ${companyShort}`,
-  ];
-  return list[Math.floor(Math.random() * list.length)].slice(0, 60);
-}
-
-/** Arabic-curated fallback subjects — used when an Arabic email's subject
- *  can't be salvaged, so we never ship an English title stuck onto Arabic. */
-function arabicFallbackSubject(company: string): string {
-  const companyShort = sanitizeForPrompt(String(company || "شركتكم"), 40);
-  const list = [
-    `فكرة سريعة خاصة بـ ${companyShort}`,
-    `سؤال سريع عن ${companyShort}`,
-    `عرض قصير لـ ${companyShort}`,
-    `تواصل حول ${companyShort}`,
-  ];
-  return list[Math.floor(Math.random() * list.length)].slice(0, 60);
-}
-
-/** Makes any AI-produced subject professional and deliverable: preserves all
- *  scripts (Arabic emoji-free), rejects gibberish / repeated-character runs /
- *  spammy caps, and falls back to a curated subject when it can't be salvaged. */
-function sanitizeSubject(subject: string, offer = "our services", company = "your company", arabic = false): string {
-  const fb = arabic ? arabicFallbackSubject(company) : pickFallbackSubject(offer, company);
-  let s = String(subject ?? "").replace(/\s+/g, " ").trim();
-  if (/(.)\1{2,}/.test(s)) return fb;                                        // "csssss" / "SSSS"
-  const words = s.split(/\s+/).filter(Boolean);
-  const wordy = words.filter((w) => /[\p{L}]{2,}/u.test(w)).length;          // letters in ANY script
-  if (words.length >= 2 && wordy < 2) return fb;                             // symbol/number salad
-  if (/\b[A-Z]{4,}\b/.test(s) || /[!]{2,}/.test(s) || /[$€₹£]/.test(s)) return fb;
-  s = s.replace(/[^\p{L}\p{M}\p{N}_ .,!?&'@#+%:;-]/gu, "").replace(/[\uFE00-\uFE0F\u200D]/g, "").replace(/\s{2,}/g, " ").trim(); // strips emojis, keeps Arabic
-  if (s.length < 4 || s === "" || !/[\p{L}]{2,}/u.test(s)) return fb;
-  if (/^[A-Za-z]/.test(s) && /^[a-z]/.test(s)) s = s.charAt(0).toUpperCase() + s.slice(1);
-  return s.slice(0, 60);
-}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -341,13 +276,6 @@ function separateGreeting(body: string, arabic: boolean): string {
  * Deliberately narrow: it only touches strings that are entirely lowercase
  * ASCII, so "McDonald", "أحمد" and "d'Angelo" are returned exactly as given.
  */
-function prettifyName(raw: unknown): string {
-  const s = typeof raw === "string" ? raw.trim() : "";
-  if (!s) return "";
-  if (!/^[a-z][a-z' .-]*$/.test(s)) return s;
-  return s.replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
-}
-
 /** The writer's output plus its proof. The proof travels with the draft so a
  *  held email can show why each sentence exists, not only at preview time. */
 type GeneratedEmail = {
@@ -375,7 +303,7 @@ async function generateEmail(
 ): Promise<GeneratedEmail> {
   if (gate && gate.mode !== "ai") {
     return {
-      ...templateEmail(senderName, lead, userOffer, arabic, sequenceSuffix),
+      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
       facts: [],
       claims: [],
       blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
@@ -384,12 +312,6 @@ async function generateEmail(
   const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
   const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
   const leadJobTitle = sanitizeForPrompt(lead.job_title, 80);
-  const lang = arabic ? `
-LANGUAGE REQUIREMENT — WRITE IN ARABIC:
-- Write the subject and body in fluent Modern Standard Arabic with a professional Gulf business tone.
-- The subject must be FULLY IN ARABIC with no English words — a foreign brand/company name may appear in Latin inside the Arabic subject, but never write an English subject or mix English and Arabic in the same phrase.
-- Keep company names and technical terms in Latin script where natural.
-- The JSON keys stay "subject" and "body"; values are Arabic.` : "";
   // The angle is normally chosen by hash. Campaign learning can overrule it once
   // it has proven one angle beats the campaign average — that override is the
   // whole point of recording opener_key in the first place.
@@ -406,61 +328,48 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   const facts = factsFromLead(lead, {
     extra: [{ kind: "offer", value: userOffer, source: "you" }],
   });
-  const promptContent = `${biContext}${factsToPromptBlock(facts)}Write a short, PERSONALIZED cold email from ${sanitizeForPrompt(senderName, 60)} ("the sender") to ${recipientPhrase(leadName, leadCompany, leadJobTitle)}.
-Our offer: ${sanitizeForPrompt(userOffer)}
-${tone ? `\nTONE: ${tone}\n` : ""}
-${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}
-A booking link is added automatically AFTER your text — do NOT type any URL yourself.
-${avoidHint ? `\nIMPORTANT — the previous draft was rejected for these reasons. ${avoidHint}\n` : ""}
-${sequenceSuffix}
-${openerDirective}
-
-HARD RULE — THE FIRST SENTENCE IS ABOUT THE RECIPIENT:
-- The sentence immediately after the greeting must name their business (or, when there is no company, their category and city) and one real fact from LEAD FACTS.
-- Never open with the product name ("OutshipAi"), "I", "we", "our", "quick one", "I'll keep this brief", or any comment about the email itself.
-- Do not say what we sell until at least the second paragraph.
-- If LEAD FACTS is empty, open with one honest sentence about the kind of business you help — never a feature list about us.
-
-${COLD_EMAIL_FEWSHOTS}
-
-Rules for subject:
-- Under 50 characters. CLEAR and concrete about the outcome we deliver — a busy person should know what we do from the subject alone.
-- No riddles, no curiosity-only hooks like "what if...", no vague teasers.
-- No spam words, no ALL CAPS words, no emojis, no "Re:"/"Fwd:" prefixes.
-
-Rules for body:
-- 60-120 words max. Short paragraphs (1-3 sentences each).
-- The greeting names the recipient as given above: the business, or the person's first name. Never greet an industry phrase, a job title, or a name you were not given.
-- Use the ATTENTION angle, but the HARD RULE wins: the opening sentence must be about them, never about us.
-- Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
-- When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
-- NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
-- Explain our offer in one clear sentence tied to THEIR pain.
-- Sell plainly in this first message and end with one clear call-to-action pointing to the auto-added booking link, or a one-word reply ("yes") opening.
-- Sign off with the sender's ACTUAL name, never a placeholder.
-- Never use these words: free, guarantee, act now, limited time, risk-free, urgent, buy now, cheap, loan, click here, 100%, make money, congratulations, dear friend, instant.
-
-Return ONLY a JSON object with this exact format:
-{"subject":"...","body":"line1\\nline2\\nline3","claims":[{"sentence":"exact sentence from body","fact_ids":["f1"]}]}
-The body must use \\n between paragraphs.
-Every sentence that states a number, a name, a place, a rating, or anything about this specific business must cite at least one fact id from VERIFIED FACTS. If no fact supports a sentence, do not write the sentence. A shorter true email beats a richer invented one.${lang}`;
+  const promptContent = buildColdEmailPrompt({
+    facts,
+    senderName,
+    leadName,
+    leadCompany,
+    leadJobTitle,
+    offer: userOffer,
+    biContext,
+    tone,
+    voice,
+    avoidHint,
+    sequenceSuffix,
+    openerDirective,
+    arabic,
+  });
   const text = gate
     ? (await gate.run(promptContent, { maxTokens: 700, temperature: 0.8, json: true })) ?? ""
     : await groqChat([{ role: "user", content: promptContent }], { maxTokens: 700, temperature: 0.8, json: true });
   if (gate && !text.trim()) {
     return {
-      ...templateEmail(senderName, lead, userOffer, arabic, sequenceSuffix),
+      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
       facts,
       claims: [],
       blocked: [{ sentence: "", reason: "the writer returned nothing, so the fixed template was used" }],
     };
   }
 
-  // Enforce before use. A body sentence that cannot point at a verified fact
-  // is removed with a reason; if nothing citable survives, the deterministic
-  // template is used instead (it states only the name, company and offer).
+  // Enforce before use. A sentence that asserts something checkable about this
+  // business must point at a verified fact; the pitch and the next-step
+  // question do not, so they are not deleted for lacking a citation. Anything
+  // that survives as a fragment (one line, no ask) falls back to the template.
   const parsed = parseWriterJson(text);
-  const outcome = parsed ? guardDraft(text, facts) : null;
+  const outcome = parsed
+    ? guardDraft(text, facts, {
+      lenient: true,
+      anchors: [leadName, leadCompany, String(lead.city ?? ""), String(lead.category ?? "")]
+        .map((v) => String(v ?? "").trim())
+        .filter((v) => v.length >= 4),
+      greeting: recipientGreeting(leadName, leadCompany),
+      signOff: arabic ? `مع التحية،\n${senderName}` : `Best regards,\n${senderName}`,
+    })
+    : null;
   if (parsed && outcome && !outcome.empty) {
     let subj = sanitizeSubject(parsed.subject || "Quick question", userOffer, leadCompany, arabic);
     if (arabic && !containsArabic(subj)) subj = arabicFallbackSubject(leadCompany);
@@ -474,7 +383,7 @@ Every sentence that states a number, a name, a place, a rating, or anything abou
     };
   }
   return {
-    ...templateEmail(senderName, lead, userOffer, arabic, sequenceSuffix),
+    ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
     facts,
     claims: [],
     blocked: outcome?.blocked?.length
@@ -1017,7 +926,12 @@ Deno.serve(async (req) => {
           voiceText
         )
       : {
-          ...templateEmail(String(ctx.profile.name ?? "Best regards"), lead, String(ctx.profile.offer ?? "our service"), leadLang === "ar", seqSuffix),
+          ...fallbackEmail({
+            senderName: String(ctx.profile.name ?? "Best regards"),
+            lead,
+            offer: String(ctx.profile.offer ?? "our service"),
+            arabic: leadLang === "ar",
+          }),
           facts: [],
           claims: [],
           blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],

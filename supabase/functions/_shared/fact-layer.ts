@@ -277,12 +277,77 @@ function numbersIn(text: string): string[] {
   return out;
 }
 
+/** Abbreviations that end in a full stop without ending the sentence. Without
+ *  this, "Door No. 3 is a design studio in Austin." split into "Door No." and
+ *  "3 is a design studio in Austin." — and the second half, now containing a
+ *  bare digit, was blocked for lacking a citation. Real lead names contain
+ *  these ("Door No. 3", "Ste. 200", "Inc."), so this is not an edge case. */
+const ABBREVIATIONS = new Set([
+  "no", "nos", "inc", "ltd", "co", "corp", "llc", "st", "ste", "mr", "mrs", "ms",
+  "dr", "jr", "sr", "vs", "etc", "ave", "blvd", "rd", "hwy", "dept", "est",
+  "approx", "fig", "al", "ed", "ph", "tel",
+]);
+
+/** A greeting glued to the first sentence ("Hi Living Proof Creative, Living
+ *  Proof Creative is an agency in Austin.") is two sentences. Left glued, the
+ *  whole line matched the greeting pattern, so the factual half was never
+ *  checked for a citation — and, in the draft that reached the owner, it did
+ *  not count as saying anything at all. */
+const GLUED_GREETING =
+  /^((?:hi|hello|hey|dear|good\s+(?:morning|afternoon)|greetings)\b[^,!\n]{0,50}[,!])\s+(?=\S)/i;
+
+/** A greeting line may carry a name that contains a digit ("Hi Door No. 3,"),
+ *  but not a number that is not part of the name ("Hi, we have 500 clients,").
+ *  The blunt digit test used to block the first kind, which is how a greeting
+ *  to a real lead was deleted from its own email. */
+const GREETING_WORD =
+  /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening)|greetings)\b/i;
+
+function isGreetingLine(sentence: string, anchors: string[]): boolean {
+  if (!GREETING_WORD.test(sentence)) return false;
+  const rest = sentence
+    .replace(GREETING_WORD, "")
+    .replace(/^[\s,]+/, "")
+    .replace(/[,!.\s]+$/, "");
+  if (!rest) return true;
+  if (rest.split(/\s+/).length > 6) return false;
+  const digits = rest.match(/\d+/g) ?? [];
+  if (!digits.length) return true;
+  const anchorText = (anchors ?? []).join(" ").toLowerCase();
+  return digits.every((d) => anchorText.includes(d));
+}
+
 /** Line breaks are sentence boundaries: a greeting must never be glued to the
  *  first claim, or the greeting inherits the claim's enforcement. */
 function splitSentences(text: string): string[] {
   return String(text ?? "")
     .split(/\n+/)
-    .flatMap((line) => line.replace(/\s+/g, " ").split(/(?<=[.!?])\s+/))
+    .flatMap((line) => {
+      const flat = line.replace(/\s+/g, " ");
+      const greeting: string[] = [];
+      let body = flat;
+      const g = flat.match(GLUED_GREETING);
+      if (g && flat.slice(g[0].length).trim()) {
+        greeting.push(g[1].trim());
+        body = flat.slice(g[0].length);
+      }
+      const out: string[] = [];
+      let start = 0;
+      const re = /(?<=[.!?])\s+/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(body))) {
+        const end = m.index;
+        const lastWord = (body.slice(0, end).match(/([A-Za-z]+)\.$/)?.[1] ?? "").toLowerCase();
+        const next = body.slice(m.index + m[0].length);
+        const abbreviation = ABBREVIATIONS.has(lastWord) || /^[A-Z]$/.test(lastWord);
+        const nextStartsSentence = /^[A-Z0-9"'“]/.test(next);
+        if (abbreviation || !nextStartsSentence) continue;
+        out.push(body.slice(start, end).trim());
+        start = m.index + m[0].length;
+      }
+      out.push(body.slice(start).trim());
+      return [...greeting, ...out];
+    })
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -301,12 +366,15 @@ export function sentenceNeedsFact(sentence: string, anchors: string[]): boolean 
   return false;
 }
 
-/** True for lines that assert nothing: greetings, signs-offs, and a plain
- *  next-step question. Used to decide whether a draft says anything at all. */
+/** True for lines that assert nothing: greetings, signs-offs, a bare name, and
+ *  a plain next-step question. Used to decide whether a draft says anything. */
 export function isPleasantry(sentence: string): boolean {
   const s = String(sentence ?? "").trim();
   if (!s) return true;
   if (STRUCTURAL.test(s)) return true;
+  // A short line with no sentence-ending punctuation is a signature or a
+  // fragment of one ("OutshipAi", "Best regards, Sam"), not a claim.
+  if (s.split(/\s+/).length <= 3 && !/[.!?]$/.test(s)) return true;
   return CTA_QUESTION.test(s) && /\?\s*$/.test(s) && !/\d/.test(s);
 }
 
@@ -333,7 +401,7 @@ export function enforceClaims(
 
   for (const sentence of splitSentences(draft)) {
     const signOff = SIGN_OFF.test(sentence) && sentence.length <= 80 && !/[.!?]\s*\S/.test(sentence) && !/\.\s*$/.test(sentence);
-    if (STRUCTURAL.test(sentence) && (!/\d/.test(sentence) || signOff)) {
+    if ((STRUCTURAL.test(sentence) && (!/\d/.test(sentence) || signOff)) || isGreetingLine(sentence, opts.anchors ?? [])) {
       kept.push(sentence);
       continue;
     }

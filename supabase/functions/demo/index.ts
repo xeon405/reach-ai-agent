@@ -12,7 +12,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { groqChat } from "../_shared/groq.ts";
 import { openGuestAiCall } from "../_shared/ai-cost-gate.ts";
-import { guardDraft } from "../_shared/fact-writer.ts";
+import { guardDraft, recipientGreeting, recipientPhrase } from "../_shared/fact-writer.ts";
 import { type Fact } from "../_shared/fact-layer.ts";
 import {
   hostIsPrivate,
@@ -244,6 +244,10 @@ serve(async (req) => {
     ];
 
     const emails: Array<Record<string, unknown>> = [];
+    const businessName = picked.businessName || url.hostname.replace(/^www\./, "");
+    const anchors = [businessName, ...facts.filter((f) => f.kind === "city" || f.kind === "category").map((f) => f.value)]
+      .map((v) => String(v ?? "").trim())
+      .filter((v) => v.length >= 4);
     for (const angle of ANGLES) {
       const prompt = buildFactWriterPrompt({
         facts,
@@ -251,6 +255,7 @@ serve(async (req) => {
         senderCompany: "OutshipAi",
         offer: OFFER,
         openerDirective: angle.directive,
+        recipient: recipientPhrase(businessName, businessName),
       });
 
       const handle = await openGuestAiCall(
@@ -281,7 +286,12 @@ serve(async (req) => {
         continue;
       }
 
-      const outcome = guardDraft(raw, facts);
+      const outcome = guardDraft(raw, facts, {
+        lenient: true,
+        anchors,
+        greeting: recipientGreeting(businessName, businessName),
+        signOff: "Best regards,\nthe OutshipAi team",
+      });
       emails.push({
         angle: angle.label,
         content: outcome.content,

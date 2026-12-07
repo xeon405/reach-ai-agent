@@ -102,6 +102,26 @@ export function recipientPhrase(name: unknown, company: unknown, jobTitle?: unkn
   return `${person}, ${title} at ${org}`;
 }
 
+/** "mohammed" -> "Mohammed". Lead imports are frequently all-lowercase. */
+export function prettifyName(raw: unknown): string {
+  const s = typeof raw === "string" ? raw.trim() : "";
+  if (!s) return "";
+  if (!/^[a-z][a-z' .-]*$/.test(s)) return s;
+  return s.replace(/(^|[\s'-])([a-z])/g, (_m, sep: string, c: string) => sep + c.toUpperCase());
+}
+
+/** The greeting line for a recipient, from the same rule as recipientPhrase:
+ *  a business is greeted as a team, a person by first name. Sending
+ *  "Hi Living Proof Creative," to a company reads like a mail merge; sending
+ *  no greeting at all is how a draft ended up as a bare one-liner. */
+export function recipientGreeting(name: unknown, company: unknown): string {
+  const person = prettifyName(name);
+  const org = String(company ?? "").trim();
+  const isBusiness = !person || (!!org && person.toLowerCase() === org.toLowerCase());
+  if (isBusiness) return org ? `Hi ${org} team,` : "Hi there,";
+  return `Hi ${person.split(/\s+/)[0]},`;
+}
+
 /** A Google Maps link a human can open to check the listing. Built from the
  *  name, not from an invented place id. */
 export function listingUrl(name: unknown, address: unknown): string {
@@ -153,6 +173,7 @@ Rules for the draft:
 - Write in the sender's voice, not a generic sales voice.${args.voice ? " The voice sample above is the reference: imitate its rhythm and word choice, never its exact sentences." : ""}
 - Plain text. Greeting on its own line. Sign off as: Best regards, ${args.senderName || args.senderCompany || "the team"}
 - The greeting names the business, or the person's first name when you were given one. Never greet an industry phrase, a job title, or a name you were not given.
+- Never announce their own name as a discovery ("you are the person behind the name X"). Naming the business on its own is not a fact about them — pair it with a real detail from LEAD FACTS.
 - Maximum 90 words. Short sentences. No subject line.
 - No placeholders like [Your Name].
 - One clear next step, phrased as a question.
@@ -242,8 +263,47 @@ export function stripUnsupportedPlaces(
   return { kept, blocked };
 }
 
+/** A greeting and a sign-off are not an email. A draft that survives with a
+ *  single factual line ("X is based in Austin.") states the prospect's own
+ *  data back at them and asks for nothing, so it is treated as empty and the
+ *  caller falls back to the fixed template instead of shipping a fragment. */
+const MIN_SUBSTANTIVE_SENTENCES = 2;
+
+/** True when the draft already opens with a greeting of its own. */
+function startsWithGreeting(body: string): boolean {
+  return /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon)|greetings)\b/i.test(
+    String(body ?? "").trim(),
+  );
+}
+
+/** A greeting with no name in it ("Hi,") is worse than no greeting: it reads
+ *  like a mail merge that lost the field. Those are replaced with the computed
+ *  one; a greeting that names the recipient is left alone. */
+function bareGreeting(body: string): boolean {
+  return /^(?:hi|hello|hey)(?:\s+there)?\s*[,!.]?$/i.test(
+    String(body ?? "").split("\n")[0].trim(),
+  );
+}
+
 /** Parse, then enforce. Never returns an unchecked draft. */
-export function guardDraft(raw: string, facts: Fact[]): WriterOutcome {
+export function guardDraft(
+  raw: string,
+  facts: Fact[],
+  opts: {
+    /** Only sentences that assert a checkable detail need a citation. The
+     *  pitch and the next-step question are about us, not the prospect, so
+     *  under the strict rule they were deleted — which is how three live
+     *  emails went out as one sentence. */
+    lenient?: boolean;
+    /** The prospect's own values (name, company, city). Naming the wrong one
+     *  is still a claim even under the lenient rule. */
+    anchors?: string[];
+    /** Prepend when the model forgot a greeting. */
+    greeting?: string;
+    /** Append when the model forgot a sign-off, e.g. "Best regards,\nSam". */
+    signOff?: string;
+  } = {},
+): WriterOutcome {
   // No verified facts means there is nothing true to say about this business.
   // Greetings alone are not an email, so the draft is empty by rule.
   if (!facts.length) {
@@ -267,7 +327,10 @@ export function guardDraft(raw: string, facts: Fact[]): WriterOutcome {
     };
   }
 
-  const first = enforceClaims(parsed.draft, parsed.claims, facts);
+  const first = enforceClaims(parsed.draft, parsed.claims, facts, {
+    lenient: opts.lenient,
+    anchors: opts.anchors,
+  });
 
   const places = stripUnsupportedPlaces(first.kept, facts);
   const blocked = [...first.blocked, ...places.blocked];
@@ -275,12 +338,51 @@ export function guardDraft(raw: string, facts: Fact[]): WriterOutcome {
   // A greeting and a sign-off are not an email. If no sentence that says
   // something survived, the draft is empty, whatever pleasantries remain.
   const substantive = places.kept.filter((s) => !isPleasantry(s));
-  const content = substantive.length ? places.kept.join("\n").trim() : "";
+  if (substantive.length < MIN_SUBSTANTIVE_SENTENCES) {
+    return {
+      content: "",
+      claims: parsed.claims,
+      blocked: [
+        ...blocked,
+        {
+          sentence: places.kept.join(" ").trim(),
+          reason: `only ${substantive.length} sentence(s) said anything; at least ${MIN_SUBSTANTIVE_SENTENCES} are needed to send`,
+        },
+      ],
+      facts,
+      empty: true,
+    };
+  }
+
+  let content = places.kept.join("\n").trim();
+  const greeting = String(opts.greeting ?? "").trim();
+  if (greeting) {
+    if (bareGreeting(content)) {
+      const rest = content.split("\n").slice(1).join("\n").trim();
+      content = `${greeting}\n\n${rest}`;
+    } else if (!startsWithGreeting(content)) {
+      content = `${greeting}\n\n${content}`;
+    }
+  }
+
+  // A cold email that ends on the question, unsigned, reads like a form
+  // submission. The model drops the sign-off often enough that it is added
+  // here, deterministically, exactly as the greeting is.
+  const signOff = String(opts.signOff ?? "").trim();
+  if (signOff) {
+    const lines = content.split("\n").map((l) => l.trim()).filter(Boolean);
+    const last = lines[lines.length - 1] ?? "";
+    const signName = signOff.split("\n").pop()?.trim() ?? "";
+    const signed =
+      /^(?:best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly|مع التحية|تحياتي)\b/i.test(last) ||
+      (!!signName && last.toLowerCase() === signName.toLowerCase());
+    if (!signed) content = `${content}\n\n${signOff}`;
+  }
   return {
     content,
     claims: parsed.claims,
     blocked,
     facts,
-    empty: content.length === 0,
+    empty: false,
   };
 }
