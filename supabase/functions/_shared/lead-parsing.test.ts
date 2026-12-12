@@ -10,7 +10,7 @@
 //     Creative" and greeted the industry phrase.
 //
 // Run: deno run --allow-env supabase/functions/_shared/lead-parsing.test.ts
-import { parseCityCountry } from "./google-maps.ts";
+import { formatCategory, parseCityCountry } from "./google-maps.ts";
 import { recipientPhrase } from "./fact-writer.ts";
 
 let passed = 0;
@@ -46,6 +46,12 @@ eq(recipientPhrase("aleksandra", "Living Proof Creative", "Founder"), "aleksandr
 eq(recipientPhrase("Aleksandra", "Living Proof Creative", ""), "Aleksandra at Living Proof Creative", "a person without a title");
 eq(recipientPhrase("", "Door No. 3", ""), "the team at Door No. 3", "empty name falls back to the company");
 eq(recipientPhrase("Door No. 3", "", ""), "Door No. 3", "no company, no invented phrase");
+
+console.log("formatCategory — Google's generic buckets are not a category");
+eq(formatCategory(["service", "point_of_interest", "establishment"], "service"), "", "generic 'service' says nothing about the business");
+eq(formatCategory(["marketing_agency", "point_of_interest"], "marketing_agency"), "Marketing Agency", "a specific type is kept");
+eq(formatCategory(["service", "point_of_interest", "design_agency"], "service"), "Design Agency", "a specific type later in the list beats the generic primary");
+eq(formatCategory([], undefined), "", "no types, no category");
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) {

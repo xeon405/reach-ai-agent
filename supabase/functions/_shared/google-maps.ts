@@ -85,10 +85,29 @@ const COUNTRY_REGIONS: Record<string, string> = {
 };
 
 // Pretty-print a Google Maps place type: "dentist" -> "Dentist", "health_care" -> "Health Care"
-function formatCategory(types: string[] | undefined, primaryType?: string): string {
-  const raw = primaryType ?? types?.[0] ?? "";
-  if (!raw) return "";
-  return raw.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+//
+// Google's generic buckets are not a category. When Maps cannot classify a
+// business it returns primaryType "service" (or point_of_interest /
+// establishment), and the writer then had exactly one fact about the lead:
+// "11thAgency is a Service company in Austin." That reached real inboxes.
+// Prefer the first specific type; if there is none, say nothing.
+const GENERIC_PLACE_TYPES = new Set([
+  "service",
+  "point_of_interest",
+  "establishment",
+  "local_business",
+  "store",
+  "premise",
+  "subpremise",
+  "organization",
+  "political",
+]);
+
+export function formatCategory(types: string[] | undefined, primaryType?: string): string {
+  const candidates = [primaryType, ...(types ?? [])].filter((t): t is string => !!t);
+  const specific = candidates.find((t) => !GENERIC_PLACE_TYPES.has(t));
+  if (!specific) return "";
+  return specific.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 // Google writes an address as comma parts and drops the country when it was
