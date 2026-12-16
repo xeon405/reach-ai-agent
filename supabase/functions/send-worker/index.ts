@@ -1220,7 +1220,8 @@ ${bookingLink ? `A booking link exists: ${sanitizeForPrompt(bookingLink, 200)}. 
 Rules:
 - Subject: Keep the SAME subject as the previous email (or a slight variation). Do NOT create a new subject.
 - Body: 30-80 words. Natural, conversational. Acknowledge you've reached out before.
-- The first sentence after the greeting must reference their business by name, not our product. Never open with "quick one" or a description of what we sell.
+- Acknowledge that you have written before, in your own words: no "just following up", no "bumping this", no apology.
+- Never restate their own data back at them. "X is a staffing agency in Denver", "X is based in Chicago" and "the firm I'm reaching out to" are filler and must not appear. Say something new, or say less.
 - Follow the ARC PHASE above exactly — every step must feel like a different, thoughtful touch, never a re-send dressed up.
 - Return ONLY a JSON object: {"subject":"...","body":"line1\\nline2"}
 The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT — WRITE IN ARABIC with professional Gulf business tone. Keep company names in Latin script." : ""}`;

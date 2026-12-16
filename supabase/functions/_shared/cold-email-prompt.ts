@@ -63,9 +63,10 @@ ${args.openerDirective ?? ""}
 
 STRUCTURE — this order, no exceptions:
 1. First sentence: THE PAIN. One plain statement about the work this kind of business does, not about us, and not a question. Make it true for their category (use the category from LEAD FACTS), e.g. "Cold email is the job that never gets easier at a search firm: every message typed by hand, every follow-up remembered by whoever has time."
-2. Second sentence: name their business and one real fact from LEAD FACTS.
+2. Second sentence: ONE specific thing about this business that only applies to them — a specialism, a service they publish, the neighbourhood they work from, a review. Use LEAD FACTS only when it adds information.
 3. Then one sentence on what we do, using at most two of the owner's points.
 4. One clear call to action.
+If the only facts you have are the business name, its industry and its city, skip sentence 2 — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago".
 
 NEVER open with a question ("Are you still...?", "Do you...?", "Imagine...", "What if..."), never stack two questions, and never start with "I", "we", "our", the product name, "quick one", or a comment about the email itself.
 NEVER say or imply that we find businesses, find leads, find prospects or customers, scrape or crawl the web, use Google Maps, or sell a database of contacts. The owner brings the list; we write the email and run the follow-ups. Discovery language is a factual claim about the product and is forbidden.
@@ -87,7 +88,7 @@ Rules for body:
 - Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
 - When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
 - NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
-- Never announce their own name as a discovery ("you are the person behind the name X"). Naming the business on its own is not a fact about them — pair it with a real detail from LEAD FACTS.
+- Never restate the lead's own name, industry or city as if it were a discovery. "X is a staffing agency in Denver" and "the firm I'm reaching out to" are filler — write the pitch instead, or nothing.
 - The second paragraph is one plain sentence on what we do, using at most two owner points — no feature list, no discovery language.
 - Sell plainly in this first message and end with one clear call-to-action pointing to the auto-added booking link, or a one-word reply ("yes") opening.
 - Sign off with the sender's ACTUAL name, never a placeholder.

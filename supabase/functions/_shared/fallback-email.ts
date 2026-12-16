@@ -55,8 +55,21 @@ export function sanitizeSubject(subject: string, offer = "our services", company
   if (/\b[A-Z]{4,}\b/.test(s) || /[!]{2,}/.test(s) || /[$€₹£]/.test(s)) return fb;
   s = s.replace(/[^\p{L}\p{M}\p{N}_ .,!?&'@#+%:;-]/gu, "").replace(/[\uFE00-\uFE0F\u200D]/g, "").replace(/\s{2,}/g, " ").trim(); // strips emojis, keeps Arabic
   if (s.length < 4 || s === "" || !/[\p{L}]{2,}/u.test(s)) return fb;
+  // "Boost Ridgelines outreach": the model tried to form a possessive by
+  // bolting an "s" onto the company name. Live subjects shipped as
+  // "Boost SumBridges Lead Flow" and "Boost Ambiarchs Outreach". Guessing the
+  // apostrophe is worse than a plain curated subject, so this is a reject.
+  const core = String(company ?? "").trim().split(/\s+/)[0] ?? "";
+  if (core.length >= 4 && !s.includes("'")) {
+    const glued = new RegExp(`\\b${escapeRe(core)}s\\b`, "i");
+    if (glued.test(s)) return fb;
+  }
   if (/^[A-Za-z]/.test(s) && /^[a-z]/.test(s)) s = s.charAt(0).toUpperCase() + s.slice(1);
   return s.slice(0, 60);
+}
+
+function escapeRe(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** The fixed template. `openerKey` is null on purpose: the template uses no

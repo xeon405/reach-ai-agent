@@ -9,6 +9,7 @@
 //
 // Run: deno run supabase/functions/_shared/fact-writer.test.ts
 import { type Fact } from "./fact-layer.ts";
+import { restatesProspect } from "./fact-layer.ts";
 import {
   factsFromLead,
   guardDraft,
@@ -17,7 +18,7 @@ import {
 } from "./fact-writer.ts";
 import { buildBIContext, sellingPoints } from "./business-context.ts";
 import { buildColdEmailPrompt } from "./cold-email-prompt.ts";
-import { fallbackEmail } from "./fallback-email.ts";
+import { fallbackEmail, sanitizeSubject } from "./fallback-email.ts";
 
 let passed = 0;
 const failures: string[] = [];
@@ -371,6 +372,64 @@ ok(
 ok(
   prompt.includes("day 3, day 10, day 21 and day 45"),
   "the owner's points reach the writer prompt",
+);
+
+console.log("");
+console.log("restatesProspect — the filler that got 0 replies in 54 sends");
+
+const liveAnchors = ["Ridgeline Search Partners", "Denver", "Staffing agency"];
+ok(restatesProspect("Ridgeline Search Partners in Denver is the staffing firm I'm reaching to.", liveAnchors), "the exact live filler sentence is caught");
+ok(restatesProspect("Ridgeline Search Partners is a staffing agency in Denver.", liveAnchors), "name + industry + city is caught");
+ok(restatesProspect("Ridgeline Search Partners is based in Denver.", liveAnchors), "based-in is caught");
+ok(restatesProspect("I'm reaching out because your team is growing.", liveAnchors), "an I'm-reaching-out opener is caught");
+ok(!restatesProspect("Cold email is the grind that never eases for a staffing agency.", liveAnchors), "the pain sentence survives");
+ok(!restatesProspect("Your team has placed 40 engineers in Denver this year.", liveAnchors), "a sentence with a real number survives");
+ok(!restatesProspect("Denver agencies run lean teams and still cover every role.", liveAnchors), "a category observation with no name survives");
+ok(!restatesProspect("Ridgeline publishes salary bands on every listing.", liveAnchors), "a specific detail about the business survives");
+
+// The exact JSON the deployed writer returned in production on 2026-12-16,
+// including its claims, so this test proves behaviour on real output.
+const liveDraft = JSON.stringify({
+  subject: "Boost Ridgelines outreach",
+  draft: "Hi Ridgeline Search Partners team,\n\nCold email is the grind that never eases for a staffing agency.\nRidgeline Search Partners in Denver is the staffing firm I'm reaching to.\nOur AI writes and sends personalized cold emails from your Gmail and handles follow-ups on day 3, 10, 21 and 45.\nLet me know if you'd like a quick demo.\n\nBest regards,\nOutshipAi",
+  claims: [
+    { sentence: "Cold email is the grind that never eases for a staffing agency.", fact_ids: ["f1"] },
+    { sentence: "Ridgeline Search Partners in Denver is the staffing firm I'm reaching to.", fact_ids: ["f3", "f2"] },
+    { sentence: "Our AI writes and sends personalized cold emails from your Gmail and handles follow-ups on day 3, 10, 21 and 45.", fact_ids: ["f5"] },
+  ],
+});
+const liveFacts: Fact[] = factsFromLead(
+  { name: "Ridgeline Search Partners", company: "Ridgeline Search Partners", city: "Denver", category: "Staffing agency" },
+  { extra: [{ kind: "offer", value: "cold email written and sent from your Gmail", source: "you" }] },
+);
+const livePoints = ["Sent from your own Gmail, so replies land in your inbox", "Follow-ups on day 3, 10, 21 and 45, then a re-touch every six months"];
+const liveOut = guardDraft(liveDraft, liveFacts, {
+  lenient: true,
+  anchors: liveAnchors,
+  greeting: "Hi Ridgeline Search Partners team,",
+  signOff: "Best regards,\nOutshipAi",
+  points: livePoints,
+});
+ok(!liveOut.content.includes("I'm reaching to"), "the live filler line is removed from the send");
+ok(liveOut.content.includes("Cold email is the grind"), "the pain sentence is still there");
+ok(liveOut.content.includes("day 3, 10, 21 and 45"), "the owner's schedule survives");
+ok(liveOut.content.includes("Hi Ridgeline Search Partners team,"), "the greeting is still there");
+ok(!liveOut.empty, "the email is still sendable after the block");
+
+console.log("");
+console.log("sanitizeSubject — a frozen 's' is a reject, not a guess");
+
+ok(
+  !sanitizeSubject("Boost Ridgelines outreach", "cold email", "Ridgeline Search Partners").toLowerCase().includes("ridgelines"),
+  "the glued possessive never ships",
+);
+ok(
+  sanitizeSubject("An idea for Ridgeline Search Partners", "cold email", "Ridgeline Search Partners").includes("Ridgeline"),
+  "a clean subject naming the company is kept",
+);
+ok(
+  sanitizeSubject("Quick question about Ridgeline's outreach", "cold email", "Ridgeline Search Partners").includes("Ridgeline"),
+  "a correctly apostrophised possessive is kept",
 );
 
 console.log("");

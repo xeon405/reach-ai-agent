@@ -366,6 +366,28 @@ export function sentenceNeedsFact(sentence: string, anchors: string[]): boolean 
   return false;
 }
 
+/** Sentences that hand the prospect their own data back: "<Company> is a
+ *  staffing agency in Denver", "the firm I'm reaching out to", "X is based in
+ *  Chicago". Live first emails opened with these and got 0 replies in 54 sends.
+ *  The model writes them because a prompt rule told it to name the business;
+ *  that rule is gone, and this is the part that does not depend on the model
+ *  obeying. A sentence carrying a number is left alone — it says something. */
+export function restatesProspect(sentence: string, anchors: string[]): boolean {
+  const raw = String(sentence ?? "").trim();
+  if (!raw || /\d/.test(raw)) return false;
+  if (/(?:i(?:'|’| a)?m|i am|we(?:'|’| a)?re|we are)\s+(?:just\s+)?(?:reaching|contacting|writing)\b/i.test(raw)) return true;
+  if (/\bis based in\b/i.test(raw)) return true;
+  const s = normalizeForMatch(raw);
+  const namesProspect = (anchors ?? []).some((a) => {
+    const token = normalizeForMatch(a);
+    return token.length >= 4 && s.includes(token);
+  });
+  if (!namesProspect) return false;
+  const category = /\b(agency|firm|company|business|studio|shop|practice|contractor|consultancy|recruiter|team|brand)\b/i.test(raw);
+  const place = /\b(in|from|located in)\b/i.test(raw);
+  return category && place;
+}
+
 /** True for lines that assert nothing: greetings, signs-offs, a bare name, and
  *  a plain next-step question. Used to decide whether a draft says anything. */
 export function isPleasantry(sentence: string): boolean {
@@ -407,6 +429,13 @@ export function enforceClaims(
     }
     if (CTA_QUESTION.test(sentence) && /\?\s*$/.test(sentence) && !/\d/.test(sentence)) {
       kept.push(sentence);
+      continue;
+    }
+    if (restatesProspect(sentence, opts.anchors ?? [])) {
+      blocked.push({
+        sentence,
+        reason: "restates the lead's own name, industry or city instead of saying anything about them",
+      });
       continue;
     }
     if (opts.lenient && !sentenceNeedsFact(sentence, opts.anchors ?? [])) {
