@@ -87,6 +87,7 @@ function SettingsPage() {
   const [businessAddress, setBusinessAddress] = useState("");
   const [businessDescription, setBusinessDescription] = useState("");
   const [offer, setOffer] = useState("");
+  const [sellingPoints, setSellingPoints] = useState("");
   const [problemSolved, setProblemSolved] = useState("");
   const [targetCustomer, setTargetCustomer] = useState("");
   const [jobTitles, setJobTitles] = useState("");
@@ -167,6 +168,7 @@ function SettingsPage() {
         setBusinessAddress(p.business_address ?? "");
         setBusinessDescription(p.business_description ?? "");
         setOffer(p.offer ?? "");
+        setSellingPoints(p.selling_points ?? "");
         setProblemSolved(p.problem_solved ?? "");
         setTargetCustomer(p.target_customer ?? "");
         setCountries((p.icp as Record<string, string[]> | null)?.countries ?? []);
@@ -247,6 +249,7 @@ function SettingsPage() {
         autopilot_country: apCountry.trim() || null,
         autopilot_niche: apNiche.trim() || null,
         offer: offer.trim() || null,
+        selling_points: sellingPoints.trim() || null,
         business_description: businessDescription.trim() || null,
         problem_solved: problemSolved.trim() || null,
         target_customer: targetCustomer.trim() || null,
@@ -331,6 +334,12 @@ function SettingsPage() {
           <Label>What problem does it solve?</Label>
           <Textarea rows={2} value={problemSolved} onChange={(e) => setProblemSolved(e.target.value)}
             placeholder="e.g. Sales teams waste hours writing cold emails that get ignored." />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Points every email should make</Label>
+          <Textarea rows={4} value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)}
+            placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFour follow-ups: day 3, day 10, day 21 and day 45\nUnsubscribe link in every email"} />
+          <p className="text-[11px] text-muted-foreground">One point per line, up to five. The writer uses at most two per email and never invents beyond them.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Who is your ideal customer?</Label>

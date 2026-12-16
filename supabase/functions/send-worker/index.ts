@@ -7,7 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { APP_BASE_URL } from "../_shared/app-base-url.ts";
 import { groqChat, sanitizeForPrompt } from "../_shared/groq.ts";
-import { buildBIContext } from "../_shared/business-context.ts";
+import { buildBIContext, sellingPoints } from "../_shared/business-context.ts";
 import { openAiCall, type AiCallHandle } from "../_shared/ai-cost-gate.ts";
 import { encodeHeaderValue, getAccessToken, sendGmailRaw } from "../_shared/gmail.ts";
 import { insertAudit } from "../_shared/audit.ts";
@@ -258,14 +258,38 @@ function separateGreeting(body: string, arabic: boolean): string {
     : /^((?:Hi|Hello|Hey|Dear|Good\s+morning|Good\s+afternoon|Greetings)\b[^,!\n]{0,50}[,!])([ \t]*)/i;
   const m = body.match(re);
   if (!m) return body;
+  let greeting = m[1];
+  let rest = body.slice(m[0].length);
+  // "Hi TriTek Staffing, Inc. team," — the first comma belongs to the company
+  // name, not to the greeting. Live mail went out as "Hi TriTek Staffing,"
+  // followed by a blank line and "Inc. team,". Extend over the suffix.
+  if (!arabic) {
+    const suffix = /^[ \t]+((?:inc|llc|ltd|co|corp|plc|gmbh|pvt|llp)\b\.?)([^,!\n]{0,40}[,!])/i;
+    let sm = rest.match(suffix);
+    while (sm) {
+      greeting += rest.slice(0, sm[0].length);
+      rest = rest.slice(sm[0].length);
+      sm = rest.match(suffix);
+    }
+  }
   // A greeting is a name, not a sentence: "Hi Mohammed," is one, while
   // "Hello there — quick question." must be left exactly as written.
-  if (m[1].split(/\s+/).length > 6) return body;
-  const rest = body.slice(m[0].length);
+  if (greeting.split(/\s+/).length > 6) return body;
   if (!rest.trim()) return body;               // greeting on its own already
   if (/^\r?\n\r?\n/.test(rest)) return body;   // already a paragraph break
-  return `${m[1]}\n\n${rest.replace(/^\r?\n+/, "")}`;
+  return `${greeting}\n\n${rest.replace(/^\r?\n+/, "")}`;
 }
+
+/**
+ * Consumers share these domains, so "same domain" does not mean "same
+ * company". Domain dedupe is skipped for them.
+ */
+const SHARED_MAILBOX_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "ymail.com",
+  "outlook.com", "hotmail.com", "live.com", "msn.com", "aol.com",
+  "icloud.com", "me.com", "proton.me", "protonmail.com", "gmx.com",
+  "mail.com", "zoho.com", "yandex.com",
+]);
 
 /**
  * "mohammed" -> "Mohammed".
@@ -300,6 +324,7 @@ async function generateEmail(
   openerOverride: string | null = null,
   tone = "",
   voice = "",
+  points: string[] = [],
 ): Promise<GeneratedEmail> {
   if (gate && gate.mode !== "ai") {
     return {
@@ -341,6 +366,7 @@ async function generateEmail(
     avoidHint,
     sequenceSuffix,
     openerDirective,
+    sellingPoints: points,
     arabic,
   });
   const text = gate
@@ -368,6 +394,7 @@ async function generateEmail(
         .filter((v) => v.length >= 4),
       greeting: recipientGreeting(leadName, leadCompany),
       signOff: arabic ? `مع التحية،\n${senderName}` : `Best regards,\n${senderName}`,
+      points,
     })
     : null;
   if (parsed && outcome && !outcome.empty) {
@@ -804,6 +831,39 @@ Deno.serve(async (req) => {
       return "sent";
     }
 
+    // One cold email per company per 30 days. This path is first touches only
+    // (follow-ups run elsewhere), so the check catches the same firm being
+    // reached from two leads or two campaigns — which is how three Beacon
+    // contacts were emailed in two days and all three unsubscribed.
+    const sharedDomain = String(lead.email ?? "").split("@")[1]?.toLowerCase().trim() ?? "";
+    if (sharedDomain && !SHARED_MAILBOX_DOMAINS.has(sharedDomain)) {
+      const cutoff = new Date(Date.now() - 30 * 86400000).toISOString();
+      const { data: sameCompany } = await db.from("leads")
+        .select("id")
+        .eq("user_id", job.user_id)
+        .ilike("email", `%@${sharedDomain}`)
+        .neq("id", lead.id);
+      const siblingIds = (sameCompany ?? []).map((r: { id: string }) => r.id);
+      if (siblingIds.length) {
+        const { data: recent } = await db.from("emails_sent")
+          .select("id")
+          .in("lead_id", siblingIds)
+          .gte("sent_at", cutoff)
+          .limit(1);
+        if (recent && recent.length) {
+          await db.from("send_queue").update({ status: "cancelled", last_error: "domain_contacted_30d", lease_until: null, updated_at: new Date().toISOString() }).eq("id", job.id);
+          await insertAudit(db, {
+            user_id: job.user_id,
+            campaign_id: job.campaign_id,
+            lead_id: job.lead_id,
+            event: "email.cancelled",
+            payload: { reason: "domain_contacted_30d", domain: sharedDomain },
+          });
+          return "skipped";
+        }
+      }
+    }
+
     // Domain syntax + MX pre-check (pre-check only — bounces handled separately)
     const domain = String(lead.email ?? "").split("@")[1]?.toLowerCase().trim();
     if (!domain || !isDeliverableAddress(lead.email)) {
@@ -923,7 +983,8 @@ Deno.serve(async (req) => {
           aiGate,
           openerHint?.key ?? null,
           toneText,
-          voiceText
+          voiceText,
+          sellingPoints(ctx.profile.selling_points)
         )
       : {
           ...fallbackEmail({
@@ -946,11 +1007,11 @@ Deno.serve(async (req) => {
       const hints = [
         check.score < 60 ? check.hint : "",
         openerBad
-          ? "Your draft opened with a sentence about us, or about the email itself. Rewrite so the first sentence after the greeting names the recipient's business and one verified fact from LEAD FACTS. Do not mention our product until the second paragraph, and never open with \"quick one\" or \"I'll keep this brief\"."
+          ? "Your draft opened with a sentence about us, or about the email itself. Rewrite so the first sentence states the pain, the next names the recipient's business and one verified fact from LEAD FACTS, and the product is not mentioned until the second paragraph. Never open with a question, and never with \"quick one\" or \"I'll keep this brief\"."
           : "",
       ].filter(Boolean).join(" ");
       try {
-        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText);
+        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText, sellingPoints(ctx.profile.selling_points));
         const retryCheck = localSpamScore(retry.subject, retry.body);
         const retryBad = openerIsAboutSender(retry.body, lead);
         // A retry that fixes the opener is worth keeping even if the spam score
@@ -1252,6 +1313,24 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
       seqByCampaign.set(r.campaign_id, arr);
     }
 
+    // Re-touch loop: after the last scheduled step, a campaign may ask for one
+    // email every N days. Read separately and tolerate its absence — a missing
+    // column must mean "no loop", never a broken follow-up pass. (Same
+    // fail-safe shape as sender-health: no ledger, no effect.)
+    const loopByCampaign = new Map<string, number>();
+    const toneByCampaign = new Map<string, string>();
+    if (campIds.length) {
+      const { data: loopRows, error: loopErr } = await db
+        .from("campaigns").select("id, followup_loop_days, tone").in("id", campIds);
+      if (!loopErr) {
+        for (const r of loopRows ?? []) {
+          const days = Number(r.followup_loop_days);
+          if (Number.isFinite(days) && days > 0) loopByCampaign.set(r.id, days);
+          if (r.tone) toneByCampaign.set(r.id, String(r.tone));
+        }
+      }
+    }
+
     for (const lead of dueLeads) {
       // Runtime ceiling (PASS 2 parity): stop once the shared invocation budget is
       // spent. Unprocessed leads stay 'active' with a past next_followup_at and
@@ -1343,10 +1422,16 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           continue;
         }
 
-        // Check sequence definition exists
+        // Check sequence definition exists. Past the last scheduled step a
+        // campaign with a loop re-touches the lead on a fresh thread (new
+        // subject, new angle) instead of finishing — that is the 6-month
+        // touch, not another "following up" in a dead thread.
         const campSeq = seqByCampaign.get(campaign.id) ?? [];
+        const lastStep = campSeq.reduce((m, s) => Math.max(m, s.step), 0);
         const nextSeqDef = campSeq.find((s) => s.step === nextStep);
-        if (!nextSeqDef) {
+        const loopDays = loopByCampaign.get(campaign.id) ?? 0;
+        const isRetouch = !nextSeqDef && loopDays > 0 && nextStep > lastStep;
+        if (!nextSeqDef && !isRetouch) {
           if (dry) dryDecisions.push({ lead_id: lead.id, email: lead.email, decision: "cancel", reason: "completed_no_sequence" });
           else await db.rpc("cancel_lead_followup", { p_lead_id: lead.id, p_reason: "completed" });
           continue;
@@ -1415,13 +1500,22 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
 
         // Fetch previous emails for this lead+campaign (for AI context)
         const { data: prevEmails } = await db.from("emails_sent")
-          .select("subject, body, sequence")
+          .select("subject, body, sequence, sent_at")
           .eq("campaign_id", campaign.id).eq("lead_id", lead.id)
           .order("sequence", { ascending: true })
           .limit(10);
         const previousBodies = (prevEmails ?? [])
           .filter((e) => e.body && !e.body.startsWith("(scheduled") && !e.body.startsWith("(pending"))
           .map((e) => `Subject: ${e.subject}\n${e.body}`);
+        // How long ago the last touch landed, for the re-touch prompt. A
+        // re-touch that says "last week" after six months is a lie the model
+        // would otherwise invent.
+        const lastSentAt = (prevEmails ?? [])
+          .map((e) => (e.sent_at ? new Date(e.sent_at).getTime() : 0))
+          .reduce((m, t) => Math.max(m, t), 0);
+        const monthsSinceLast = lastSentAt
+          ? Math.max(1, Math.round((Date.now() - lastSentAt) / 2629800000))
+          : Math.round(loopDays / 30);
 
         // ── AI GENERATE FOLLOW-UP ──
         const destLink = String(profile.website_url || profile.booking_link || "");
@@ -1438,42 +1532,26 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               userId: campaign.user_id, campaignId: campaign.id, leadId: lead.id,
               kind: "gen_followup", plan: effectivePlan(profile), fn: "send-worker", groqChat,
             }, 500);
-        const gen: { subject: string; body: string } = dry
-          ? { subject: `Re: dry-run step ${nextStep}`, body: "(dry-run placeholder)" }
-          : (fuGate!.mode === "ai"
-              ? await generateFollowUp(
-                  String(profile.name ?? "Best regards"),
-                  lead.name ?? "there",
-                  lead.company ?? "your company",
-                  lead.job_title ?? "professional",
-                  String(profile.offer ?? "our service"),
-                  previousBodies,
-                  nextStep,
-                  totalTouches,
-                  destLink,
-                  biCtx,
-                  leadLang === "ar",
-                  fuOpener,
-                  buildLeadFacts(lead),
-                  fuSeqSuffix,
-                  fuGate ?? undefined,
-                  fuVoice,
-                )
-              : templateFollowUp(
-                  String(profile.name ?? "Best regards"),
-                  lead.name ?? "there",
-                  lead.company ?? "your company",
-                  String(profile.offer ?? "our service"),
-                  nextStep,
-                  totalTouches,
-                  leadLang === "ar",
-                ));
-
-        // Spam check
-        let check = localSpamScore(gen.subject, gen.body);
-        if (!dry && check.score < 60 && check.hint && fuGate!.mode === "ai") {
-          try {
-            const retry = await generateFollowUp(
+        // A re-touch is a new thread, so it is written by the first-email
+        // writer (fresh subject, fresh angle, owner's points) rather than by
+        // the follow-up writer, whose job is to continue a thread.
+        const writeTouch = () => isRetouch
+          ? generateEmail(
+              String(profile.name ?? "Best regards"),
+              lead as Record<string, any>,
+              String(profile.offer ?? "our service"),
+              destLink,
+              biCtx,
+              leadLang === "ar",
+              `This business was contacted about ${monthsSinceLast} months ago and never replied. Do not mention or continue the earlier thread, never write "following up", and do not reuse its angle or subject. Write it as a first email: a new reason to talk.`,
+              "",
+              fuGate ?? undefined,
+              fuOpenerAngle.key,
+              toneInstruction(toneByCampaign.get(campaign.id) ?? ""),
+              fuVoice,
+              sellingPoints(profile.selling_points),
+            )
+          : generateFollowUp(
               String(profile.name ?? "Best regards"),
               lead.name ?? "there",
               lead.company ?? "your company",
@@ -1488,19 +1566,42 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               fuOpener,
               buildLeadFacts(lead),
               fuSeqSuffix,
-              fuGate!,
+              fuGate ?? undefined,
               fuVoice,
             );
+
+        const gen: { subject: string; body: string } = dry
+          ? { subject: `${isRetouch ? "" : "Re: "}dry-run step ${nextStep}`, body: "(dry-run placeholder)" }
+          : (fuGate!.mode === "ai"
+              ? await writeTouch()
+              : templateFollowUp(
+                  String(profile.name ?? "Best regards"),
+                  lead.name ?? "there",
+                  lead.company ?? "your company",
+                  String(profile.offer ?? "our service"),
+                  nextStep,
+                  totalTouches,
+                  leadLang === "ar",
+                ));
+
+        // Spam check
+        let check = localSpamScore(gen.subject, gen.body);
+        if (!dry && check.score < 60 && check.hint && fuGate!.mode === "ai") {
+          try {
+            const retry = await writeTouch();
             if (localSpamScore(retry.subject, retry.body).score > check.score) {
               Object.assign(gen, retry);
             }
           } catch { /* keep original */ }
         }
 
-        // Build final body with footer
+        // Build final body with footer. A re-touch is not a follow-up, so it
+        // does not claim to be one.
         const footer = `--
 
-⚡ Still automated — my AI agent sent this follow-up too.
+⚡ ${isRetouch
+          ? "Still automated — my AI agent sent this one too."
+          : "Still automated — my AI agent sent this follow-up too."}
 Get your own AI outreach agent → ${SITE}
 
 Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time with me directly: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
@@ -1508,7 +1609,11 @@ Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time wit
         const bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${footer}`;
         const originalSubject = (prevEmails ?? []).find((e) => e.sequence === 1)?.subject;
         const followBase = sanitizeSubject(originalSubject || gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company");
-        const subject = followBase.toLowerCase().startsWith("re:") ? followBase : `Re: ${followBase}`;
+        // A re-touch must not inherit "Re:" — that would thread it onto the
+        // email the recipient already ignored.
+        const subject = isRetouch
+          ? sanitizeSubject(gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company")
+          : (followBase.toLowerCase().startsWith("re:") ? followBase : `Re: ${followBase}`);
         const unsubToken = await signToken(lead.id);
         const unsubUrl = `${SITE}/unsubscribe?l=${lead.id}&c=${campaign.id}&t=${unsubToken}`;
 

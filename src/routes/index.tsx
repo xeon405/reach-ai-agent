@@ -190,7 +190,7 @@ const steps = [
     n: "02",
     icon: Search,
     title: "We research & write",
-    text: "Your agent finds businesses in your niche, checks the address they publish, and drafts a first email that opens with them.",
+    text: "Every first email is written from what that business actually publishes, so it opens with them instead of a template.",
   },
   {
     n: "03",
@@ -766,7 +766,7 @@ function Landing() {
         <div data-reveal className="reveal cta-band">
           <h2 className="font-display text-3xl font-black tracking-tight md:text-4xl">Ready to outsource your cold outreach?</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-white/70 md:text-base">
-            OutshipAi finds businesses in your niche, writes the emails, follows up, and hands you the replies — so you only close.
+            OutshipAi writes the emails, follows up until someone answers, and hands you the replies — so you only close.
           </p>
           <div className="mt-8 flex justify-center">
             <Button asChild size="lg" className="h-12 bg-white px-8 text-black hover:bg-white/90 hover:shadow-lg">
@@ -784,7 +784,7 @@ function Landing() {
             <div>
               <Logo />
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                Your AI sales agent — finds businesses in your niche, writes the cold emails, follows up, and surfaces hot replies. On autopilot.
+                Your AI outreach agent — writes the cold emails from what each business publishes, follows up on a fixed schedule, and surfaces the replies that matter. On autopilot.
               </p>
             </div>
             <FooterCol title="Product">

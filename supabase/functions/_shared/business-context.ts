@@ -28,6 +28,7 @@ export interface BusinessProfile {
   offer?: string | null;
   problem_solved?: string | null;
   target_customer?: string | null;
+  selling_points?: string | null;
   cities?: string[] | null;
   communication_style?: string | null;
   dont_claim?: string | null;
@@ -86,6 +87,15 @@ function normaliseCities(raw: unknown): string[] {
   return out;
 }
 
+/** Owner-written selling points: newline-separated, at most five, bullet-free. */
+export function sellingPoints(raw: unknown): string[] {
+  return String(raw ?? "")
+    .split(/\r?\n/)
+    .map((s) => s.trim().replace(/^[-•*]\s*/, ""))
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
 export function buildBIContext(
   profile: Record<string, unknown>,
   opts: { sharePhone?: boolean; forColdEmail?: boolean } = {},
@@ -99,6 +109,13 @@ export function buildBIContext(
   if (profile.offer) parts.push(`Product/Service: ${clean(profile.offer, 220)}`);
   if (profile.target_customer) parts.push(`Ideal customer: ${clean(profile.target_customer, 240)}`);
   if (profile.problem_solved) parts.push(`Problem we solve: ${clean(profile.problem_solved, 200)}`);
+  // Owner-written selling points, one per line. These are the only claims the
+  // writer may make about us beyond the offer line; the guard also reads them
+  // so a number in a point ("day 3, 10, 21") is not treated as invented.
+  const points = sellingPoints(profile.selling_points);
+  if (points.length) {
+    parts.push(`Selling points (owner-written; use at most two per email, never add a number, client or guarantee that is not here):\n${points.map((p) => `- ${p}`).join("\n")}`);
+  }
   const cities = normaliseCities(profile.cities);
   if (cities.length) parts.push(`Cities they sell in: ${cities.join(", ")}`);
   if (profile.website_url) parts.push(`Their website: ${clean(profile.website_url, 100)}`);

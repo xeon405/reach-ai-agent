@@ -45,7 +45,7 @@ function CampaignsPage() {
   const [aiForm, setAiForm] = useState({
     leadName: "", leadCompany: "", leadJobTitle: "",
     yourCompany: "OutshipAi",
-    yourOffer: "AI-powered cold email automation that finds leads, writes personalized follow-ups, and surfaces interested replies",
+    yourOffer: "Cold email written and sent from your own Gmail, with follow-ups on day 3, 10, 21 and 45",
   });
   const [bookingLink, setBookingLink] = useState<string | null>(null);
 

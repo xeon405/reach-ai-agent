@@ -1571,6 +1571,7 @@ export type Database = {
           onboarded: boolean
           phone: string | null
           plan: string
+          selling_points: string | null
           problem_solved: string | null
           referral_code: string | null
           referral_reward_plan: string | null
@@ -1617,6 +1618,7 @@ export type Database = {
           onboarded?: boolean
           phone?: string | null
           plan?: string
+          selling_points?: string | null
           problem_solved?: string | null
           referral_code?: string | null
           referral_reward_plan?: string | null
@@ -1663,6 +1665,7 @@ export type Database = {
           onboarded?: boolean
           phone?: string | null
           plan?: string
+          selling_points?: string | null
           problem_solved?: string | null
           referral_code?: string | null
           referral_reward_plan?: string | null

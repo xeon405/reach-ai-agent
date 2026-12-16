@@ -29,6 +29,8 @@ export function buildColdEmailPrompt(args: {
   avoidHint?: string;
   sequenceSuffix?: string;
   openerDirective?: string;
+  /** Owner-written points from Settings; max two are used per email. */
+  sellingPoints?: string[];
   arabic?: boolean;
 }): string {
   const sender = sanitizeForPrompt(args.senderName, 60);
@@ -47,19 +49,28 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   const avoid = args.avoidHint
     ? `\nIMPORTANT — the previous draft was rejected for these reasons. ${args.avoidHint}\n`
     : "";
+  const points = (args.sellingPoints ?? []).map((p) => p.trim()).filter(Boolean).slice(0, 5);
+  const pointsBlock = points.length
+    ? `\nTHE OWNER'S POINTS (use at most two, in the owner's meaning; never add a number, client name, guarantee or claim that is not written here):\n- ${points.join("\n- ")}\n`
+    : "";
 
   return `${args.biContext ?? ""}${factsToPromptBlock(args.facts)}Write a short, PERSONALIZED cold email from ${sender} ("the sender") to ${recipient}.
 Our offer: ${offer}
-${tone}${voice}A booking link is added automatically AFTER your text — do NOT type any URL yourself.
+${tone}${voice}${pointsBlock}A booking link is added automatically AFTER your text — do NOT type any URL yourself.
 ${avoid}
 ${args.sequenceSuffix ?? ""}
 ${args.openerDirective ?? ""}
 
-HARD RULE — THE FIRST SENTENCE IS ABOUT THE RECIPIENT:
-- The sentence immediately after the greeting must name their business (or, when there is no company, their category and city) and one real fact from LEAD FACTS.
-- Never open with the product name ("OutshipAi"), "I", "we", "our", "quick one", "I'll keep this brief", or any comment about the email itself.
-- Do not say what we sell until at least the second paragraph.
-- If LEAD FACTS is empty, open with one honest sentence about the kind of business you help — never a feature list about us.
+STRUCTURE — this order, no exceptions:
+1. First sentence: THE PAIN. One plain statement about the work this kind of business does, not about us, and not a question. Make it true for their category (use the category from LEAD FACTS), e.g. "Cold email is the job that never gets easier at a search firm: every message typed by hand, every follow-up remembered by whoever has time."
+2. Second sentence: name their business and one real fact from LEAD FACTS.
+3. Then one sentence on what we do, using at most two of the owner's points.
+4. One clear call to action.
+
+NEVER open with a question ("Are you still...?", "Do you...?", "Imagine...", "What if..."), never stack two questions, and never start with "I", "we", "our", the product name, "quick one", or a comment about the email itself.
+NEVER say or imply that we find businesses, find leads, find prospects or customers, scrape or crawl the web, use Google Maps, or sell a database of contacts. The owner brings the list; we write the email and run the follow-ups. Discovery language is a factual claim about the product and is forbidden.
+Do not name the product before the second paragraph.
+If LEAD FACTS is empty, open with the pain sentence and keep the rest general — never a feature list about us.
 
 ${COLD_EMAIL_FEWSHOTS}
 
@@ -67,16 +78,17 @@ Rules for subject:
 - Under 50 characters. CLEAR and concrete about the outcome we deliver — a busy person should know what we do from the subject alone.
 - No riddles, no curiosity-only hooks like "what if...", no vague teasers.
 - No spam words, no ALL CAPS words, no emojis, no "Re:"/"Fwd:" prefixes.
+- Never form a possessive by adding "s" to a company name ("SumBridges", "Ambiarchs"). Write it correctly with an apostrophe ("SumBridge's") or leave the company name out of the subject.
 
 Rules for body:
 - 60-120 words max. Short paragraphs (1-3 sentences each).
 - The greeting names the recipient as given above: the business, or the person's first name. Never greet an industry phrase, a job title, or a name you were not given.
-- Use the ATTENTION angle, but the HARD RULE wins: the opening sentence must be about them, never about us.
+- The opening sentence is the pain, never us: no product name, no "I", no "we", no question.
 - Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
 - When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
 - NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
 - Never announce their own name as a discovery ("you are the person behind the name X"). Naming the business on its own is not a fact about them — pair it with a real detail from LEAD FACTS.
-- Explain our offer in one clear sentence tied to THEIR pain.
+- The second paragraph is one plain sentence on what we do, using at most two owner points — no feature list, no discovery language.
 - Sell plainly in this first message and end with one clear call-to-action pointing to the auto-added booking link, or a one-word reply ("yes") opening.
 - Sign off with the sender's ACTUAL name, never a placeholder.
 - Never use these words: free, guarantee, act now, limited time, risk-free, urgent, buy now, cheap, loan, click here, 100%, make money, congratulations, dear friend, instant.

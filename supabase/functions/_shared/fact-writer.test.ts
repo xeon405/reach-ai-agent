@@ -13,7 +13,10 @@ import {
   factsFromLead,
   guardDraft,
   recipientGreeting,
+  replaceGreetingLine,
 } from "./fact-writer.ts";
+import { buildBIContext, sellingPoints } from "./business-context.ts";
+import { buildColdEmailPrompt } from "./cold-email-prompt.ts";
 import { fallbackEmail } from "./fallback-email.ts";
 
 let passed = 0;
@@ -224,6 +227,151 @@ const arabicTemplate = fallbackEmail({
 });
 ok(arabicTemplate.body.includes("ما نقوم به:"), "the Arabic template keeps its lead-in");
 ok(arabicTemplate.subject !== template.subject, "an Arabic email gets an Arabic subject");
+
+console.log("");
+console.log("replaceGreetingLine — the greeting is the first line the recipient reads");
+
+eq(
+  replaceGreetingLine("Hi TriTek Staffing,\n\nInc. team,\n\nQuick note about hiring.", "Hi TriTek Staffing team,"),
+  "Hi TriTek Staffing team,\n\nQuick note about hiring.",
+  "a greeting cut at a company suffix is replaced whole, not patched",
+);
+eq(
+  replaceGreetingLine("Dear Acme Search,\nBody starts here.", "Hi Acme Search team,"),
+  "Hi Acme Search team,\n\nBody starts here.",
+  "the model's greeting is replaced with the canonical one, on its own line",
+);
+eq(
+  replaceGreetingLine("Hello there — quick question.\n\nBody.", "Hi Acme Search team,"),
+  "Hello there — quick question.\n\nBody.",
+  "a first line that is a sentence is never rewritten",
+);
+eq(
+  replaceGreetingLine("Hi Acme Search team,\n\nBody.", "Hi Acme Search team,"),
+  "Hi Acme Search team,\n\nBody.",
+  "an already-correct greeting is left alone",
+);
+
+console.log("");
+console.log("selling points — the owner's pitch, not the model's");
+
+eq(
+  sellingPoints("One per line\n\n- second point\n• third point\n"),
+  ["One per line", "second point", "third point"],
+  "bullets, blank lines and bullets-in-text are all normalised",
+);
+eq(sellingPoints(null), [], "an empty field is an empty list");
+eq(
+  sellingPoints("1\n2\n3\n4\n5\n6"),
+  ["1", "2", "3", "4", "5"],
+  "at most five points are read",
+);
+
+const pointsText = "Four follow-ups: day 3, day 10, day 21 and day 45, then stop.";
+ok(
+  buildBIContext({ selling_points: pointsText }, { forColdEmail: true }).includes("Selling points"),
+  "the points reach the prompt as a labelled block",
+);
+ok(
+  !buildBIContext({ selling_points: "" }, { forColdEmail: true }).includes("Selling points"),
+  "no points means no block, not an empty heading",
+);
+
+console.log("");
+console.log("owner numbers — declared is allowed, invented is still blocked");
+
+const pointFacts: Fact[] = factsFromLead({
+  name: "Acme Search",
+  company: "Acme Search",
+  city: "Austin",
+  category: "Staffing agency",
+});
+function draftJson(body: string) {
+  return JSON.stringify({ subject: "A note", draft: body, claims: [] });
+}
+const withDays = draftJson(
+  "Hi Acme Search team,\n\nHiring work never gets smaller.\n\nWe send and chase, on days 3, 10, 21 and 45.\n\nWorth a look?\n\nBest regards,\nSam",
+);
+const declared = guardDraft(withDays, pointFacts, {
+  lenient: true,
+  anchors: ["Acme Search", "Austin"],
+  greeting: "Hi Acme Search team,",
+  points: [pointsText],
+});
+ok(
+  declared.content.includes("days 3, 10, 21 and 45"),
+  "a number the owner wrote in a point survives",
+);
+
+const undeclared = guardDraft(withDays, pointFacts, {
+  lenient: true,
+  anchors: ["Acme Search", "Austin"],
+  greeting: "Hi Acme Search team,",
+});
+ok(
+  !undeclared.content.includes("days 3, 10, 21 and 45"),
+  "the same number without an owner point is blocked",
+);
+
+const invented = draftJson(
+  "Hi Acme Search team,\n\nHiring work never gets smaller.\n\nWe book 12 meetings a month for every client.\n\nWe send and chase, on days 3, 10, 21 and 45.\n\nWorth a look?\n\nBest regards,\nSam",
+);
+const inventedOut = guardDraft(invented, pointFacts, {
+  lenient: true,
+  anchors: ["Acme Search", "Austin"],
+  greeting: "Hi Acme Search team,",
+  points: [pointsText],
+});
+ok(
+  !inventedOut.content.includes("12 meetings"),
+  "a number the owner never wrote is still blocked",
+);
+ok(
+  inventedOut.content.includes("Hiring work never gets smaller."),
+  "and the rest of the email survives the block",
+);
+
+const prospectNumber = draftJson(
+  "Hi Acme Search team,\n\nAcme Search opened 4 new desks this year.\n\nWe send and chase, on days 3, 10, 21 and 45.\n\nWorth a look?\n\nBest regards,\nSam",
+);
+const prospectOut = guardDraft(prospectNumber, pointFacts, {
+  lenient: true,
+  anchors: ["Acme Search", "Austin"],
+  greeting: "Hi Acme Search team,",
+  points: [pointsText],
+});
+ok(
+  !prospectOut.content.includes("4 new desks"),
+  "an owner number attached to the prospect is still blocked",
+);
+
+console.log("");
+console.log("positioning — discovery language is out of the prompt");
+
+const prompt = buildColdEmailPrompt({
+  facts: pointFacts,
+  senderName: "Sam",
+  leadName: "",
+  leadCompany: "Acme Search",
+  offer: "cold email written and followed up for you",
+  sellingPoints: [pointsText],
+});
+ok(
+  prompt.includes("NEVER say or imply that we find businesses"),
+  "the prompt forbids discovery claims",
+);
+ok(
+  !prompt.includes("THE FIRST SENTENCE IS ABOUT THE RECIPIENT"),
+  "the rule that produced 'X is based in Chicago' openers is gone",
+);
+ok(
+  prompt.includes("First sentence: THE PAIN"),
+  "the opener is now the prospect's pain, not their address",
+);
+ok(
+  prompt.includes("day 3, day 10, day 21 and day 45"),
+  "the owner's points reach the writer prompt",
+);
 
 console.log("");
 if (failures.length) {

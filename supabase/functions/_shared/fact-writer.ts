@@ -122,6 +122,36 @@ export function recipientGreeting(name: unknown, company: unknown): string {
   return `Hi ${person.split(/\s+/)[0]},`;
 }
 
+/** Replace a model-written greeting line with the canonical one.
+ *
+ *  Live sends went out as "Hi One Degree Staffing," (no "team") and
+ *  "Hi TriTek Staffing, / Inc. team," (the greeting regex stopped at the
+ *  first comma). The greeting is the first line the recipient reads, so it is
+ *  not left to the model: if the first line is short and ends like a greeting,
+ *  it is replaced, not patched. */
+export function replaceGreetingLine(text: string, greeting: string): string {
+  const g = String(greeting ?? "").trim();
+  if (!g) return text;
+  const normalised = String(text ?? "").replace(/\r\n/g, "\n");
+  const cut = normalised.indexOf("\n");
+  const line = (cut === -1 ? normalised : normalised.slice(0, cut)).trim();
+  if (!/^(?:hi|hello|hey|dear)\b/i.test(line)) return text;
+  if (!/[,!]\s*$/.test(line) || line.length > 120) return text;
+  if (cut === -1) return g;                        // greeting only, no body
+  let rest = normalised.slice(cut + 1);
+  // "Hi TriTek Staffing," + "Inc. team," — the greeting was cut at the company
+  // suffix, and the rest of the name became the first body line. A line that
+  // is short and ends in a comma is not a sentence, so it goes with the
+  // greeting. Live mail shipped as "Hi TriTek Staffing, / Inc. team,".
+  const cont = rest.match(/^\n*([^\n]{1,60}[,!])\n/);
+  if (cont && cont[1].trim().split(/\s+/).length <= 6) {
+    rest = rest.slice(cont[0].length);
+  }
+  const body = rest.replace(/^\s+/, "");
+  if (!body) return g;
+  return `${g}\n\n${body}`;
+}
+
 /** A Google Maps link a human can open to check the listing. Built from the
  *  name, not from an invented place id. */
 export function listingUrl(name: unknown, address: unknown): string {
@@ -302,6 +332,8 @@ export function guardDraft(
     greeting?: string;
     /** Append when the model forgot a sign-off, e.g. "Best regards,\nSam". */
     signOff?: string;
+    /** Owner-written selling points; their numbers are allowed in the pitch. */
+    points?: string[];
   } = {},
 ): WriterOutcome {
   // No verified facts means there is nothing true to say about this business.
@@ -327,9 +359,11 @@ export function guardDraft(
     };
   }
 
-  const first = enforceClaims(parsed.draft, parsed.claims, facts, {
+  const draft = opts.greeting ? replaceGreetingLine(parsed.draft, opts.greeting) : parsed.draft;
+  const first = enforceClaims(draft, parsed.claims, facts, {
     lenient: opts.lenient,
     anchors: opts.anchors,
+    extraText: (opts.points ?? []).join("\n"),
   });
 
   const places = stripUnsupportedPlaces(first.kept, facts);

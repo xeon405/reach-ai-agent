@@ -389,7 +389,7 @@ export function enforceClaims(
   draft: string,
   claims: Claim[],
   facts: Fact[],
-  opts: { lenient?: boolean; anchors?: string[] } = {},
+  opts: { lenient?: boolean; anchors?: string[]; extraText?: string } = {},
 ): EnforcementResult {
   const byId = new Map(facts.map((f) => [f.id, f]));
   const bySentence = new Map(
@@ -412,6 +412,24 @@ export function enforceClaims(
     if (opts.lenient && !sentenceNeedsFact(sentence, opts.anchors ?? [])) {
       kept.push(sentence);
       continue;
+    }
+    // Owner-written points may contain numbers ("day 3, 10, 21, 45") that no
+    // lead fact holds. Those numbers are allowed only for sentences that do
+    // not name the prospect, and only when the owner actually wrote them.
+    if (opts.lenient && opts.extraText) {
+      const nums = numbersIn(sentence);
+      if (nums.length) {
+        const ownerNumbers = new Set(numbersIn(opts.extraText));
+        const sentenceNorm = normalizeForMatch(sentence);
+        const namesProspect = (opts.anchors ?? []).some((a) => {
+          const token = normalizeForMatch(a);
+          return token.length >= 4 && sentenceNorm.includes(token);
+        });
+        if (!namesProspect && nums.every((n) => ownerNumbers.has(n))) {
+          kept.push(sentence);
+          continue;
+        }
+      }
     }
 
     const claim = bySentence.get(normalizeForMatch(sentence));

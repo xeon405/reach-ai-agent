@@ -11,6 +11,7 @@ import {
 } from "../_shared/fact-writer.ts";
 import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
 import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
+import { buildBIContext, sellingPoints } from "../_shared/business-context.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -69,7 +70,7 @@ serve(async (req) => {
     // Sender identity: real name/signature so the AI never signs "[Your Name]"
     const { data: prof } = await supabase
       .from("profiles")
-      .select("name, company, signature, booking_link, email_voice")
+      .select("*")
       .eq("id", userId)
       .single();
     const senderName = sanitizeForPrompt(prof?.name ?? "", 60);
@@ -115,6 +116,12 @@ serve(async (req) => {
       hasLeadFacts: Boolean(leadCategory && leadCity),
     });
 
+    // The same business context the sender uses. Preview used to omit it, so
+    // the draft shown was less personalised than the email that actually went
+    // out — the one thing Preview must never do.
+    const biCtx = buildBIContext(prof ?? {}, { forColdEmail: true });
+    const points = sellingPoints(prof?.selling_points);
+
     // The same prompt the sender uses. Preview and Send must ask the model the
     // same question, or the draft shown is not the email that goes out.
     const writerPrompt = buildColdEmailPrompt({
@@ -123,7 +130,9 @@ serve(async (req) => {
       leadName,
       leadCompany,
       leadJobTitle: jobTitle,
-      offer: yourOffer ?? "our service",
+      offer: yourOffer ?? prof?.offer ?? "our service",
+      biContext: biCtx,
+      sellingPoints: points,
       voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
       arabic,
       openerDirective,
@@ -148,6 +157,7 @@ serve(async (req) => {
       signOff: arabic
         ? `مع التحية،\n${senderName || "OutshipAi"}`
         : `Best regards,\n${senderName || "OutshipAi"}`,
+      points,
     });
 
     const fallback = outcome.empty
