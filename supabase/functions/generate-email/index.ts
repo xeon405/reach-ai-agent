@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { groqChat, groqKeys, sanitizeForPrompt } from "../_shared/groq.ts";
-import { containsArabic, pickOpenerDirective } from "../_shared/ai-lib.ts";
+import { detectLeadLanguage, pickOpenerDirective } from "../_shared/ai-lib.ts";
 import {
   factsFromLead,
   guardDraft,
@@ -77,8 +77,6 @@ serve(async (req) => {
     const senderSig = sanitizeForPrompt(prof?.signature ?? "", 200);
     const bookingLink = sanitizeForPrompt(prof?.booking_link ?? "", 300);
 
-    const arabic = containsArabic(leadName) || containsArabic(leadCompany);
-
     // Real, verified lead facts so the writer personalises from data instead of
     // inventing it. Scoped to the caller's own leads: leadId is client-supplied,
     // and this client is service-role, so without user_id another tenant's lead
@@ -95,6 +93,14 @@ serve(async (req) => {
         .maybeSingle();
       leadRow = (lead ?? {}) as Record<string, unknown>;
     }
+
+    // Same rule as the worker that actually sends: Arabic name/company, an
+    // Arabic-country lead, or an Arabic sender identity. Preview and Send must
+    // agree, or a Riyadh lead previews in English and arrives in Arabic.
+    const arabic = detectLeadLanguage(
+      { name: leadName, company: leadCompany, country: leadRow.country },
+      prof,
+    ) === "ar";
 
     const leadCategory = typeof leadRow.category === "string" ? leadRow.category : null;
     const leadCity = typeof leadRow.city === "string" ? leadRow.city : null;
