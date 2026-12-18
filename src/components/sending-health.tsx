@@ -7,6 +7,9 @@ type Health = {
   planDaily: number;
   cap: number;
   capExempt?: boolean;
+  gmailCeiling?: number;
+  ruleCap?: number | null;
+  cappedByRule?: boolean;
   usedToday: number;
   phase: "ramp" | "steady" | "recovery";
   measured: boolean;
@@ -56,7 +59,9 @@ export function SendingHealthCard() {
 
   const remaining = health ? Math.max(0, health.cap - health.usedToday) : 0;
   const progress = health && health.cap > 0 ? Math.min(100, Math.round((health.usedToday / health.cap) * 100)) : 0;
-  const phase = PHASE[health?.phase ?? "ramp"] ?? PHASE.ramp;
+  const phase = health?.capExempt
+    ? { label: "No cap", cls: "bg-muted text-muted-foreground" }
+    : PHASE[health?.phase ?? "ramp"] ?? PHASE.ramp;
 
   return (
     <div className="rounded-xl border border-border bg-card p-4">
@@ -90,11 +95,13 @@ export function SendingHealthCard() {
               </span>
               <span className="text-muted-foreground">
                 {remaining} left
-                {health.capExempt
-                  ? " · no plan limit"
-                  : health.cap >= health.planDaily
-                    ? " · full plan volume"
-                    : ""}
+                {health.cappedByRule
+                  ? " · your own daily cap"
+                  : health.capExempt
+                    ? " · no plan limit"
+                    : health.cap >= health.planDaily
+                      ? " · full plan volume"
+                      : ""}
               </span>
             </div>
             <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -133,13 +140,17 @@ export function SendingHealthCard() {
           <div className="mt-3 flex items-start gap-1.5 text-[11px] text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
             <span>
-              {health.phase === "recovery"
-                ? "Bounces or unsubscribes crossed the line, so the cap is cut and grows back only after clean days."
-                : health.capExempt
-                  ? "No plan cap on this account. The limit shown is your Gmail account's own daily ceiling — Google enforces it and blocks the mailbox past it."
-                  : health.measured
-                    ? `Last measured ${new Date(health.lastMeasuredAt ?? "").toLocaleDateString()}. Above 3% bounces or 1% unsubscribes, the brakes cut the cap.`
-                    : "We start at 15 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
+              {health.capExempt
+                ? health.cappedByRule
+                  ? `This admin account has no plan cap and is not slowed by the health brakes. Your own daily cap is set to ${health.cap}/day.`
+                  : "No plan cap or health brake applies to this admin account. The limit shown is your Gmail account's own daily ceiling — Google enforces it and blocks the mailbox past it."
+                : health.phase === "recovery"
+                  ? "Bounces or unsubscribes crossed the line, so the cap is cut and grows back only after clean days."
+                  : health.cappedByRule
+                    ? `Your own daily cap is set to ${health.cap}/day. It can only lower your plan and health cap, never raise it.`
+                    : health.measured
+                      ? `Last measured ${new Date(health.lastMeasuredAt ?? "").toLocaleDateString()}. Above 3% bounces or 1% unsubscribes, the brakes cut the cap.`
+                      : "We start at 15 a day and raise it while bounces and unsubscribes stay low. Above 3% bounces or 1% unsubscribes, the brakes cut the cap."}
             </span>
           </div>
         </>

@@ -132,6 +132,10 @@ const faqs = [
     q: "Why do you ask for my business name and address?",
     a: "To keep one free trial per business: we compare the name and street address against existing accounts, and a later duplicate has to confirm it owns that business's domain. A country or city on its own cannot be checked, so it is not accepted. Your address is not printed in your emails — commercial emails carry a postal address in the footer.",
   },
+  {
+    q: "Does the daily email limit mean leads per day?",
+    a: "No. The daily limit counts emails sent that day — first emails and follow-ups together. Leads you can store follow your plan: 25 on free, 250 on Starter, 1,000 on Growth, and 5,000 on Agency. With Autopilot on, it tops up your latest campaign with up to 25 fresh leads once a day when fewer than 15 new leads are waiting; you can also import your own leads up to your plan's limit. A new mailbox starts at 15 emails a day and rises by 5 a day up to the plan limit while bounce and unsubscribe rates stay low.",
+  },
 ];
 
 const steps = [
@@ -665,6 +669,9 @@ function Landing() {
             <span className="flex items-center gap-2">{t("badge_support")}</span>
           </div>
           <p className="mt-4 text-center text-xs text-muted-foreground">
+            {t("pricing_ramp")}
+          </p>
+          <p className="mt-3 text-center text-xs text-muted-foreground">
             Create your free account first. Paid plans are one-time charges, available in Billing whenever you need more volume.
           </p>
           <p className="mt-8 text-center text-sm text-muted-foreground">

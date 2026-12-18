@@ -373,6 +373,11 @@ function BillingPage() {
           needed. Payments are one-time — you are never auto-charged, and your plan stays active
           until you change it or a refund is processed.
         </p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Daily limits count first emails and follow-ups together. A new Gmail mailbox starts at
+          15 emails a day and rises by 5 a day up to your plan's limit while bounce and
+          unsubscribe rates stay low.
+        </p>
       </div>
 
       {/* Invoice History — real payment rows (RLS scopes these to the owner) */}

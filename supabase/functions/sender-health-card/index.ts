@@ -58,9 +58,18 @@ serve(async (req) => {
     const capExempt = (
       await admin.from("admins").select("user_id").eq("user_id", userId).maybeSingle()
     ).data;
-    const cap = capExempt
+    const rawCap = capExempt
       ? gmailCeiling
       : await resolveDailyCap(admin, profile as CapProfile, planDaily, gmailCeiling);
+    // A personal daily cap can only lower the plan/health/Gmail cap, never raise it.
+    // Read it here so the card reports the same number send-worker enforces.
+    const { data: rule } = await admin
+      .from("user_rules")
+      .select("daily_cap")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const ruleCap = typeof rule?.daily_cap === "number" ? rule.daily_cap : null;
+    const cap = ruleCap != null ? Math.min(rawCap, ruleCap) : rawCap;
 
     const { data: health } = await admin
       .from("sender_health")
@@ -78,10 +87,13 @@ serve(async (req) => {
       plan,
       planDaily,
       cap,
-      // True for accounts in public.admins: no plan cap, no warm ramp. The cap
-      // shown is then the mailbox ceiling, so the UI must not claim the 5/day
-      // ramp applies to them.
+      // True for accounts in public.admins: no plan cap, no warm ramp and no
+      // health brake. The cap shown is then the mailbox ceiling (or a personal
+      // daily cap if one is set), so the UI must not claim the ramp applies.
       capExempt: Boolean(capExempt),
+      gmailCeiling,
+      ruleCap,
+      cappedByRule: ruleCap != null && ruleCap < rawCap,
       usedToday,
       phase: fresh ? health?.phase ?? "ramp" : "ramp",
       measured: fresh,

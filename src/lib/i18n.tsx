@@ -15,6 +15,7 @@ const DICT: Record<string, { en: string; ar: string }> = {
   sec_pricing_title: { en: "Simple, one-time pricing", ar: "أسعار بسيطة تُدفع مرة واحدة" },
   sec_pricing_sub: { en: "Start free. Upgrade once when you need more volume — there is no subscription.", ar: "ابدأ مجاناً. رقِّ حسابك مرة واحدة عندما تحتاج حجماً أكبر — لا يوجد اشتراك." },
   pricing_anchor: { en: "One-time price. No monthly fee, no auto-renewal.", ar: "سعر يُدفع مرة واحدة. بلا رسوم شهرية وبلا تجديد تلقائي." },
+  pricing_ramp: { en: "New Gmail mailboxes start at 15 emails a day and rise by 5 a day up to your plan's limit while the mailbox stays healthy. Daily limits count first emails and follow-ups together.", ar: "تبدأ حسابات Gmail الجديدة بـ 15 رسالة يومياً وترتفع بمقدار 5 رسائل يومياً حتى حد خطتك ما دام الحساب سليماً. يشمل الحد اليومي الرسائل الأولى والمتابعات معاً." },
   badge_guarantee: { en: "✅ 14-day money-back guarantee", ar: "✅ ضمان استرداد الأموال لمدة 14 يوماً" },
   badge_cancel: { en: "✅ No auto-renewal, keep your data", ar: "✅ بدون تجديد تلقائي، واحتفظ ببياناتك" },
   badge_support: { en: "✅ Human support, usually within 24 hours", ar: "✅ دعم بشري، عادة خلال 24 ساعة" },

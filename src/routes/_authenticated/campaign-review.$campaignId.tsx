@@ -54,6 +54,7 @@ function CampaignReviewPage() {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [capInfo, setCapInfo] = useState<{ cap: number; usedToday: number } | null>(null);
   const [launching, setLaunching] = useState(false);
   const [launchResult, setLaunchResult] = useState<Record<string, unknown> | null>(null);
   const [previewLead, setPreviewLead] = useState<Lead | null>(null);
@@ -69,10 +70,11 @@ function CampaignReviewPage() {
 
   useEffect(() => {
     (async () => {
-      const [campRes, leadsRes, profileRes] = await Promise.all([
+      const [campRes, leadsRes, profileRes, healthRes] = await Promise.all([
         supabase.from("campaigns").select("*").eq("id", campaignId).single(),
         supabase.from("leads").select("*").eq("campaign_id", campaignId).order("created_at", { ascending: true }),
         supabase.from("profiles").select("*").eq("id", (await supabase.auth.getUser()).data.user?.id ?? "").single(),
+        supabase.functions.invoke("sender-health-card"),
       ]);
       if (campRes.data) {
         setCampaign(campRes.data as Campaign);
@@ -80,6 +82,10 @@ function CampaignReviewPage() {
       }
       setLeads((leadsRes.data as Lead[]) ?? []);
       if (profileRes.data) setProfile(profileRes.data as Profile);
+      const health = healthRes.data as { cap?: unknown; usedToday?: unknown } | null;
+      if (health && typeof health.cap === "number") {
+        setCapInfo({ cap: health.cap, usedToday: typeof health.usedToday === "number" ? health.usedToday : 0 });
+      }
       setLoading(false);
     })();
   }, [campaignId]);
@@ -98,18 +104,16 @@ function CampaignReviewPage() {
     return { total, verified, risky, unknown, invalid, suppressed, eligible };
   }, [leads]);
 
-  const dailyLimit = useMemo(() => {
-    if (!profile) return 50;
-    const base = PLAN_LIMITS[profile.plan ?? "starter"] ?? 50;
-    const daysWarm = Math.max(0, Math.floor((Date.now() - new Date(profile.created_at).getTime()) / 86400000));
-    return Math.min(base, 5 + daysWarm * 5);
-  }, [profile]);
-
-  const todaySent = useMemo(() => {
+  // Show the cap the worker actually enforces (plan, warm ramp, health brake
+  // and any personal daily cap). The sender-health-card function computes it
+  // from the same shared rule; the plan number is only a fallback if that
+  // request fails, so this page never advertises a cap that isn't real.
+  const dailyLimit = capInfo?.cap ?? (PLAN_LIMITS[profile?.plan ?? "starter"] ?? 50);
+  const todaySent = capInfo?.usedToday ?? (() => {
     if (!profile) return 0;
     const today = new Date().toISOString().split("T")[0];
     return profile.emails_sent_date === today ? (profile.emails_sent_today ?? 0) : 0;
-  }, [profile]);
+  })();
 
   const estimatedBatches = Math.ceil(Math.max(0, stats.eligible - (dailyLimit - todaySent)) / dailyLimit) + 1;
 
