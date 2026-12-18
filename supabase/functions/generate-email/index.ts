@@ -182,6 +182,7 @@ serve(async (req) => {
         ? fallback.subject
         : sanitizeSubject(parseWriterJson(raw)?.subject ?? "", yourOffer ?? "our service", leadCompany, arabic),
       fallback_used: Boolean(fallback),
+      arabic,
       claims: outcome.claims,
       facts: outcome.facts,
       blocked: outcome.blocked,

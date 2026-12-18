@@ -114,7 +114,7 @@ function templateFollowUp(
   const body = arabic
     ? `السلام عليكم ${name}،\n\nتواصلت معك مسبقًا بخصوص ${offer} لشركة ${company}. أردت فقط أن أُذكّرك بأهميتها إن كان ذلك مفيدًا لك.\n\nمع التحية،\n${sign}`
     : `Hi ${name},\n\n${last ? "Last note from me" : "A short follow-up"} on ${offer} for ${company}. If it is useful, reply and I will send one example.\n\nBest regards,\n${sign}`;
-  return { subject: "Re: Quick question", body };
+  return { subject: arabic ? "Re: فكرة سريعة" : "Re: Quick question", body };
 }
 
 
@@ -178,8 +178,11 @@ async function wrapUrlsForTracking(html: string, trackingBase: string, signer: (
   return out + html.slice(cursor);
 }
 
-function buildHtmlBody(plain: string, pixel?: string): string {
+function buildHtmlBody(plain: string, pixel?: string, rtl = false): string {
   const html = escapeHtml(plain).replace(/\n/g, "<br>");
+  if (rtl) {
+    return `<html lang="ar" dir="rtl"><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222;text-align:right">${html}${pixel ?? ""}</body></html>`;
+  }
   return `<html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222">${html}${pixel ?? ""}</body></html>`;
 }
 
@@ -190,7 +193,8 @@ function buildRawEmail(
   htmlBody: string,
   fromEmail: string,
   unsubUrl: string,
-  threadId?: string | null
+  threadId?: string | null,
+  arabic = false
 ): string {
   const boundary = "oai-alt-" + Math.random().toString(36).slice(2);
 
@@ -200,8 +204,12 @@ function buildRawEmail(
   // UNSUBSCRIBE" in a paragraph nobody saw. A recipient who cannot find an
   // opt-out presses "Report spam" instead, and complaint rate is the signal
   // that costs a Gmail sender its placement.
-  const plain = `${plainBody}\n\n--\nDon't want these emails? Unsubscribe here: ${unsubUrl}`;
-  const footer = `<p style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0">Don't want these emails? <a href="${unsubUrl}" style="color:#777">Unsubscribe here</a>.</p>`;
+  const plain = arabic
+    ? `${plainBody}\n\n--\nلا ترغب في استلام هذه الرسائل؟ لإلغاء الاشتراك: ${unsubUrl}`
+    : `${plainBody}\n\n--\nDon't want these emails? Unsubscribe here: ${unsubUrl}`;
+  const footer = arabic
+    ? `<p dir="rtl" lang="ar" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0;text-align:right">لا ترغب في هذه الرسائل؟ <a href="${unsubUrl}" style="color:#777">إلغاء الاشتراك من هنا</a>.</p>`
+    : `<p dir="ltr" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0">Don't want these emails? <a href="${unsubUrl}" style="color:#777">Unsubscribe here</a>.</p>`;
   const html = htmlBody.includes("</body>")
     ? htmlBody.replace("</body>", `${footer}</body>`)
     : `${htmlBody}${footer}`;
@@ -882,6 +890,9 @@ Deno.serve(async (req) => {
 
     const tok = await getAccessToken(db, job.user_id);
     if (!tok) throw new Error("gmail_token_mint_failed");
+    const leadLang = detectLeadLanguage(lead, ctx.profile);
+
+    const arabic = leadLang === "ar";
 
     const meta = (job.draft_meta ?? {}) as Record<string, any>;
     // An approved job reuses the exact text the owner saw: same subject, same
@@ -969,7 +980,6 @@ Deno.serve(async (req) => {
     }
 
     const destLink = String(ctx.profile.website_url || ctx.profile.booking_link || "");
-    const leadLang = detectLeadLanguage(lead, ctx.profile);
     gen = aiGate.mode === "ai"
       ? await generateEmail(
           String(ctx.profile.name ?? "Best regards"),
@@ -1033,12 +1043,20 @@ Deno.serve(async (req) => {
     const linkKey = destLink2.replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
     const linkAlreadySigned = Boolean(linkKey) && signature.toLowerCase().includes(linkKey);
     const linkLine = destLink2 && !linkAlreadySigned
-      ? (ctx.profile.website_url ? `\n\n🔗 See how it works & get started: ${destLink2}` : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`)
+      ? (arabic
+          ? (ctx.profile.website_url
+              ? `\n\n🔗 شاهد كيف يعمل وابدأ الآن: ${destLink2}`
+              : `\n\n📅 تريد التفاصيل أو عرضاً سريعاً؟ احجز وقتاً يناسبك: ${destLink2}`)
+          : (ctx.profile.website_url
+              ? `\n\n🔗 See how it works & get started: ${destLink2}`
+              : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`))
       : "";
-    bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${linkLine}${signature ? `\n\n${signature}` : ""}
+    const aiNote = arabic
+      ? "ملاحظة: أستخدم مساعداً ذكياً (OutshipAi) لإدارة تواصلي — كُتبت هذه الرسالة بمساعدته.\nللإلغاء في أي وقت، أرسل كلمة UNSUBSCRIBE أو استخدم رابط الإلغاء أدناه."
+      : "PS: I use an AI assistant (OutshipAi) to help manage my outreach — this note was drafted with its help.\nReply UNSUBSCRIBE anytime to opt out.";
+    bodyText = `${separateGreeting(gen.body, arabic)}${linkLine}${signature ? `\n\n${signature}` : ""}
 
-PS: I use an AI assistant (OutshipAi) to help manage my outreach — this note was drafted with its help.
-Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
+${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
 
     // Review mode: hold the finished draft instead of sending it. The text is
     // stored exactly as it would leave, so approving sends this email and not a
@@ -1125,11 +1143,11 @@ Reply UNSUBSCRIBE anytime to opt out.${Deno.env.get("SENDER_ADDRESS") ? `\n${Den
     // Phase 2: Send via Gmail.
     let ids: { id: string | null; threadId: string | null };
     try {
-      const htmlBody = buildHtmlBody(bodyText, pixel);
+      const htmlBody = buildHtmlBody(bodyText, pixel, arabic);
       const trackedHtml = destLink2 ? await wrapUrlsForTracking(htmlBody, trackingBase, async (u) => signToken(`${trackingId}|${u}`)) : htmlBody;
       ids = await sendGmailRaw(
         tok.accessToken,
-        buildRawEmail(lead.email, gen.subject, bodyText, trackedHtml, String(ctx.profile.gmail_email ?? ""), unsubUrl)
+        buildRawEmail(lead.email, gen.subject, bodyText, trackedHtml, String(ctx.profile.gmail_email ?? ""), unsubUrl, undefined, arabic)
       );
     } catch (sendErr) {
       // Send failed — DELETE pending row so retry can try again cleanly.
@@ -1236,12 +1254,16 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
       try {
         const parsed = JSON.parse(text.slice(start, end + 1));
         if (parsed.subject && parsed.body) {
-          return { subject: String(parsed.subject), body: String(parsed.body).replace(/\\n/g, "\n") };
+          let subj = sanitizeSubject(String(parsed.subject), userOffer, leadCompany, arabic);
+          if (arabic && !containsArabic(subj)) subj = `Re: ${arabicFallbackSubject(leadCompany)}`;
+          return { subject: subj, body: String(parsed.body).replace(/\\n/g, "\n") };
         }
       } catch { /* fall through */ }
     }
     const lines = text.split("\n").filter(Boolean);
-    return { subject: sanitizeSubject(lines[0] ?? "Follow-up", userOffer, leadCompany), body: lines.slice(1).join("\n") || text };
+    let fallbackSubj = sanitizeSubject(lines[0] ?? "Follow-up", userOffer, leadCompany, arabic);
+    if (arabic && !containsArabic(fallbackSubj)) fallbackSubj = `Re: ${arabicFallbackSubject(leadCompany)}`;
+    return { subject: fallbackSubj, body: lines.slice(1).join("\n") || text };
   }
 
   async function processDueFollowUps(
@@ -1597,23 +1619,33 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
         }
 
         // Build final body with footer. A re-touch is not a follow-up, so it
-        // does not claim to be one.
-        const footer = `--
+        // does not claim to be one — in Arabic too.
+        const arabic = leadLang === "ar";
+        const footer = arabic
+          ? `--
 
 ⚡ ${isRetouch
-          ? "Still automated — my AI agent sent this one too."
-          : "Still automated — my AI agent sent this follow-up too."}
+              ? "رسالة آلية — أرسل وكيلي الذكي هذه الرسالة أيضاً."
+              : "رسالة آلية — أرسل وكيلي الذكي هذه المتابعة أيضاً."}
+احصل على وكيل تواصل ذكي خاص بك → ${SITE}
+
+للإلغاء أرسل كلمة UNSUBSCRIBE أو استخدم رابط الإلغاء أدناه.${profile.booking_link ? `\n📅 احجز وقتاً معي مباشرة: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`
+          : `--
+
+⚡ ${isRetouch
+              ? "Still automated — my AI agent sent this one too."
+              : "Still automated — my AI agent sent this follow-up too."}
 Get your own AI outreach agent → ${SITE}
 
 Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time with me directly: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
 
-        const bodyText = `${separateGreeting(gen.body, leadLang === "ar")}${footer}`;
+        const bodyText = `${separateGreeting(gen.body, arabic)}${footer}`;
         const originalSubject = (prevEmails ?? []).find((e) => e.sequence === 1)?.subject;
-        const followBase = sanitizeSubject(originalSubject || gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company");
+        const followBase = sanitizeSubject(originalSubject || gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company", arabic);
         // A re-touch must not inherit "Re:" — that would thread it onto the
         // email the recipient already ignored.
         const subject = isRetouch
-          ? sanitizeSubject(gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company")
+          ? sanitizeSubject(gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company", arabic)
           : (followBase.toLowerCase().startsWith("re:") ? followBase : `Re: ${followBase}`);
         const unsubToken = await signToken(lead.id);
         const unsubUrl = `${SITE}/unsubscribe?l=${lead.id}&c=${campaign.id}&t=${unsubToken}`;
@@ -1623,7 +1655,7 @@ Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time wit
         const pixel = `<img src="https://zvohdvopmvzsujktrdmu.supabase.co/functions/v1/track-open?id=${trackingId}" width="1" height="1" alt="" style="display:none;border:0" />`;
         const trackingBase = `https://zvohdvopmvzsujktrdmu.supabase.co/functions/v1/track-click?id=${trackingId}&url=`;
 
-        const htmlBody = buildHtmlBody(bodyText, pixel);
+        const htmlBody = buildHtmlBody(bodyText, pixel, arabic);
         const trackedHtml = destLink ? await wrapUrlsForTracking(htmlBody, trackingBase, async (u) => signToken(`${trackingId}|${u}`)) : htmlBody;
 
         // ── PRE-SEND EMITTED-STATE RE-CHECK ──
@@ -1669,7 +1701,7 @@ Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time wit
         // ── SEND ──
         const ids = await sendGmailRaw(
           tok.accessToken,
-          buildRawEmail(lead.email, subject, bodyText, trackedHtml, String(profile.gmail_email ?? ""), unsubUrl),
+          buildRawEmail(lead.email, subject, bodyText, trackedHtml, String(profile.gmail_email ?? ""), unsubUrl, undefined, arabic),
         );
 
         // ── RECORD SENT ──

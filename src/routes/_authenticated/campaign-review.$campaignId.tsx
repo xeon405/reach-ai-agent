@@ -174,7 +174,15 @@ function CampaignReviewPage() {
       });
       if (!body) return;
       const link = profile?.website_url || profile?.booking_link || "";
-      const fullBody = `${body}${link ? `\n\nSee how it works & get started: ${link}` : ""}${profile?.signature ? `\n\n${profile.signature}` : ""}`;
+      const previewArabic = Boolean(data?.arabic);
+      const linkLine = link
+        ? (previewArabic
+            ? (profile?.website_url
+                ? `\n\n🔗 شاهد كيف يعمل وابدأ الآن: ${link}`
+                : `\n\n📅 تريد التفاصيل أو عرضاً سريعاً؟ احجز وقتاً يناسبك: ${link}`)
+            : `\n\nSee how it works & get started: ${link}`)
+        : "";
+      const fullBody = `${body}${linkLine}${profile?.signature ? `\n\n${profile.signature}` : ""}`;
       setPreviewEmail({
         subject: typeof data?.subject === "string" && data.subject
           ? data.subject

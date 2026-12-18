@@ -20,7 +20,7 @@ import {
 } from "../_shared/policy.ts";
 import { insertAudit } from "../_shared/audit.ts";
 import { signToken } from "../_shared/crypto.ts";
-import { REPLY_CONTINUITY_RULES, stripFabricatedPhones } from "../_shared/ai-lib.ts";
+import { REPLY_CONTINUITY_RULES, stripFabricatedPhones, containsArabic } from "../_shared/ai-lib.ts";
 import { resolveAgentConfig, replyPolicySuffix, type AgentConfig } from "../_shared/agent-config.ts";
 import { openAiCall, type AiCallHandle, type GateContext } from "../_shared/ai-cost-gate.ts";
 import {
@@ -43,6 +43,24 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 const SITE = APP_BASE_URL;
+
+// Replies mirror the language of the lead's message. Cold emails and
+// follow-ups pick Arabic from the lead's country/name; here the incoming text
+// is the signal. The unsubscribe footer and deterministic opt-out check also
+// follow the language so an Arabic "stop" is never missed.
+const ARABIC_REPLY_RULE =
+  '\nLANGUAGE REQUIREMENT — WRITE IN ARABIC: Write the reply in fluent Modern Standard Arabic with a professional Gulf business tone, matching the lead\'s message. Keep company names in Latin script where natural. Sign off in Arabic as "مع التحية،" instead of "Best regards".';
+const ARABIC_UNSUB_FOOTER = "للإلغاء أرسل كلمة UNSUBSCRIBE أو استخدم رابط الإلغاء.";
+const ARABIC_OPTOUT_RE =
+  /إلغاء\s*الاشتراك|الغاء\s*الاشتراك|إلغاء\s*اشتراك|الغاء\s*اشتراك|إلغاء\s*الرسائل|الغاء\s*الرسائل|لا\s*ترسل|لا\s*ترسلوا|توقف(?:وا)?\s*عن|أوقف(?:وا)?\s*(?:ال)?رسائل|اوقف(?:وا)?\s*(?:ال)?رسائل|كفى|كفاك|احذفني|إحذفني|إزالة\s*بريدي|ازالة\s*بريدي|لا\s*أريد\s*المزيد|لا\s*اريد\s*المزيد/;
+
+function hasArabicText(...texts: Array<string | null | undefined>): boolean {
+  return texts.some((t) => containsArabic(t));
+}
+
+function looksLikeArabicOptOut(...texts: Array<string | null | undefined>): boolean {
+  return texts.some((t) => !!t && ARABIC_OPTOUT_RE.test(t));
+}
 
 const MAX_TURN_BUDGET_CEILING = 10; // hard SQL scan bound; the real budget is config-driven (agent_config)
 
@@ -600,6 +618,11 @@ Deno.serve(async (req) => {
             }
           } catch (_e) { /* fall back to empty */ }
 
+          // The language of their message drives the reply language (Arabic
+          // script, not country) — cold email uses country, replies mirror the
+          // person actually writing to us.
+          const replyArabic = hasArabicText(fullReplyText, snippet, replySubject);
+
           // ---- STRUCTURED AI CLASSIFICATION (advice only) ---------------
           let cls: Classification = parseClassification("", `${replySubject}\n${snippet || fullReplyText}`);
           if (groqKeys().length > 0 && (replySubject || fullReplyText || snippet)) {
@@ -622,6 +645,8 @@ Deno.serve(async (req) => {
               groqFail = String(ce).slice(0, 160);
             }
           }
+          // Arabic opt-out is a deterministic stop, not dependent on model mood.
+          if (looksLikeArabicOptOut(replySubject, fullReplyText, snippet)) cls.unsubscribe = true;
           // CONFIDENCE FLOOR: an unreadable reply is NOT automatically a human
           // problem. The AI is competent enough to answer routine, warm, angry,
           // pricing, security/privacy and legal-information messages on its own;
@@ -718,13 +743,13 @@ What we offer: ${sanitizeForPrompt(profile.offer ?? "our services")}${siteKnowle
 COMPANY KNOWLEDGE BASE (from your website — use this to answer questions factually; never invent anything not written here or above): "${sanitizeForPrompt(siteKnowledge, 1400)}"` : ""}
 Your site — direct them there to get started: ${sanitizeForPrompt(profile.website_url, 200)}
 
-Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)} that answers them and clearly points them to the site link above as the next step. If the site link / CTA already appears in the conversation above, do NOT paste it again — refer to it as already shared. If they asked about PRICE/PRICING/COST: answer using the company knowledge base; if pricing is not in the knowledge base, say so honestly and point them to the site above to see pricing — never invent an amount, and never defer to a human. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}`,
+Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)} that answers them and clearly points them to the site link above as the next step. If the site link / CTA already appears in the conversation above, do NOT paste it again — refer to it as already shared. If they asked about PRICE/PRICING/COST: answer using the company knowledge base; if pricing is not in the knowledge base, say so honestly and point them to the site above to see pricing — never invent an amount, and never defer to a human. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
                 }], { maxTokens: 400, temperature: 0.8 });
                 if (bDraft?.trim()) {
                   const ids = await sendGmailRaw(tok.accessToken, buildRawEmail(
                     lead.email,
                     replySubject.startsWith("Re:") ? replySubject : `Re: ${replySubject}`,
-                    `${bDraft.trim()}\n\n--\nReply with UNSUBSCRIBE to stop further emails.`,
+                    `${bDraft.trim()}\n\n--\n${replyArabic ? ARABIC_UNSUB_FOOTER : "Reply with UNSUBSCRIBE to stop further emails."}`,
                     profile.gmail_email || profile.email,
                     `${SITE}/unsubscribe?l=${lead.id}&t=${await signToken(lead.id)}`
                   )).catch(() => null);
@@ -781,7 +806,7 @@ COMPANY KNOWLEDGE BASE (from your website — use this to answer questions factu
 Your booking link was already included in your first email to them — do NOT paste it again. If pointing them to it, say "the link I sent earlier".` : ""}
 
 Write a 3-4 sentence human reply on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)}. Warm, confident, zero fluff.${replyPolicySuffix(cfg.reply_policy)}${replyStyleSuffix(styleHint?.hint ?? "")} ${replyStyle.directive} ${intentGuide}
-Rules: respond to something SPECIFIC they actually said (quote or reference it). If they asked a question, ANSWER it directly using the company knowledge base above when possible — when they ask what we do or how it works, briefly state 1-2 concrete capabilities from the knowledge base in your own words before pointing them onward; never invent pricing or facts. If they ask about PRICE/PRICING/COST: answer with the amount when the knowledge base contains one; if none${hasSite ? ", say the price is on the site / happy to confirm" : ", say you're happy to confirm it with them directly"} — never invent an amount and never leave the question unanswered or defer to a human. If the answer lives on your website${profile.website_url ? ` (${sanitizeForPrompt(profile.website_url, 120)})` : ""}, point them there — but only once, and never repeat a link you already put in your original email above. ${hasSite ? "Do NOT ask them to book a call or meeting — answer fully and stop; if you ask anything, make it a genuine information question, not about booking." : "Politely leave the door open — you may invite one quick call to discuss further only if it's genuinely useful, and never mention booking links."} Never use placeholders like [name]. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}`,
+Rules: respond to something SPECIFIC they actually said (quote or reference it). If they asked a question, ANSWER it directly using the company knowledge base above when possible — when they ask what we do or how it works, briefly state 1-2 concrete capabilities from the knowledge base in your own words before pointing them onward; never invent pricing or facts. If they ask about PRICE/PRICING/COST: answer with the amount when the knowledge base contains one; if none${hasSite ? ", say the price is on the site / happy to confirm" : ", say you're happy to confirm it with them directly"} — never invent an amount and never leave the question unanswered or defer to a human. If the answer lives on your website${profile.website_url ? ` (${sanitizeForPrompt(profile.website_url, 120)})` : ""}, point them there — but only once, and never repeat a link you already put in your original email above. ${hasSite ? "Do NOT ask them to book a call or meeting — answer fully and stop; if you ask anything, make it a genuine information question, not about booking." : "Politely leave the door open — you may invite one quick call to discuss further only if it's genuinely useful, and never mention booking links."} Never use placeholders like [name]. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
 }], { maxTokens: 600, temperature: 0.9 });
               draft = rawDraft ?? "";
               await supabase.from("emails_sent").update({ ai_draft: draft }).eq("id", email.id);
@@ -795,7 +820,7 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
             const ids = await sendGmailRaw(tok.accessToken, buildRawEmail(
               lead.email,
               replySubject.startsWith("Re:") ? replySubject : `Re: ${replySubject}`,
-              `${draft}\n\n--\nReply with UNSUBSCRIBE to stop further emails.`,
+              `${draft}\n\n--\n${replyArabic ? ARABIC_UNSUB_FOOTER : "Reply with UNSUBSCRIBE to stop further emails."}`,
               profile.gmail_email || profile.email,
                     `${SITE}/unsubscribe?l=${lead.id}&t=${await signToken(lead.id)}`
                   )).catch(() => null);
@@ -991,6 +1016,7 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
             continue;
           }
           const subj = (msg.payload?.headers ?? []).find((h: { name: string }) => h.name === "Subject")?.value ?? "";
+          const replyArabic = hasArabicText(theirWords, subj);
 
           // ---- LOOP GUARD 1: vacation/autoresponder bots — never spend a turn ----
           const AUTO_RE = /^(auto(:|matic)?\s*reply|automatic response|out of office|away from (the )?office)/i;
@@ -1061,6 +1087,8 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
               if (raw) cls = parseClassification(raw, `${subj}\n${theirWords}`);
             } catch (ce) { groqFail = groqFail || String(ce).slice(0, 160); }
           }
+          // Arabic opt-out is a deterministic stop, not dependent on model mood.
+          if (looksLikeArabicOptOut(subj, theirWords)) cls.unsubscribe = true;
           // CONFIDENCE FLOOR: same rule as the first-reply path — an ambiguous
           // or low-confidence reply is still the AI's job unless the model itself
           // flagged a genuine commitment. Ambiguity must never park a live thread.
@@ -1135,7 +1163,7 @@ What we offer: ${sanitizeForPrompt(profile.offer ?? "our services")}${siteKnowle
 COMPANY KNOWLEDGE BASE (factual only — never invent anything beyond it): "${sanitizeForPrompt(siteKnowledge, 1400)}"` : ""}
 Your site — direct them there to get started: ${sanitizeForPrompt(profile.website_url, 200)}
 
-Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)} that answers them and clearly points them to the site link above as the next step. If the site link or booking link already appears in the conversation above, do NOT paste it again — refer to it as already shared. If they asked about PRICE/PRICING/COST: answer using the company knowledge base; if pricing is not in the knowledge base, say so honestly and point them to the site above to see pricing — never invent an amount, and never defer to a human. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}`,
+Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)} that answers them and clearly points them to the site link above as the next step. If the site link or booking link already appears in the conversation above, do NOT paste it again — refer to it as already shared. If they asked about PRICE/PRICING/COST: answer using the company knowledge base; if pricing is not in the knowledge base, say so honestly and point them to the site above to see pricing — never invent an amount, and never defer to a human. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
                   }], { maxTokens: 400, temperature: 0.8 });
                   if (bReply?.trim()) {
                     const newTurnsB = (t.ai_turns ?? 0) + 1;
@@ -1148,7 +1176,7 @@ Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profil
                       const ids = await sendGmailRaw(tok.accessToken, buildRawEmail(
                         lead.email,
                         subj.startsWith("Re:") ? subj : `Re: ${subj}`,
-                        `${bReply.trim()}\n\n--\nReply UNSUBSCRIBE anytime to opt out.`,
+                        `${bReply.trim()}\n\n--\n${replyArabic ? ARABIC_UNSUB_FOOTER : "Reply UNSUBSCRIBE anytime to opt out."}`,
                         profile.gmail_email || profile.email,
                         `${SITE}/unsubscribe?l=${lead.id}&t=${await signToken(lead.id)}`
                       )).catch(() => null);
@@ -1191,7 +1219,7 @@ Their newest message: "${sanitizeForPrompt(theirWords, 700)}"
 Conversation so far (do not repeat anything already shared):
 "${sanitizeForPrompt(convHist, 2000)}"
 The owner's direct phone number (share it exactly once, as a real number): ${sanitizeForPrompt(phone, 40)}
-Write a short (2-3 sentence) reply: (1) thank them / acknowledge their point, (2) honestly say you'll get them the exact details personally, (3) give the phone number once and suggest they call or send a quick text. Never mention an AI assistant, never invent facts, never repeat links. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}`,
+Write a short (2-3 sentence) reply: (1) thank them / acknowledge their point, (2) honestly say you'll get them the exact details personally, (3) give the phone number once and suggest they call or send a quick text. Never mention an AI assistant, never invent facts, never repeat links. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
                   }], { maxTokens: 400, temperature: 0.7 }));
                 } catch (ee) {
                   groqFail = groqFail || String(ee).slice(0, 160);
@@ -1200,7 +1228,7 @@ Write a short (2-3 sentence) reply: (1) thank them / acknowledge their point, (2
                   const ids = await sendGmailRaw(tok.accessToken, buildRawEmail(
                     lead.email,
                     subj.startsWith("Re:") ? subj : `Re: ${subj}`,
-                    `${esc.trim()}\n\n--\nReply UNSUBSCRIBE anytime to opt out.`,
+                    `${esc.trim()}\n\n--\n${replyArabic ? ARABIC_UNSUB_FOOTER : "Reply UNSUBSCRIBE anytime to opt out."}`,
                     profile.gmail_email || profile.email,
                     `${SITE}/unsubscribe?l=${lead.id}&t=${await signToken(lead.id)}`
                   )).catch(() => null);
@@ -1256,7 +1284,7 @@ COMPANY KNOWLEDGE BASE (from your website — answer questions factually from th
 Booking-link policy: your link was already shared earlier in this thread. Do NOT paste it again unless they explicitly ask for it or say they can't find it — refer to it as "the link I sent earlier".` : ""}
 ${convIntentGuide}
 
-Write a short (2-4 sentence) human reply on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)}. Match their energy and length.${replyPolicySuffix(cfg.reply_policy)}${replyStyleSuffix(styleHint?.hint ?? "")} ${replyStyle.directive} Answer whatever they asked directly and factually using the knowledge base when available — when they ask what we do or how it works, briefly state 1-2 concrete capabilities from the knowledge base in your own words before pointing them onward; never invent pricing or facts; if something isn't covered there${profile.website_url ? `, point them to ${sanitizeForPrompt(profile.website_url, 120)}` : ", keep it honest and brief — never guess"}. If they asked about PRICE/PRICING/COST, answer with the amount when it appears in the knowledge base above; if no amount appears, ${profile.website_url ? "say the price is on the site" : "explain you'd rather get them the exact details on a quick call"} — never invent an amount. Do NOT push a call or booking${profile.website_url ? " — answer fully from the knowledge base and stop" : " unless they explicitly ask to talk"}. Ask at most one question. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}`,
+Write a short (2-4 sentence) human reply on behalf of ${sanitizeForPrompt(profile.name ?? "the sender", 60)}. Match their energy and length.${replyPolicySuffix(cfg.reply_policy)}${replyStyleSuffix(styleHint?.hint ?? "")} ${replyStyle.directive} Answer whatever they asked directly and factually using the knowledge base when available — when they ask what we do or how it works, briefly state 1-2 concrete capabilities from the knowledge base in your own words before pointing them onward; never invent pricing or facts; if something isn't covered there${profile.website_url ? `, point them to ${sanitizeForPrompt(profile.website_url, 120)}` : ", keep it honest and brief — never guess"}. If they asked about PRICE/PRICING/COST, answer with the amount when it appears in the knowledge base above; if no amount appears, ${profile.website_url ? "say the price is on the site" : "explain you'd rather get them the exact details on a quick call"} — never invent an amount. Do NOT push a call or booking${profile.website_url ? " — answer fully from the knowledge base and stop" : " unless they explicitly ask to talk"}. Ask at most one question. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
                 }], { maxTokens: 500, temperature: 0.9 });
               } catch (ge) {
                 groqFail = groqFail || String(ge).slice(0, 160);
@@ -1265,7 +1293,7 @@ Write a short (2-4 sentence) human reply on behalf of ${sanitizeForPrompt(profil
                 const ids = await sendGmailRaw(tok.accessToken, buildRawEmail(
                   lead.email,
                   subj.startsWith("Re:") ? subj : `Re: ${subj}`,
-                  `${aiReply.trim()}\n\n--\nReply UNSUBSCRIBE anytime to opt out.`,
+                  `${aiReply.trim()}\n\n--\n${replyArabic ? ARABIC_UNSUB_FOOTER : "Reply UNSUBSCRIBE anytime to opt out."}`,
                   profile.gmail_email || profile.email,
                     `${SITE}/unsubscribe?l=${lead.id}&t=${await signToken(lead.id)}`
                   )).catch(() => null);
