@@ -14,6 +14,9 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/_authenticated/lead-edit/$leadId")({
+  head: () => ({
+    meta: [{ title: "Edit contact — OutshipAi" }],
+  }),
   component: LeadEditPage,
 });
 

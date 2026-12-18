@@ -12,6 +12,12 @@ import { toast } from "sonner";
 import { parseCsv, cell, normalizeWebsite, headerRow, dataRows } from "@/lib/csv-import";
 
 export const Route = createFileRoute("/_authenticated/leads")({
+  head: () => ({
+    meta: [
+      { title: "Contacts — OutshipAi" },
+      { name: "description", content: "Your leads and contacts." },
+    ],
+  }),
   component: LeadsPage,
 });
 

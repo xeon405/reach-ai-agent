@@ -174,19 +174,17 @@ export function SiteHeader({
         <div className="border-t border-border/50 bg-background animate-fade-in md:hidden">
           <nav className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-sm">
             {nav!.map((item) => renderNavItem(item, true))}
-            {showLangToggle && (
-              <div className="mt-3 flex items-center gap-2 border-t border-border/50 px-3 pt-4 pb-1">
-                <LangToggle />
-                {secondaryCta && (
-                  <Button asChild variant="ghost" size="sm" className="ml-auto">
-                    <Link to="/auth" onClick={closeMenu}>
-                      {secondaryCta}
-                    </Link>
-                  </Button>
-                )}
-                {ctaButton(true)}
-              </div>
-            )}
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/50 px-3 pt-4 pb-1">
+              {showLangToggle && <LangToggle />}
+              {secondaryCta && (
+                <Button asChild variant="ghost" size="sm" className="ml-auto">
+                  <Link to="/auth" onClick={closeMenu}>
+                    {secondaryCta}
+                  </Link>
+                </Button>
+              )}
+              {ctaButton(true)}
+            </div>
           </nav>
         </div>
       )}

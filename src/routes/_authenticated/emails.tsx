@@ -19,6 +19,9 @@ export const Route = createFileRoute("/_authenticated/emails")({
     lead: typeof s.lead === "string" && s.lead ? s.lead : undefined,
     thread: typeof s.thread === "string" && s.thread ? s.thread : undefined,
   }),
+  head: () => ({
+    meta: [{ title: "Emails — OutshipAi" }],
+  }),
   component: EmailsPage,
 });
 
@@ -477,7 +480,7 @@ function EmailsPage() {
                     >
                       <p className="text-sm whitespace-pre-wrap">{selectedEmail.ai_draft}</p>
                       {selectedEmail.ai_turns != null && selectedEmail.ai_turns > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">Turn {selectedEmail.ai_turns}/3</p>
+                        <p className="text-xs text-muted-foreground mt-1">Turn {selectedEmail.ai_turns}</p>
                       )}
                     </TimelineEvent>
                   )}

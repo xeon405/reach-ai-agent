@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { ShieldCheck, Lock, KeyRound, Trash2, Eye, FileJson } from "lucide-react";
 
 export const Route = createFileRoute("/security")({
@@ -24,8 +25,8 @@ const SECTIONS = [
     title: "Your Gmail. Your control.",
     points: [
       "We never see or store your Google password — connection happens through Google's official OAuth flow.",
-      "We request only two permissions: send emails and read replies to your own sent messages.",
-      "Disconnect anytime in Settings → Connected accounts. This instantly revokes our access.",
+      "Google shows two Gmail permissions: send email on your behalf, and read your mailbox (Google requires read access to detect replies). We only look for replies to emails your campaigns sent. Basic Google profile and email are requested to show which address is connected.",
+      "Disconnect anytime in Settings → Connected accounts. We delete the stored token and stop using your Gmail; you can also revoke access from your Google Account → Third-party access.",
       "You can also revoke from your Google Account → Third-party access, anytime.",
     ],
   },
@@ -33,10 +34,10 @@ const SECTIONS = [
     icon: Lock,
     title: "Token vault isolation",
     points: [
-      "Gmail access tokens are stored in an isolated vault table protected by Row Level Security.",
-      "Your regular login can NOT read this vault — not from the app, not from the API, not with any browser trickery.",
-      "Only the sending engine (server-side) can use them, and only to send the emails YOU ask it to send.",
-      "Tokens are rotated on every send session and old values are overwritten within seconds.",
+      "Your Gmail refresh token is encrypted with AES-GCM before it is stored, and the encryption key lives only in server-side secrets.",
+      "The token table is locked down with Row Level Security and restricted to the server (service role). Your browser session and other users cannot read it.",
+      "Only server-side functions use the token: to send emails your campaigns queue, and to check for replies to those emails. Short-lived access tokens are minted on demand and never sent to your browser.",
+      "We do not rotate the stored token on a schedule. Disconnecting Gmail deletes it immediately.",
     ],
   },
   {
@@ -52,19 +53,19 @@ const SECTIONS = [
     icon: FileJson,
     title: "Your data belongs to you",
     points: [
-      "Export everything as JSON: Settings → Download my data. It's a single click, no support ticket needed.",
-      "Permanent deletion: Settings → Danger zone → Delete account removes your profile, contacts, email history AND token vault rows in one shot.",
-      "Anyone who unsubscribes is permanently blocked from everything you send, automatically.",
+      "Export your profile, campaigns, leads, and email history as JSON in Settings → Your data → Export.",
+      "Permanent deletion: Settings → Danger zone → Delete account removes your profile, campaigns, leads, email history, and Gmail token rows. Billing records required by law are kept.",
+      "Anyone who unsubscribes is permanently blocked from everything you send, automatically. Every commercial email includes a working unsubscribe link and a postal address in the footer.",
     ],
   },
   {
     icon: ShieldCheck,
     title: "Built-in compliance",
     points: [
-      "Every email we send includes a working unsubscribe path (reply-to opt-out honored automatically).",
-      "A physical sender address is included in all commercial emails (CAN-SPAM requirement).",
-      "Safe daily sending caps protect your domain reputation and recipients' inboxes.",
-      "MX verification ensures we never waste sends on dead addresses.",
+      "Every initial email and follow-up includes a one-click unsubscribe link, a List-Unsubscribe header, and a plain reply opt-out that is honoured automatically.",
+      "A postal address is included in the footer of every initial email and follow-up, as CAN-SPAM requires. It is the platform's sender address, not your street address.",
+      "Daily sending caps and a gradual warm-up ramp protect your domain reputation and recipients' inboxes.",
+      "A domain and MX pre-check filters obviously undeliverable addresses before sending. It catches domain-level problems, not every dead mailbox.",
     ],
   },
 ];
@@ -81,7 +82,7 @@ function SecurityPage() {
         </div>
         <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">Security at OutshipAi</h1>
         <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-          We treat your Gmail account like it's our own. Here is exactly how your data is protected — in plain English.
+          Your Gmail stays yours. Here is exactly how your data is protected — in plain English, with no claims we cannot back up.
         </p>
       </section>
 
@@ -111,9 +112,9 @@ function SecurityPage() {
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             Write to us — our team responds within 24 hours.
           </p>
-          <a href="mailto:outshipai@gmail.com?subject=Security%20question">
-            <Button className="mt-5 bg-gradient-primary">Contact us</Button>
-          </a>
+          <Button asChild className="mt-5 bg-gradient-primary">
+            <a href="mailto:outshipai@gmail.com?subject=Security%20question">Contact us</a>
+          </Button>
         </div>
 
         <p className="pt-2 text-center text-xs text-muted-foreground">
@@ -122,6 +123,7 @@ function SecurityPage() {
           <Link to="/terms" className="underline hover:text-foreground">Terms of Service</Link>.
         </p>
       </section>
+      <SiteFooter />
     </div>
   );
 }

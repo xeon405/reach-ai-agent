@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
+import { SiteFooter } from "@/components/site-footer";
 import { Logo } from "@/components/Logo";
 
 export const Route = createFileRoute("/privacy")({
@@ -23,15 +24,15 @@ function Privacy() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="mb-10"><Logo /></div>
         <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated: August 22, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated: December 16, 2026</p>
 
         <div className="mt-8 space-y-8 text-sm leading-relaxed">
           <section>
             <h2 className="text-lg font-semibold">1. What we collect</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
-              <li><strong>Account data:</strong> your name, email address, and company.</li>
-              <li><strong>Gmail access:</strong> OAuth tokens allowing the Service to send emails on your behalf via your Google account. Tokens are stored encrypted-at-rest in our database (Supabase).</li>
-              <li><strong>Email data:</strong> the contact details you import or find through the Service, and the emails sent to them.</li>
+              <li><strong>Account data:</strong> your name, email address, business name, business street address, and the offer details you enter.</li>
+              <li><strong>Gmail access:</strong> OAuth tokens allowing the Service to send emails on your behalf via your Google account. Tokens are encrypted at rest in our database (Supabase).</li>
+              <li><strong>Email data:</strong> the contact details you import or find through the Service, the emails sent to them, and the replies you receive.</li>
               <li><strong>Usage data:</strong> plan, sending counters, and product telemetry needed to operate the Service.</li>
             </ul>
           </section>
@@ -39,8 +40,9 @@ function Privacy() {
           <section>
             <h2 className="text-lg font-semibold">2. How we use it</h2>
             <p className="mt-2">
-              Data is used only to operate the Service: finding customers, generating and sending
-              emails, follow-ups, billing, and support. We do not sell your personal data or your
+              Data is used only to operate the Service: drafting and sending emails, scheduling
+              follow-ups, detecting replies and preparing draft answers, finding business leads
+              from public listings, billing, and support. We do not sell your personal data or your
               contacts' data.
             </p>
           </section>
@@ -49,10 +51,9 @@ function Privacy() {
             <h2 className="text-lg font-semibold">3. Third parties</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><strong>Supabase</strong> — database, authentication, and serverless functions.</li>
-              <li><strong>Google</strong> — Gmail API for sending emails from your account.</li>
-              <li><strong>Apollo</strong> — business contact database used when you search for customers.</li>
-              <li><strong>Groq</strong> — AI model provider used to draft emails, generate subject lines, and classify incoming replies (reply subject/preview only — never full message bodies).</li>
-              <li>Our payment provider processes one-time payments on our behalf. We never see or store your full card details.</li>
+              <li><strong>Google</strong> — Gmail API for sending emails from your account and reading replies.</li>
+              <li><strong>Groq</strong> — AI model provider used to draft emails, generate subject lines, and classify or draft replies. The relevant email and reply text is sent to Groq for that purpose.</li>
+              <li><strong>PayPal</strong> — payment processor for one-time plan payments. We never see or store your full card details.</li>
             </ul>
             <p className="mt-2">
               Use of Gmail API data is limited to the practices described here and complies with
@@ -63,8 +64,8 @@ function Privacy() {
           <section>
             <h2 className="text-lg font-semibold">4. Data retention &amp; deletion</h2>
             <p className="mt-2">
-              Deleting your account removes your profile, contacts, and email records, and
-              revokes stored Gmail tokens. Some billing records are retained as required by law.
+              Deleting your account removes your profile, contacts, campaigns, email records, and
+              stored Gmail tokens. Payment records are retained as required by law.
             </p>
           </section>
 
@@ -82,6 +83,7 @@ function Privacy() {
           </section>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }

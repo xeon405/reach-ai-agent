@@ -36,6 +36,12 @@ import {
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  head: () => ({
+    meta: [
+      { title: "Admin — OutshipAi" },
+      { name: "description", content: "Operator console." },
+    ],
+  }),
   component: AdminPage,
 });
 

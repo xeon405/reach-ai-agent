@@ -16,6 +16,12 @@ import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { AlertTriangle, Check } from "lucide-react";
 import { ADDRESS_EXAMPLE, addressProblem } from "@/lib/address";
 export const Route = createFileRoute("/_authenticated/settings")({
+  head: () => ({
+    meta: [
+      { title: "Settings — OutshipAi" },
+      { name: "description", content: "Profile, sending rules, connected Gmail and data." },
+    ],
+  }),
   component: SettingsPage,
 });
 
@@ -303,9 +309,10 @@ function SettingsPage() {
             placeholder={ADDRESS_EXAMPLE} />
           <p className="text-xs text-muted-foreground">
             Required before sending, and it must be a street address — a country or city on its own
-            is not enough. Your business name and address appear on the emails you send, and we use
-            the pair to keep one free trial per business. It is never published or shown to the
-            people you email.
+            is not enough. We use your business name and address only to keep one free trial per
+            business (a later duplicate must confirm it owns that domain). It is never published or
+            shown to the people you email; the postal address in your email footer is OutshipAi's
+            platform address instead.
           </p>
         </div>
         <div className="space-y-1.5">
@@ -319,7 +326,7 @@ function SettingsPage() {
       </Section>
 
       <Section title="Business Intelligence">
-        <p className="text-xs text-muted-foreground -mt-2 mb-2">The AI uses everything below to write personalized outreach. It will not invent facts — only use what you tell it here.</p>
+        <p className="text-xs text-muted-foreground -mt-2 mb-2">The AI uses these details to write personalized outreach and answer leads. It will not invent facts — only use what you tell it here and what each business publishes.</p>
         <div className="space-y-1.5">
           <Label>What is your business?</Label>
           <Textarea rows={2} value={businessDescription} onChange={(e) => setBusinessDescription(e.target.value)}
@@ -456,7 +463,7 @@ function SettingsPage() {
             onChange={(e) => setBooking(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Have a website or app? Add it below — the AI will read it, answer lead questions itself, and send them to your site.
+            When set, your booking link can be included in your emails so people can book a call directly.
           </p>
           <Label htmlFor="websiteUrl">Your website or app (optional)</Label>
           <Input
@@ -466,7 +473,8 @@ function SettingsPage() {
             onChange={(e) => setWebsiteUrl(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Added to every email — interested leads can book a meeting with one click.
+            Used as background when drafting replies for you. With Autopilot replies switched on for
+            a campaign, the AI answers simple questions from it and points people to your site.
           </p>
           <Label htmlFor="signature" className="pt-2">Email signature (optional)</Label>
           <textarea
@@ -478,7 +486,7 @@ function SettingsPage() {
             className="w-full rounded-md border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <p className="text-xs text-muted-foreground">
-            Appended at the end of every email your agent sends — looks professional and builds recognition.
+            Appended at the end of every first email your agent sends. Follow-ups keep their own short footer.
           </p>
         </div>
         <div className="rounded-xl border border-border bg-background/40 p-4">
@@ -527,9 +535,11 @@ function SettingsPage() {
         <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4">
           <div className="flex items-center justify-between">
             <div>
-              <div className="font-medium">Fully autonomous outreach</div>
+              <div className="font-medium">Autopilot lead top-up</div>
               <div className="text-xs text-muted-foreground">
-                The agent finds fresh leads daily, tops up your campaign, and sends within safe limits. You just read replies.
+                Once a day, the agent tops up your latest campaign with up to 25 fresh leads from
+                public listings when fewer than 15 new leads remain, then sends within safe limits.
+                You review the replies and drafts.
               </div>
             </div>
             <Switch checked={autopilot} onCheckedChange={setAutopilot} />

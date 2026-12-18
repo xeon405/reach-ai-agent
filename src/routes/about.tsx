@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { Ban, Check, Compass, Inbox, Mail, Search } from "lucide-react";
 
 export const Route = createFileRoute("/about")({
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/about")({
       {
         name: "description",
         content:
-          "OutshipAi is an AI sales agent for people without a sales department. How it started, what it actually does, what we refuse to do, and how we make money.",
+          "OutshipAi is an AI cold-email writer and follow-up agent for people without a sales department. How it started, what it actually does, and how we make money.",
       },
     ],
   }),
@@ -20,8 +21,8 @@ export const Route = createFileRoute("/about")({
 const STEPS = [
   {
     icon: Search,
-    title: "Find real businesses",
-    body: "We find real companies — a name, a category, and usually a website. We check the site before we write to it. No purchased lists, no scraped consumer emails, no guessing an address into existence.",
+    title: "Start from a real business",
+    body: "Use the built-in finder to pull businesses from public directories, or import your own contacts. The finder returns a company, a category and usually a website; it never buys lists or guesses an address into existence. Many small businesses publish no email at all, so your own contacts are often the fastest route.",
   },
   {
     icon: Mail,
@@ -30,8 +31,8 @@ const STEPS = [
   },
   {
     icon: Inbox,
-    title: "Answer, then stop when told",
-    body: "When someone replies, the agent answers questions, handles objections, and points to your booking link. If they ask for a human, it hands over. If they say stop, it stops immediately and suppresses them — one click, permanent.",
+    title: "Follow up, reply, stop when told",
+    body: "Follow-ups go out on day 3, 10, 21 and 45, then a fresh re-touch every six months. When someone replies, a draft answer is prepared for you to review; with Autopilot replies on, simple questions can be answered from the offer details you supplied. If they ask for a human, it hands over. If they say stop, it stops immediately and suppresses them permanently.",
   },
 ];
 
@@ -71,7 +72,7 @@ function AboutPage() {
         </div>
         <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">About OutshipAi</h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
-          An AI sales agent for people who don't have a sales department.
+          An AI cold-email writer and follow-up agent for people who don't have a sales department.
         </p>
       </section>
 
@@ -89,8 +90,8 @@ function AboutPage() {
           to ignore the next one.
         </p>
         <p className="leading-relaxed text-muted-foreground">
-          OutshipAi is meant to be the third option: one agent that does the whole job — slowly,
-          carefully, and at a price a small business can actually pay.
+          OutshipAi is meant to be the third option: an assistant that handles the writing and the
+          follow-up — slowly, carefully, and at a price a small business can actually pay.
         </p>
       </section>
 
@@ -216,6 +217,8 @@ function AboutPage() {
           — a person reads it, usually within 24 hours.
         </p>
       </section>
+
+      <SiteFooter />
     </div>
   );
 }

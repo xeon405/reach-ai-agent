@@ -42,6 +42,12 @@ import { buildReplyTrend, trendTotals, type ReplyTrendPoint } from "@/lib/trend"
 import { SendGate } from "@/components/send-gate";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({
+    meta: [
+      { title: "Dashboard — OutshipAi" },
+      { name: "description", content: "Your outreach numbers, replies and campaign health." },
+    ],
+  }),
   component: Dashboard,
 });
 

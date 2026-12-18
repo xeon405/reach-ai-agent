@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
+import { SiteFooter } from "@/components/site-footer";
 import { WhyThisEmail, type ProofBlocked, type ProofClaim, type ProofFact } from "@/components/why-this-email";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,7 +84,7 @@ function DemoPage() {
         nav={[
           { label: "How it works", to: "/about" },
           { label: "Pricing", href: "/#pricing" },
-          { label: "Free tools", to: "/tools" },
+          { label: "Live stats", to: "/stats" },
         ]}
         secondaryCta="Log in"
         cta="Start free"
@@ -108,7 +109,7 @@ function DemoPage() {
           <Input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="brightsmiledental.com"
+            placeholder="northpeakstudio.com"
             inputMode="url"
             autoComplete="url"
             aria-label="Business website address"
@@ -198,14 +199,15 @@ function DemoPage() {
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center">
               <p className="text-sm font-medium">This is the part most tools skip: proof.</p>
               <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
-                Start free with 100 emails, 15 a day. Connect Gmail, add your brand and street address, and every draft
-                you review shows the same proof you just saw.
+                Start free with 100 emails in total, up to 15 a day. Connect Gmail, describe your offer, and every draft
+                you review shows the same proof you just saw. We also ask for your business name and street address once,
+                to keep one free trial per business — that address is not printed in your emails.
               </p>
-              <Link to="/auth" className="mt-4 inline-flex">
-                <Button size="lg">
+              <Button asChild size="lg" className="mt-4">
+                <Link to="/auth">
                   Start free <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             </div>
           </div>
         )}
@@ -220,6 +222,7 @@ function DemoPage() {
           </ul>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

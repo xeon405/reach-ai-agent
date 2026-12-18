@@ -43,9 +43,9 @@ export function ReviewWaitingCard() {
           </p>
         </div>
       </div>
-      <Link to="/review">
-        <Button size="sm">Review emails</Button>
-      </Link>
+      <Button asChild size="sm">
+        <Link to="/review">Review emails</Link>
+      </Button>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { Undo2, ShieldCheck, Clock } from "lucide-react";
 
 export const Route = createFileRoute("/refunds")({
@@ -67,7 +68,7 @@ function RefundsPage() {
           </div>
           <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
             <li>• <strong>Request:</strong> email <a href="mailto:outshipai@gmail.com?subject=Refund%20request" className="text-primary underline underline-offset-4">outshipai@gmail.com</a> with the subject "Refund request"</li>
-            <li>• <strong>Response:</strong> within 24 hours with confirmation</li>
+            <li>• <strong>Response:</strong> a person confirms, usually within 24 hours</li>
             <li>• <strong>Processing:</strong> refunds are issued to your original payment method within 5–10 business days </li>
             <li>• <strong>Your data:</strong> a processed refund sets your account back to the free plan immediately; you can export or delete your data anytime</li>
           </ul>
@@ -87,6 +88,7 @@ function RefundsPage() {
           <Link to="/honesty" className="underline hover:text-foreground">Honesty Charter</Link>.
         </p>
       </section>
+      <SiteFooter />
     </div>
   );
 }

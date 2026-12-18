@@ -29,6 +29,12 @@ import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_authenticated/agent")({
+  head: () => ({
+    meta: [
+      { title: "Agent — OutshipAi" },
+      { name: "description", content: "Your AI agent settings and history." },
+    ],
+  }),
   component: AgentPage,
 });
 

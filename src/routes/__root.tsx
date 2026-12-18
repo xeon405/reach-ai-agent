@@ -87,7 +87,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "apple-mobile-web-app-title", content: "OutshipAi" },
       { name: "mobile-web-app-capable", content: "yes" },
-      { title: "OutshipAi — AI Cold Email Agent That Fills Your Pipeline On Autopilot" },
+      { title: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent" },
       {
         name: "theme-color",
         content: "#fcfcfc",
@@ -95,22 +95,22 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "OutshipAi finds your ideal customers worldwide, writes personalized cold emails, follows up automatically, and sends interested leads your way.",
+          "OutshipAi writes a personal cold email from what each business publishes, sends it from your own Gmail, and follows up on a fixed schedule until someone replies.",
       },
       {
         property: "og:title",
-        content: "OutshipAi — AI Cold Email Agent That Fills Your Pipeline On Autopilot",
+        content: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent",
       },
       {
         property: "og:description",
         content:
-          "Give us your ideal customer. We find them, email them, follow up, and hand you the interested ones — while you sleep.",
+          "Writes each email from real details on the business's own site, sends from your Gmail at a safe volume, and follows up on day 3, 10, 21 and 45.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       {
         name: "twitter:title",
-        content: "OutshipAi — AI Cold Email Agent That Books Meetings On Autopilot",
+        content: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent",
       },
       {
         property: "og:image",

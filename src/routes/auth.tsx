@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -179,7 +179,9 @@ function AuthPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-hero px-4">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center"><Logo /></div>
+        <div className="mb-8 flex justify-center">
+          <Link to="/" aria-label="OutshipAi home"><Logo /></Link>
+        </div>
         <div className="rounded-2xl border border-border bg-card p-8 shadow-card">
           {mode === "recovery" ? (
             <form onSubmit={handleSavePassword} className="space-y-4">
@@ -270,8 +272,8 @@ function AuthPage() {
         </div>
         <p className="mt-6 text-center text-xs text-muted-foreground">
           By continuing you agree to our{" "}
-          <a href="/terms" className="underline hover:text-foreground">Terms</a> &amp;{" "}
-          <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a>.
+          <Link to="/terms" className="underline hover:text-foreground">Terms</Link> &amp;{" "}
+          <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>.
         </p>
       </div>
 

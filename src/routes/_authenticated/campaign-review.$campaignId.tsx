@@ -15,6 +15,9 @@ import { invokeJson } from "@/lib/invoke";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/campaign-review/$campaignId")({
+  head: () => ({
+    meta: [{ title: "Campaign — OutshipAi" }],
+  }),
   component: CampaignReviewPage,
 });
 
@@ -304,13 +307,13 @@ function CampaignReviewPage() {
             <span className="text-xs text-muted-foreground">Follow-ups</span>
             <p className="text-sm font-medium flex items-center gap-1.5">
               {campaign.followups_enabled !== false ? (
-                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (two follow-ups: day 3 and 10)</>
+                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (day 3, 10, 21 and 45, then a 6-month re-touch)</>
               ) : (
                 <><Pause className="h-3.5 w-3.5 text-muted-foreground" /> Disabled</>
               )}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {["Initial", "+3d", "+7d", "+14d", "+21d"].map((step, i) => (
+              {["Initial", "+3d", "+10d", "+21d", "+45d", "6 mo re-touch"].map((step, i) => (
                 <span key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                   i === 0 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                 }`}>

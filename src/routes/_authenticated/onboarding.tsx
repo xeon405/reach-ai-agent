@@ -19,6 +19,12 @@ import { toast } from "sonner";
 import { ArrowRight, ArrowLeft, Check, Mail, Rocket } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
+  head: () => ({
+    meta: [
+      { title: "Get started — OutshipAi" },
+      { name: "description", content: "Set up your OutshipAi account." },
+    ],
+  }),
   component: Onboarding,
 });
 
@@ -248,7 +254,7 @@ function Onboarding() {
                 placeholder="e.g. A monthly SaaS subscription that automates cold email outreach with AI-generated personalized messages."
               />
               <p className="text-xs text-muted-foreground">
-                Be specific — the AI will use this exact pitch in emails.
+                Be specific — the AI uses this offer, your selling points and your website to write emails.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -257,7 +263,7 @@ function Onboarding() {
                 rows={3}
                 value={problemSolved}
                 onChange={(e) => setProblemSolved(e.target.value)}
-                placeholder="e.g. Sales teams waste hours writing cold emails that get ignored. Our tool sends personalized outreach that gets 3x more replies."
+                placeholder="e.g. Sales teams waste hours writing cold emails that get ignored. Our tool writes the first email and follows up for them."
               />
               <p className="text-xs text-muted-foreground">
                 Why should anyone care? What pain do you take away?
@@ -280,7 +286,7 @@ function Onboarding() {
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">Who is your ideal customer?</h2>
             <p className="text-sm text-muted-foreground">
-              The AI uses this to decide who to email and how to personalize each message.
+              Used as context when the AI writes each email and as the default for lead searches.
             </p>
             <div className="space-y-1.5">
               <Label>Describe your ideal customer</Label>
@@ -411,9 +417,10 @@ function Onboarding() {
                 <p className="text-xs font-medium text-destructive">{addressError}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Your real business name and address. They appear on the emails you send, so
-                  outbound mail carries a truthful sender identity. We also use the pair to keep one
-                  free trial per business. It is never published or shown to the people you email.
+                  Your real business name and street address. We use the pair only to keep one free
+                  trial per business — a duplicate has to confirm it owns that business's domain. It is
+                  never published or shown to the people you email; the postal address in your email
+                  footer is OutshipAi's platform address, not this one.
                 </p>
               )}
             </div>
@@ -425,7 +432,9 @@ function Onboarding() {
                 placeholder="https://yourproduct.com"
               />
               <p className="text-xs text-muted-foreground">
-                The AI reads this to answer customer questions and direct people to your site.
+                Used as background when drafting replies for you to review. With Autopilot replies
+                switched on for a campaign, the AI can answer simple questions from it and point
+                people to your site.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -436,8 +445,8 @@ function Onboarding() {
                 placeholder="https://cal.com/you/15min"
               />
               <p className="text-xs text-muted-foreground">
-                Added to your emails so customers can book a call. To track confirmed bookings
-                automatically, head to Settings after launch and wire up the Calendly webhook.
+                Added to your emails so people can book a call. To track confirmed bookings
+                automatically, connect Calendly in Settings after launch.
               </p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-border bg-background/40 p-4">
@@ -500,15 +509,17 @@ function Onboarding() {
               Set the tone and guardrails — what the AI should and should never say.
             </p>
             <div className="space-y-1.5">
-              <Label>What should OutshipAi communicate?</Label>
+              <Label>What should OutshipAi communicate when answering leads?</Label>
               <Textarea
                 rows={4}
                 value={communicationStyle}
                 onChange={(e) => setCommunicationStyle(e.target.value)}
-                placeholder="e.g. Be direct and value-focused. Lead with ROI. Sound like a peer, not a salesperson. Always mention our free trial."
+                placeholder="e.g. Be direct and value-focused. Sound like a peer, not a salesperson."
               />
               <p className="text-xs text-muted-foreground">
-                Tone, key messages, things to always include. The AI follows these instructions.
+                Product facts and tone used when the AI drafts replies to leads (with Autopilot
+                replies on) and in support chat — not in cold emails. Cold emails use your email
+                voice in Settings.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -531,7 +542,7 @@ function Onboarding() {
                 onChange={(e) => setSignature(e.target.value)}
                 placeholder={"Alex Rivera\nFounder, Acme Inc.\n+1 555 010 2030"}
               />
-              <p className="text-xs text-muted-foreground">Appended to every outbound email.</p>
+              <p className="text-xs text-muted-foreground">Appended to every first email your agent sends.</p>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(3)}>
@@ -586,9 +597,8 @@ function Onboarding() {
               </Row>
             </div>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
-              The AI will use everything above to write personalized outreach. It will not invent
-              facts about your product — only use what you've told it here and what it reads from
-              your website.
+              The AI uses the offer details above, the public page of each business it emails, and
+              your website to write each draft. It will not invent facts about your product.
             </div>
             <div className="flex gap-2">
               <Button variant="outline" onClick={() => setStep(4)}>

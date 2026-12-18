@@ -12,6 +12,12 @@ import { invokeJson } from "@/lib/invoke";
 import { SendGate } from "@/components/send-gate";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
+  head: () => ({
+    meta: [
+      { title: "Campaigns — OutshipAi" },
+      { name: "description", content: "Your cold-email campaigns." },
+    ],
+  }),
   component: CampaignsPage,
 });
 
@@ -209,7 +215,7 @@ function CampaignsPage() {
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium">Start from a proven template</label>
+                  <label className="text-sm font-medium">Start from a template</label>
                   <select
                     className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     value=""
@@ -270,7 +276,7 @@ function CampaignsPage() {
                       <div className={`mt-3 rounded-lg border p-3 text-xs ${
                         spam.score >= 70 ? "border-success/30 bg-success/10" : spam.score >= 50 ? "border-warning/40 bg-warning/10" : "border-destructive/40 bg-destructive/10"
                       }`}>
-                        <div className="font-bold">Deliverability score: {spam.score}/100 — {spam.grade}</div>
+                        <div className="font-bold">Spam-check score: {spam.score}/100 — {spam.grade}</div>
                         {spam.issues?.length > 0 && (
                           <ul className="mt-2 list-disc space-y-1 pl-4">
                             {spam.issues.map((i: { message: string }, k: number) => <li key={k}>{i.message}</li>)}
@@ -373,8 +379,8 @@ function CampaignsPage() {
                     <div className="mt-2 text-xs text-muted-foreground">
                       A/B: A opened {ab.aOpen}/{ab.a} · B opened {ab.bOpen}/{ab.b}
                       {ab.a >= 10 && ab.b >= 10
-                        ? ` — winner: ${ab.aOpen / ab.a >= ab.bOpen / ab.b ? "A" : "B"}`
-                        : " — need 10+ sends each for a winner"}
+                        ? ` — higher opens: ${ab.aOpen / ab.a >= ab.bOpen / ab.b ? "A" : "B"} (indicative only)`
+                        : " — need 10+ sends each to compare"}
                     </div>
                   ) : null}
                   <div className="mt-3 flex flex-wrap gap-2">

@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 
 export const Route = createFileRoute("/unsubscribe")({
+  head: () => ({
+    meta: [
+      { title: "Unsubscribe — OutshipAi" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
   component: UnsubscribePage,
 });
 
@@ -37,7 +43,7 @@ function UnsubscribePage() {
             <h1 className="mt-4 text-2xl font-bold">You're unsubscribed</h1>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               You won't receive any further emails from this sender.
-              We respect inboxes — one click and it's done.
+              The address is suppressed automatically, so no future campaign can email it.
             </p>
             <Link to="/" className="mt-6 inline-block text-sm text-primary underline underline-offset-4">
               What is OutshipAi? →
@@ -51,6 +57,9 @@ function UnsubscribePage() {
               The link may be incomplete. If you keep receiving emails you don't want,
               simply reply with the word UNSUBSCRIBE.
             </p>
+            <Link to="/" className="mt-6 inline-block text-sm text-primary underline underline-offset-4">
+              What is OutshipAi? →
+            </Link>
           </>
         )}
       </div>

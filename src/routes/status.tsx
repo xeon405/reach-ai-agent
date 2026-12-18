@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { SiteFooter } from "@/components/site-footer";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +14,7 @@ export const Route = createFileRoute("/status")({
       {
         name: "description",
         content:
-          "Live status of OutshipAi services: website, login, database, AI sending engine, reply engine, and follow-up autopilot.",
+          "Live checks of OutshipAi services from your browser: website, login, database, sending engine, reply engine, and follow-up worker.",
       },
     ],
   }),
@@ -29,9 +30,9 @@ function StatusPage() {
     { name: "Website", detail: "Landing page & app shell", state: "checking", ms: null },
     { name: "Authentication", detail: "Supabase GoTrue login service", state: "checking", ms: null },
     { name: "Database", detail: "Emails, contacts, email history", state: "checking", ms: null },
-    { name: "AI Sending Engine", detail: "email sending service", state: "checking", ms: null },
-    { name: "AI Reply Engine", detail: "reply classification & drafts", state: "checking", ms: null },
-    { name: "Follow-up Autopilot", detail: "scheduled follow-up runner", state: "checking", ms: null },
+    { name: "Sending engine", detail: "send-worker function", state: "checking", ms: null },
+    { name: "Reply engine", detail: "inbox-agent function (reply detection & drafts)", state: "checking", ms: null },
+    { name: "Follow-up worker", detail: "send-worker follow-up pass", state: "checking", ms: null },
   ]);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
@@ -82,9 +83,9 @@ function StatusPage() {
           <Activity className={`h-8 w-8 ${allUp ? "text-success" : checkedAt ? "text-warning" : "text-primary"}`} />
         </div>
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-          {checkedAt === null ? "Checking systems…" : allUp ? "All systems operational" : "Partial degradation"}
+          {checkedAt === null ? "Checking systems…" : allUp ? "All checks passed" : "Some checks failed"}
         </h1>
-        <p className="mt-3 text-sm text-muted-foreground">Live health checks · auto-refreshes every 60 seconds</p>
+        <p className="mt-3 text-sm text-muted-foreground">Checked from your browser · refreshes every 60 seconds. A red row can also mean a network block on your side.</p>
         <Button variant="outline" size="sm" className="mt-4" onClick={() => void runAll()}>
           <RefreshCw className="mr-2 h-3.5 w-3.5" /> Refresh now
         </Button>
@@ -103,14 +104,17 @@ function StatusPage() {
               </div>
             </div>
             <div className="text-xs font-medium text-muted-foreground">
-              {r.state === "up" ? `Operational${r.ms !== null ? ` · ${r.ms}ms` : ""}` : r.state === "down" ? "Investigating" : "…"}
+              {r.state === "up" ? `Operational${r.ms !== null ? ` · ${r.ms}ms` : ""}` : r.state === "down" ? "Check failed" : "…"}
             </div>
           </div>
         ))}
         <p className="pt-4 text-center text-xs text-muted-foreground">
-          Questions? Contact our team — we respond within 24 hours.
+          Still stuck? Email{" "}
+          <a href="mailto:outshipai@gmail.com" className="underline hover:text-foreground">outshipai@gmail.com</a>{" "}
+          — a person replies, usually within 24 hours.
         </p>
       </section>
+      <SiteFooter />
     </div>
   );
 }

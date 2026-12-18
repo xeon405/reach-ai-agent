@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
+import { SiteFooter } from "@/components/site-footer";
 import { Logo } from "@/components/Logo";
 
 export const Route = createFileRoute("/terms")({
@@ -23,7 +24,7 @@ function Terms() {
       <div className="mx-auto max-w-3xl px-4 py-12">
         <div className="mb-10"><Logo /></div>
         <h1 className="text-3xl font-bold tracking-tight">Terms of Service</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated: November 2, 2026</p>
+        <p className="mt-2 text-sm text-muted-foreground">Last updated: December 16, 2026</p>
 
         <div className="mt-8 space-y-8 text-sm leading-relaxed">
           <section>
@@ -37,9 +38,9 @@ function Terms() {
           <section>
             <h2 className="text-lg font-semibold">2. The Service</h2>
             <p className="mt-2">
-              OutshipAi finds business contacts, drafts personal emails using artificial
-              intelligence, and sends them through your own Gmail account, including automated
-              follow-ups.
+              OutshipAi drafts personal emails with artificial intelligence, sends them through
+              your own connected Gmail account, and schedules follow-ups. Leads can be imported by
+              you or collected with the built-in finder from public business listings.
             </p>
           </section>
 
@@ -55,25 +56,28 @@ function Terms() {
           <section>
             <h2 className="text-lg font-semibold">4. AI-generated content</h2>
             <p className="mt-2">
-              Emails are generated automatically by AI. You should review content before it is sent
-              to real people. We disclose in each email that it was written by an AI agent.
+              Emails are generated with AI, and you should review content before it is sent to real
+              people. Initial emails and scheduled follow-ups include a short notice that AI helped
+              write or send them, a working unsubscribe link, and a postal address in the footer.
+              Automated AI replies sent when Autopilot replies is on include a working unsubscribe
+              line. Every email carries a working unsubscribe path.
             </p>
           </section>
 
           <section>
             <h2 className="text-lg font-semibold">5. Free trial</h2>
             <p className="mt-2">
-              The free plan allows a total of 50 sent emails per account, no more than 10 in any
+              The free plan allows a total of 100 sent emails per account, no more than 15 in any
               single day, with no card and no expiry. One free trial is offered per person or
               business. To keep that meaningful, we ask for your business name and street address
-              before your first send; both appear on the emails you send, and both are compared
-              against existing accounts. A country or city on its own is not accepted, because it
-              cannot be checked or printed as a sender identity. A later account claiming an
-              identical business name and address must confirm it controls that business's domain
-              before it can send. Creating further accounts to obtain additional free allowances is
-              not permitted and may result in those accounts being suspended. If you are the
-              genuine business and believe a check has treated you unfairly, contact support and we
-              will resolve it.
+              before your first send; both are compared against existing accounts, and your
+              address is not printed in the emails you send. A country or city on its own is not
+              accepted, because it cannot be checked as a business identity. A later account
+              claiming an identical business name and address must confirm it controls that
+              business's domain before it can send. Creating further accounts to obtain additional
+              free allowances is not permitted and may result in those accounts being suspended.
+              If you are the genuine business and believe a check has treated you unfairly,
+              contact support and we will resolve it.
             </p>
           </section>
 
@@ -82,8 +86,9 @@ function Terms() {
             <p className="mt-2">
               Paid plans are one-time payments. You are never auto-charged and there is no
               auto-renewal. Your plan stays active until you change it or a refund is processed.
-              Payments are processed securely by our payment provider; we never see or store your
-              full card details.
+              Payments are processed by PayPal. You can pay by card or with a PayPal account; a
+              PayPal account is not required to pay by card, though PayPal may ask for a sign-in
+              based on its own risk checks. We never see or store your full card details.
             </p>
           </section>
 
@@ -121,11 +126,12 @@ function Terms() {
               <a href="mailto:outshipai@gmail.com" className="text-primary underline underline-offset-4">
                 outshipai@gmail.com
               </a>
-              . We respond within 24 hours.
+              . We usually respond within 24 hours.
             </p>
           </section>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { Activity, Flame, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/stats")({
@@ -11,7 +13,7 @@ export const Route = createFileRoute("/stats")({
       { title: "Live Stats — OutshipAi" },
       {
         name: "description",
-        content: "Radical transparency: live numbers from the OutshipAi platform — agents running, cold emails sent, replies detected.",
+        content: "Live numbers from the OutshipAi platform: accounts using the service, cold emails sent, and replies detected. No marketing math.",
       },
     ],
   }),
@@ -41,6 +43,7 @@ function StatsPage() {
 
   return (
     <div className="min-h-screen bg-background">
+      <EnOnlyNotice />
       <SiteHeader />
 
       <main className="mx-auto max-w-5xl px-6 py-14">
@@ -52,29 +55,23 @@ function StatsPage() {
         </div>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
-          <StatCard icon={<Users className="h-5 w-5" />} value={String(stats?.agents ?? "—")} label="AI agents running" />
-          <StatCard icon={<Flame className="h-5 w-5" />} value={String(stats?.emails_sent ?? "—")} label="Cold emails sent" />
-          <StatCard icon={<Activity className="h-5 w-5" />} value={String(stats?.replies_detected ?? "—")} label="Replies detected & sorted" />
+          <StatCard icon={<Users className="h-5 w-5" />} value={String(stats?.agents ?? "—")} label="Accounts using OutshipAi" />
+          <StatCard icon={<Flame className="h-5 w-5" />} value={String(stats?.emails_sent ?? "—")} label="Emails sent" />
+          <StatCard icon={<Activity className="h-5 w-5" />} value={String(stats?.replies_detected ?? "—")} label="Replies detected" />
         </div>
 
         <section className="mt-16 rounded-2xl border border-primary/30 bg-primary/5 p-8 text-center">
-          <h2 className="text-2xl font-bold">Your agent could be part of these numbers</h2>
+          <h2 className="text-2xl font-bold">See your own numbers on the dashboard</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
-            Free to start, no credit card, delete your data anytime. The stats above include every send our community's agents make.
+            Free to start, no credit card, delete your data anytime. The totals above count emails sent by every account on OutshipAi, including free ones.
           </p>
           <Button asChild size="lg" className="mt-5 bg-gradient-primary shadow-glow">
-            <Link to="/auth">Launch my agent</Link>
+            <Link to="/auth">Start free</Link>
           </Button>
         </section>
       </main>
 
-      <footer className="border-t border-border/50 py-6 text-center text-xs text-muted-foreground">
-        <Link to="/" className="hover:text-foreground">Home</Link>
-        {" · "}
-        <a href="/terms" className="hover:text-foreground">Terms</a>
-        {" · "}
-        <a href="/privacy" className="hover:text-foreground">Privacy</a>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

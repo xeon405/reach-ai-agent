@@ -32,7 +32,7 @@ const COPY: Record<
   },
   business_identity_required: {
     title: "Add your business name and address",
-    body: "Emails need a truthful sender identity, so we ask for your business name and address before the first send. It takes a minute.",
+    body: "We ask for your business name and street address once, to keep one free trial per business. It takes a minute, and it is not printed in your emails.",
     cta: "Open settings",
     to: "/settings",
   },

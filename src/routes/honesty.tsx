@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { HeartHandshake, CheckCircle2, AlertTriangle, CreditCard } from "lucide-react";
 
 export const Route = createFileRoute("/honesty")({
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/honesty")({
       {
         name: "description",
         content:
-          "Exactly what OutshipAi does today, exactly what it does not do yet, and the eleven rules we hold ourselves to. No exaggeration, no fake numbers.",
+          "Exactly what OutshipAi does today, exactly what it does not do yet, and the twelve rules we hold ourselves to. No exaggeration, no fake numbers.",
       },
     ],
   }),
@@ -23,28 +24,28 @@ export const Route = createFileRoute("/honesty")({
  * list is a promise, not marketing.
  */
 const CAN = [
-  "Find real businesses from public directories (OpenStreetMap and Google Maps) — we read what those listings publish, nothing private.",
-  "Write a personalised first email for each contact with AI, from your offer and your ideal-customer description.",
+  "Write a personalised first email for each contact with AI, from your offer and your ideal-customer description. Each sentence must trace to a stored fact and a source.",
   "Send from your own connected Gmail or Google Workspace address, so replies come straight to you.",
   "Deliver into each contact's local morning, with a gradual send ramp that slows down automatically if bounce or complaint signals appear.",
-  "Follow up automatically when nobody answers.",
-  "Detect replies and draft an answer for you to review before it goes out.",
+  "Follow up on day 3, 10, 21 and 45, then start a fresh thread every six months, until someone replies or unsubscribes.",
+  "Detect replies and draft an answer for you to review. With Autopilot replies switched on for a campaign, the AI can answer simple replies from the offer details you gave it; anything that needs a human is handed to you.",
+  "Find business leads from public directories (OpenStreetMap and Google Maps) or import your own contacts. The finder returns businesses, not named people, and only reads what a listing publishes.",
   "Import and export CSV, and paste up to 500 contacts at once.",
   "Test two subject lines against each other on a campaign (A/B).",
   "Write in Arabic as well as English.",
-  "Enforce exact limits in the database, not just the interface: 50 / 200 / 500 emails per day, 250 / 1,000 / 5,000 leads, and 1 / 5 / unlimited campaigns. Your agent hard-stops at the cap — there is no overage charge, because there is no overage.",
-  "Accept payment by card or by PayPal, as a single one-time charge.",
+  "Enforce exact limits in the database, not just the interface: free is 15 emails/day and 100 in total with 25 leads and 1 campaign; paid plans are 50 / 200 / 500 emails per day, 250 / 1,000 / 5,000 leads, and 1 / 5 / unlimited campaigns. Your agent hard-stops at the cap — there is no overage charge, because there is no overage.",
+  "Accept payment by card or with a PayPal account through PayPal's checkout, as a single one-time charge.",
 ];
 
 const CANNOT = [
   "We cannot guarantee your email lands in the inbox. Spam filtering belongs to the recipient's provider, not to us. We can keep your sending volume safe and screen for spam-triggering language; nobody can promise placement.",
   "Most directory listings do not publish an email address. Our system re-visits saved businesses in the background to pick one up when it appears, but many businesses only offer a contact form. Importing your own contacts is still the fastest route.",
-  "We find businesses, not named people. Directories tell us the company, its website and its phone number — never the owner's name or private address. When a site does publish a person's address (for example sarah.chen@acme.com) we keep the name and use it in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), we do not invent a person, and sending to those addresses is switched off because the greeting would expose it as bulk mail. Finding a named decision-maker needs a people-data provider such as Apollo or Hunter, which we do not resell or bundle. That is the honest limit of lead discovery today.",
-  "AI-written drafts are strong but not perfect. Read the one-click replies before you send them.",
-  "Open tracking uses a standard invisible pixel, so opens are approximate. Contacts using strict privacy tools or text-only inboxes may not be counted. Replies, bounces and sentiment are tracked accurately.",
+  "The finder returns businesses, not named people. Directories tell us the company, its website and its phone number — never the owner's name or private address. When a site does publish a person's address (for example sarah.chen@acme.com) we keep the name and use it in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), we do not invent a person, and sending to those addresses is switched off because the greeting would expose it as bulk mail. Finding a named decision-maker needs a people-data provider such as Apollo or Hunter, which we do not resell or bundle. That is the honest limit of lead discovery today.",
+  "AI-written drafts are strong but not perfect. Read every draft and every AI-drafted reply before it goes out.",
+  "Open tracking uses a standard invisible pixel, so opens are approximate and contacts using strict privacy tools or text-only inboxes may not be counted. Replies and bounces are tracked accurately; reply sentiment is AI-classified and can occasionally be wrong. Automated AI replies sent while Autopilot replies is on carry an unsubscribe line but do not yet include the postal-address footer that first emails and follow-ups carry.",
   "Some parts of the app interior are still English-only. The marketing site and customer emails are fully bilingual.",
   "Scheduled sending delivers into each contact's local morning, worked out from the country stored on the lead. A country with several time zones gets one window, chosen so nobody is emailed before 8am, and a lead with no country is sent 8–11am UTC. We cannot control the exact minute.",
-  "Support is handled by our team within 24 hours, occasionally a little slower across time zones.",
+  "Support is handled by a person, usually within 24 hours. We are a small team, so a reply can occasionally take a little longer.",
   "We do not offer a done-for-you or agency service. Everything on this site is self-serve software you run yourself.",
   "Card checkout is provided by PayPal and depends on their own risk checks. Buyers in some countries, or with cards PayPal declines, may be asked to log in to a PayPal account or may be unable to pay by card. PayPal decides this per buyer — we cannot override it.",
   "This is a young product. Some rough edges exist. We fix reported issues fast.",
@@ -75,7 +76,7 @@ const CHARTER = [
   {
     rule: "We separate software from promises",
     detail:
-      "Some things we offer are human commitments, not code: support replies within 24 hours, the onboarding call on the Agency plan, and priority support. We mark them as commitments because you cannot test them from a features list.",
+      "Some things are commitments from real people, not code: a person answers support, usually within 24 hours, and the 14-day money-back guarantee is honored without forms. We mark them as commitments because you cannot test them from a features list.",
   },
   {
     rule: "We honor our commitments",
@@ -97,7 +98,7 @@ const CHARTER = [
   {
     rule: "Our pricing is fully upfront",
     detail:
-      "The price on the card is the entire price. All taxes and fees are shown clearly before you confirm payment. No hidden charges, no bait-and-switch.",
+      "The price on the card is the entire price we charge. No add-on fees, no hidden charges, no bait-and-switch.",
     link: { to: "/billing", label: "See plans" },
   },
   {
@@ -114,7 +115,7 @@ const CHARTER = [
   {
     rule: "Your data is a sacred trust",
     detail:
-      "We never sell, rent, or share your data. Gmail tokens live in an isolated vault. Export or permanently delete everything with one click, anytime.",
+      "We never sell, rent, or share your data. Your Gmail token is encrypted at rest and restricted to the server. Export your data as JSON or delete your account in Settings, anytime.",
     link: { to: "/security", label: "How we protect data" },
   },
 ];
@@ -209,7 +210,7 @@ function HonestyPage() {
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
               <span>
-                Every plan is a <strong>single one-time charge</strong>. There is no subscription,
+                Every plan is a <strong>single one-time charge in USD</strong>. There is no subscription,
                 no auto-renewal and nothing to cancel.
               </span>
             </li>
@@ -251,7 +252,7 @@ function HonestyPage() {
         ))}
 
         <p className="pt-2 text-center text-xs text-muted-foreground">
-          This page is updated whenever a limitation is fixed or discovered. Last update: November
+          This page is updated whenever a limitation is fixed or discovered. Last update: December
           2026.
         </p>
 
@@ -266,6 +267,8 @@ function HonestyPage() {
           and we will make it right.
         </p>
       </section>
+
+      <SiteFooter />
     </div>
   );
 }

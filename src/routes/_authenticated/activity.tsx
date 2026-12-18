@@ -15,6 +15,12 @@ import {
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/activity")({
+  head: () => ({
+    meta: [
+      { title: "Activity log — OutshipAi" },
+      { name: "description", content: "Every email send, hold, block and follow-up, with the reason." },
+    ],
+  }),
   component: ActivityPage,
 });
 

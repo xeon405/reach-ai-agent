@@ -122,8 +122,8 @@ function ReviewPage() {
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             A new account is the unknown-sender period. Each email is written in full, then held here until you read
-            it. After 5 approved emails it sends on its own. Approving sends exactly the text you see — nothing is
-            rewritten after approval.
+            it. After your first 5 emails are sent, new emails go out on their own. Approving sends exactly the text
+            you see — nothing is rewritten after approval.
           </p>
         </div>
         <Badge variant="secondary" className="shrink-0">

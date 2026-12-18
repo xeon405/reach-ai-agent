@@ -13,6 +13,12 @@ import {
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
+  head: () => ({
+    meta: [
+      { title: "Lead finder — OutshipAi" },
+      { name: "description", content: "Find businesses and the email addresses they publish." },
+    ],
+  }),
   component: LeadFinderPage,
 });
 
@@ -391,7 +397,7 @@ function LeadFinderPage() {
           <div className="space-y-2">
             <label className="text-sm font-medium">Business Type *</label>
             <Input
-              placeholder="e.g. dentist, gym, restaurant"
+              placeholder="e.g. marketing agency, IT services, accountant"
               value={customNiche}
               onChange={(e) => { setCustomNiche(e.target.value); setSelectedNiche(""); }}
               className="flex-1"
@@ -922,8 +928,8 @@ function LeadFinderPage() {
             </Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            Businesses already on OutshipAi matching "{activeNiche}". Their email stays private — request a warm intro and they
-            choose to accept (so does the steady drip cadence you know).
+            Businesses already on OutshipAi matching "{activeNiche}". Their email stays private — request a warm intro
+            and they choose whether to accept.
           </p>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {network.map((m) => (
@@ -984,10 +990,8 @@ function LeadFinderPage() {
         <div className="rounded-lg border border-dashed border-border p-10 text-center">
           <Sparkles className="mx-auto h-10 w-10 text-muted-foreground/40" />
           <p className="mt-3 text-sm text-muted-foreground">
-            Select a business type above and click <strong>Find Leads</strong> to discover businesses with public emails.
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground/60">
-            Powered by Google Maps + email verification · 10,000 free searches/month
+            Pick a business type, add a city if you want one, and click <strong>Find Leads</strong>. Results come from
+            Google Maps and OpenStreetMap, and addresses are checked against each business's own website.
           </p>
         </div>
       )}

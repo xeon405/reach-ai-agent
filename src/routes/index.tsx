@@ -19,26 +19,26 @@ import { useLang } from "@/lib/i18n";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "OutshipAi — An AI Sales Agent That Finds Customers & Emails Them For You" },
+      { title: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent" },
       {
         name: "description",
         content:
-          "OutshipAi finds customers for you worldwide, writes a personal email to each one, follows up automatically, and sends the interested ones straight to you.",
+          "OutshipAi writes a personal cold email from what each business publishes, sends it from your own Gmail at a safe volume, and follows up on day 3, 10, 21 and 45.",
       },
-      { property: "og:title", content: "OutshipAi — Your AI Sales Agent" },
+      { property: "og:title", content: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent" },
       {
         property: "og:description",
         content:
-          "Finds customers for you worldwide, writes personal emails, handles the replies, and hands you the interested ones — automatically.",
+          "Personal first emails written from real details, sent from your own Gmail, with scheduled follow-ups. You keep the replies.",
       },
       { property: "og:image", content: "/og.png" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: "OutshipAi — Your AI Sales Agent" },
+      { name: "twitter:title", content: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent" },
       {
         name: "twitter:description",
         content:
-          "Finds customers for you worldwide, writes personal emails, handles the replies, and hands you the interested ones — automatically.",
+          "Personal first emails written from real details, sent from your own Gmail, with scheduled follow-ups. You keep the replies.",
       },
       { name: "twitter:image", content: "/og.png" },
     ],
@@ -54,60 +54,15 @@ export const Route = createFileRoute("/")({
               url: APP_BASE_URL,
               email: "outshipai@gmail.com",
               description:
-                "OutshipAi is an AI sales agent that finds ideal customers, writes personalized cold emails, follows up automatically, and surfaces interested replies.",
+                "OutshipAi is an AI cold-email writer and follow-up agent. It writes a personal first email from what each business publishes, sends from your own Gmail, and follows up on day 3, 10, 21 and 45.",
             },
             {
               "@type": "FAQPage",
-              mainEntity: [
-                {
-                  "@type": "Question",
-                  name: "Is this cold email spam?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "No. Every email is written for that one person and sent from your own real inbox at safe, low volumes, with checks that keep you out of the spam folder. Spam hurts senders — our system is built to avoid it.",
-                  },
-                },
-                {
-                  "@type": "Question",
-                  name: "What happens when someone unsubscribes?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "Every email carries a one-click unsubscribe that is honored instantly. OutshipAi keeps those addresses permanently out of everything you send later.",
-                  },
-                },
-                {
-                  "@type": "Question",
-                  name: "Will this work with my existing inbox?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "Yes — you connect your own Gmail or Google Workspace account. Emails are sent from you, in your voice, and replies land directly in your real inbox.",
-                  },
-                },
-                {
-                  "@type": "Question",
-                  name: "How fast will I see results?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "Setup takes about three minutes, and your first emails go out almost immediately. Most users see replies within the first week as personalization and follow-ups kick in.",
-                  },
-                },
-                {
-                  "@type": "Question",
-                  name: "Can it write in Arabic or other languages?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "Yes. Drafts answer naturally to what the person actually wrote, in their own language — Arabic, English, French, and more are supported.",
-                  },
-                },
-                {
-                  "@type": "Question",
-                  name: "How much does it cost?",
-                  acceptedAnswer: {
-                    "@type": "Answer",
-                    text: "It's free to start. Paid plans are $37, $79, or $149 one-time depending on volume; there is no auto-renewal.",
-                  },
-                },
-              ],
+              mainEntity: faqs.map((f) => ({
+                "@type": "Question",
+                name: f.q,
+                acceptedAnswer: { "@type": "Answer", text: f.a },
+              })),
             },
           ],
         }),
@@ -147,7 +102,7 @@ function FooterCol({ title, children }: { title: string; children: ReactNode }) 
 const faqs = [
   {
     q: "Is this cold email spam?",
-    a: "No. Every email is written for that one person and sent from your own real inbox at safe, low volumes, with checks that keep you out of the spam folder. Spam hurts senders — our system is built to avoid it.",
+    a: "No. Every email is written for that one person and sent from your own real inbox at safe, low volumes. Spam hurts senders, so volume is capped and every email carries a one-click unsubscribe. We cannot guarantee inbox placement — nobody can — but sending stays conservative.",
   },
   {
     q: "What happens when someone unsubscribes?",
@@ -159,11 +114,11 @@ const faqs = [
   },
   {
     q: "How fast will I see results?",
-    a: "There's no honest fixed answer — it depends on your list and your offer. Personalisation and follow-ups do most of the work, and replies usually come from the second or third email rather than the first.",
+    a: "There's no honest fixed answer — it depends on your list and your offer. Follow-ups do a lot of the work, so don't judge results from the first email alone. Replies land in your own Gmail, and you can watch them arrive.",
   },
   {
     q: "Can it write in Arabic or other languages?",
-    a: "Yes. Drafts answer naturally to what the person actually wrote, in their own language — Arabic, English, French, and more are supported.",
+    a: "Yes. First emails and follow-ups can be written in Arabic as well as English. Arabic-language leads get an Arabic draft.",
   },
   {
     q: "How much does it cost?",
@@ -175,7 +130,7 @@ const faqs = [
   },
   {
     q: "Why do you ask for my business name and address?",
-    a: "Two reasons, both plain: your name and address appear on the emails you send, so nobody is emailing strangers anonymously from our platform; and it lets us keep one free trial per business. It has to be a street address — a country or city on its own is not usable — and it is never published or shown to the people you email.",
+    a: "To keep one free trial per business: we compare the name and street address against existing accounts, and a later duplicate has to confirm it owns that business's domain. A country or city on its own cannot be checked, so it is not accepted. Your address is not printed in your emails — commercial emails carry a postal address in the footer.",
   },
 ];
 
@@ -183,20 +138,20 @@ const steps = [
   {
     n: "01",
     icon: Inbox,
-    title: "Connect your inbox",
-    text: "Link Gmail or Google Workspace in minutes — no credit card needed.",
+    title: "Connect your Gmail",
+    text: "Link Gmail or Google Workspace in about three minutes. Add your offer and who you want to reach. No credit card.",
   },
   {
     n: "02",
     icon: Search,
-    title: "We research & write",
-    text: "Every first email is written from what that business actually publishes, so it opens with them instead of a template.",
+    title: "It researches & writes",
+    text: "Each first email is built from what that business actually publishes — its services, location and recent work — so it reads like a person wrote it.",
   },
   {
     n: "03",
     icon: Send,
-    title: "We send & follow up",
-    text: "Autopilot keeps sending and following up, and sends anyone who is interested straight to your booking link the moment they're ready.",
+    title: "It sends & follows up",
+    text: "Emails go out from your inbox at a safe daily volume. Follow-ups go on day 3, 10, 21 and 45, then a fresh re-touch every six months. Replies land in your Gmail.",
   },
 ];
 
@@ -259,7 +214,7 @@ const plans = [
     nameKey: "plan_starter",
     price: 37,
     capKey: "cap_starter",
-    perkKeys: ["perk_all_core", "perk_reply_ab", "perk_arabic", "perk_tz", "perk_spam"],
+    perkKeys: ["perk_all_core", "perk_reply_ab", "perk_arabic", "perk_tz", "perk_spam", "perk_fu"],
   },
   {
     nameKey: "plan_growth",
@@ -270,9 +225,7 @@ const plans = [
       "perk_4x_send",
       "perk_4x_leads",
       "perk_5camp",
-      "perk_priority_support",
     ],
-    featured: true,
   },
   {
     nameKey: "plan_agency",
@@ -283,13 +236,76 @@ const plans = [
       "perk_2_5x_send",
       "perk_5x_leads",
       "perk_unlim",
-      "perk_onboarding",
     ],
   },
 ];
 
+function RoiSlider({ label, value, set, min, max, suffix }: { label: string; value: number; set: (n: number) => void; min: number; max: number; suffix: string }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between text-sm">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-semibold text-primary">{value}{suffix}</span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        value={value}
+        aria-label={label}
+        onChange={(e) => set(Number(e.target.value))}
+        className="slider-mono w-full"
+      />
+    </div>
+  );
+}
+
+function RoiCalculator() {
+  const { t } = useLang();
+  const [leads, setLeads] = useState(50);
+  const [replyPct, setReplyPct] = useState(5);
+  const [closePct, setClosePct] = useState(20);
+  const [deal, setDeal] = useState(1000);
+  const monthlyMeetings = Math.round(leads * 30 * (replyPct / 100) * (closePct / 100));
+  const revenue = monthlyMeetings * deal;
+
+  return (
+    <>
+      <div data-reveal className="reveal mb-10 text-center">
+        <div className="mb-4 flex items-center justify-center gap-3">
+          <span className="h-px w-8 bg-foreground/20" aria-hidden />
+          <p className="kicker">Calculator</p>
+          <span className="h-px w-8 bg-foreground/20" aria-hidden />
+        </div>
+        <h2 className="font-display text-2xl font-black tracking-tight md:text-3xl">What could this <span className="italic font-semibold">do for you?</span></h2>
+        <p className="mx-auto mt-3 max-w-xl leading-relaxed text-muted-foreground">{t("roi_sub")}</p>
+      </div>
+      <div data-reveal className="reveal grid gap-8 rounded-2xl border border-border bg-card p-8 shadow-card md:grid-cols-2 md:p-10">
+        <div className="space-y-6">
+          <RoiSlider label={t("roi_leads")} value={leads} set={setLeads} min={10} max={200} suffix="" />
+          <RoiSlider label={t("roi_reply")} value={replyPct} set={setReplyPct} min={1} max={15} suffix="%" />
+          <RoiSlider label={t("roi_close")} value={closePct} set={setClosePct} min={5} max={60} suffix="%" />
+          <RoiSlider label={t("roi_deal")} value={deal} set={setDeal} min={100} max={10000} suffix="$" />
+        </div>
+        <div className="flex flex-col justify-center rounded-2xl bg-gradient-primary p-8 text-center text-primary-foreground">
+          <div className="text-sm font-medium opacity-80">{t("roi_result")}</div>
+          <div className="mt-4 text-5xl font-extrabold tracking-tight">{monthlyMeetings}</div>
+          <div className="text-sm opacity-90">{t("roi_meetings")}</div>
+          <div className="mt-6 border-t border-white/20 pt-5">
+            <div className="text-2xl font-bold">${revenue.toLocaleString()}</div>
+            <div className="text-xs opacity-80">{t("roi_rev")}</div>
+          </div>
+        </div>
+      </div>
+      <p className="mt-6 text-center text-xs text-muted-foreground">
+        {t("roi_note")}
+      </p>
+    </>
+  );
+}
+
 function Landing() {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const [stats, setStats] = useState<{ emails_sent: number; agents: number } | null>(null);
   const [idle, setIdle] = useState(false);
 
@@ -372,21 +388,24 @@ function Landing() {
           <div className="flex flex-col items-start space-y-6 text-left max-w-xl z-10">
             <div className="inline-flex items-center gap-2 bg-white/70 border border-[#E0DED9] dark:bg-white/5 dark:border-neutral-700 dark:text-neutral-300 px-3.5 py-1.5 rounded-full text-xs text-neutral-500 font-normal">
               <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 dark:bg-neutral-100" />
-              Built by a hands-on outbound agency
+              Built for small teams that send their own email
             </div>
             <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tighter leading-[1.08] text-neutral-950 dark:text-neutral-50">
-              Your AI sales agent <br /> finds, writes &amp; sends.
+              Your cold email, <br /> written &amp; followed up.
             </h1>
-            <p className="text-base md:text-lg text-neutral-500 dark:text-neutral-400 font-normal leading-relaxed max-w-[420px]">
-              OutshipAi builds a lead list from public business listings, writes the first email for each, and follows up on autopilot — while you focus on closing.
+            <p className="text-base md:text-lg text-neutral-500 dark:text-neutral-400 font-normal leading-relaxed max-w-[440px]">
+              OutshipAi writes a personal first email from what each business publishes, sends it from your own Gmail, and follows up on day 3, 10, 21 and 45. You read the replies and close.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
-              <a
-                href="/auth"
+            <div className="flex flex-wrap items-center gap-4 pt-1">
+              <Link
+                to="/auth"
                 className="bg-neutral-950 hover:bg-neutral-800 dark:bg-neutral-100 dark:hover:bg-white dark:text-neutral-950 text-white font-medium px-6 py-3.5 rounded-full transition duration-200 flex items-center gap-2 text-sm shadow-md shadow-neutral-950/10 cursor-pointer"
               >
                 <span>Start free — no card needed</span>
                 <span>→</span>
+              </Link>
+              <a href="#how" className="text-sm font-medium text-neutral-600 underline underline-offset-4 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white">
+                See how it works
               </a>
             </div>
           </div>
@@ -399,35 +418,35 @@ function Landing() {
             ) : (
               <div className="hero-orb hero-orb-loading" aria-hidden />
             )}
-            <div className="float-email float1"><Mail className="h-3.5 w-3.5 shrink-0 text-neutral-900 dark:text-neutral-100" aria-hidden /> New lead found · Chicago</div>
+            <div className="float-email float1"><Mail className="h-3.5 w-3.5 shrink-0 text-neutral-900 dark:text-neutral-100" aria-hidden /> First draft ready · from their site</div>
             <div className="float-email float2"><Target className="h-3.5 w-3.5 shrink-0 text-neutral-900 dark:text-neutral-100" aria-hidden /> Reply detected · Interested</div>
-            <div className="float-email float3"><Calendar className="h-3.5 w-3.5 shrink-0 text-neutral-900 dark:text-neutral-100" aria-hidden /> Meeting booked · Tomorrow 2pm</div>
+            <div className="float-email float3"><Calendar className="h-3.5 w-3.5 shrink-0 text-neutral-900 dark:text-neutral-100" aria-hidden /> Follow-up scheduled · Day 10</div>
           </div>
         </div>
 
         <div className="mx-auto w-full max-w-5xl relative z-10">
           <div className="hero-mock">
             <span className="mock-accent" aria-hidden />
-            <div className="float-chip float-chip-a"><i aria-hidden />7.5% reply rate</div>
-            <div className="float-chip float-chip-b"><i aria-hidden />Booking requested</div>
+            <div className="float-chip float-chip-a"><i aria-hidden />Written from their page</div>
+            <div className="float-chip float-chip-b"><i aria-hidden />Sent from your Gmail</div>
             <div className="mock-head">
-              <span className="mock-title">Your outbound engine</span>
-              <span className="mock-live"><span className="mock-live-dot" />Running</span>
+              <span className="mock-title">Your outbound, handled</span>
+              <span className="mock-live"><span className="mock-live-dot" />Live</span>
             </div>
             <div className="mock-body">
               <div>
-                <div className="mock-num">{stats?.emails_sent ? stats.emails_sent.toLocaleString() : "8,940"}</div>
-                <div className="mock-num-lbl">cold emails sent</div>
+                <div className="mock-num">{stats?.emails_sent != null ? stats.emails_sent.toLocaleString() : "—"}</div>
+                <div className="mock-num-lbl">emails sent by all accounts</div>
               </div>
               <div className="mock-bars">
-                <div className="mock-row"><span>Leads researched</span><span className="mock-track"><i className="mock-fill" style={{ width: "68%" }} /></span><b>1,240</b></div>
-                <div className="mock-row"><span>New replies</span><span className="mock-track"><i className="mock-fill" style={{ width: "42%" }} /></span><b>96</b></div>
-                <div className="mock-row"><span>Meetings booked</span><span className="mock-track"><i className="mock-fill" style={{ width: "18%" }} /></span><b>12</b></div>
+                <div className="mock-row"><span>First email</span><span className="mock-track"><i className="mock-fill" style={{ width: "100%" }} /></span><b>Day 0</b></div>
+                <div className="mock-row"><span>Follow-ups</span><span className="mock-track"><i className="mock-fill" style={{ width: "60%" }} /></span><b>3 · 10 · 21 · 45</b></div>
+                <div className="mock-row"><span>Re-touch</span><span className="mock-track"><i className="mock-fill" style={{ width: "30%" }} /></span><b>6 months</b></div>
               </div>
             </div>
             <div className="mock-foot">
-              <span className="mock-chip"><i aria-hidden />Personalized drafts by AI</span>
-              <span className="mock-chip"><i aria-hidden />Follow-ups on autopilot</span>
+              <span className="mock-chip"><i aria-hidden />Built from page facts, not templates</span>
+              <span className="mock-chip"><i aria-hidden />Scheduled follow-ups</span>
               <span className="mock-chip"><i aria-hidden />One-click unsubscribe</span>
             </div>
           </div>
@@ -435,16 +454,16 @@ function Landing() {
 
         <div className="mx-auto w-full max-w-5xl flex flex-wrap items-center justify-center gap-12 md:gap-20 pt-14 z-10">
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50"><CountUp value={stats?.emails_sent ?? 8940} /></div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Cold emails sent</div>
+            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">{stats?.emails_sent != null ? <CountUp value={stats.emails_sent} /> : "—"}</div>
+            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Cold emails sent (live)</div>
           </div>
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">5%+</div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Avg reply rate</div>
+            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">100</div>
+            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Free emails, no card</div>
           </div>
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">3 min</div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Setup to first send</div>
+            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">One-time</div>
+            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">No subscription, no auto-renewal</div>
           </div>
         </div>
       </section>
@@ -468,10 +487,10 @@ function Landing() {
             <span className="h-px w-8 bg-foreground/20" aria-hidden />
           </div>
           <h2 className="font-display text-4xl font-black tracking-tight text-balance md:text-5xl">
-            Your full outbound team, <span className="italic font-semibold">automated</span>
+            The writing and follow-up, <span className="italic font-semibold">handled</span>
           </h2>
           <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-            Three AI workers running 24/7 so you can focus on closing.
+            Three parts of outbound that usually eat your week — done in the background, from your own inbox.
           </p>
         </div>
         <div className="grid gap-5 md:grid-cols-3">
@@ -502,10 +521,10 @@ function Landing() {
               <span className="h-px w-8 bg-foreground/20" aria-hidden />
             </div>
             <h2 className="font-display text-3xl font-black tracking-tight text-balance md:text-4xl">
-              Outbound on autopilot <span className="italic font-semibold">in three steps</span>
+              Set up once, <span className="italic font-semibold">in three steps</span>
             </h2>
             <p className="mx-auto mt-3 max-w-xl leading-relaxed text-muted-foreground">
-              No setup headaches. No template spam. Your agent does the heavy lifting.
+              No templates to edit and no list to buy. You describe your offer; the rest is prepared before you review it.
             </p>
           </div>
           <ol className="grid gap-5 md:grid-cols-3">
@@ -544,9 +563,11 @@ function Landing() {
                 <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
                   <p>Hi Sarah — I saw BrightLoop just opened self-serve signups. At that stage the first-week drop-off is usually the thing quietly capping growth.</p>
                   <p>We help teams at your stage turn more of those signups into active accounts without adding headcount. Worth a quick look?</p>
-                  <p className="text-foreground">— Alex, sent from your own inbox</p>
+                  <p className="text-foreground">— [Your name], sent from your own inbox</p>
                 </div>
-                <div className="mt-4 border-t border-border/50 pt-3 text-xs text-muted-foreground">One-click unsubscribe included · sent as you, at safe volumes</div>
+                <div className="mt-4 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+                  Written from BrightLoop's own site · one-click unsubscribe included
+                </div>
               </div>
             </div>
             <div data-reveal className="reveal overflow-hidden rounded-2xl border border-border bg-card shadow-card">
@@ -560,11 +581,11 @@ function Landing() {
                   <div className="font-semibold">Re: Quick idea for BrightLoop&#39;s onboarding</div>
                 </div>
                 <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
-                  <p>Hi Alex — this is actually spot on. We&#39;re reworking onboarding next month. Can you send over some times for a quick call?</p>
+                  <p>Hi [Your name] — this is actually spot on. We&#39;re reworking onboarding next month. Can you send over some times for a quick call?</p>
                 </div>
                 <div className="mt-4 rounded-xl bg-muted/60 p-4">
-                  <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Autopilot next step</div>
-                  <p className="mt-2 text-sm text-foreground">Booking link sent automatically · moved to &ldquo;Hot leads&rdquo;</p>
+                  <div className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">What happens next</div>
+                  <p className="mt-2 text-sm text-foreground">The reply is marked Interested in your Gmail. A draft answer is ready for you to review — or with Autopilot replies on, the agent can answer simple questions from your own offer details.</p>
                 </div>
               </div>
             </div>
@@ -577,20 +598,20 @@ function Landing() {
       <div data-reveal className="reveal stats-strip">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-6 py-14 text-center md:grid-cols-4 md:px-10">
           <div>
-            <div className="font-display text-4xl font-bold text-brand"><CountUp value={stats?.emails_sent ?? 8940} /></div>
-            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Cold emails sent</div>
+            <div className="font-display text-4xl font-bold text-brand">Day 3 to 45</div>
+            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Follow-up schedule</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">5%+</div>
-            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Avg reply rate</div>
+            <div className="font-display text-4xl font-bold text-brand">6 months</div>
+            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Re-touch after that</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">24/7</div>
-            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Autopilot send + follow-up</div>
+            <div className="font-display text-4xl font-bold text-brand">100</div>
+            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Free emails, 15 a day</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">3 min</div>
-            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Setup to first send</div>
+            <div className="font-display text-4xl font-bold text-brand">One-time</div>
+            <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">No subscription</div>
           </div>
         </div>
       </div>
@@ -616,17 +637,8 @@ function Landing() {
                 key={p.nameKey}
                 data-reveal
                 style={{ transitionDelay: `${i * 80}ms` }}
-                className={`reveal relative rounded-2xl border bg-card p-8 shadow-card md:p-10 ${
-                  p.featured
-                    ? "border-primary shadow-glow ring-1 ring-primary/40"
-                    : "border-border"
-                }`}
+                className="reveal relative rounded-2xl border border-border bg-card p-8 shadow-card md:p-10"
               >
-                {p.featured && (
-                  <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-primary px-3 py-1 text-xs font-semibold text-primary-foreground">
-                    {t("plan_popular")}
-                  </div>
-                )}
                 <h3 className="text-lg font-semibold">{t(p.nameKey)}</h3>
                 <div className="mt-4 flex items-baseline gap-1">
                   <span className="text-5xl font-bold tracking-tight">${p.price}</span>
@@ -641,11 +653,7 @@ function Landing() {
                     </li>
                   ))}
                 </ul>
-                <Button
-                  asChild
-                  className={`mt-8 w-full ${p.featured ? "bg-gradient-primary shadow-glow" : ""}`}
-                  variant={p.featured ? "default" : "outline"}
-                >
+                <Button asChild className="mt-8 w-full" variant="outline">
                   <Link to="/auth">{t("start_free")}</Link>
                 </Button>
               </div>
@@ -656,6 +664,9 @@ function Landing() {
             <span className="flex items-center gap-2">{t("badge_cancel")}</span>
             <span className="flex items-center gap-2">{t("badge_support")}</span>
           </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground">
+            Create your free account first. Paid plans are one-time charges, available in Billing whenever you need more volume.
+          </p>
           <p className="mt-8 text-center text-sm text-muted-foreground">
             {t("free_pre")}<strong className="text-foreground">{t("free_num")}</strong>{t("free_post")}
           </p>
@@ -669,58 +680,7 @@ function Landing() {
 
       <section className="border-t border-border/50">
         <div className="mx-auto max-w-4xl px-6 py-16 md:px-10">
-          {(() => {
-            const [leads, setLeads] = useState(50);
-            const [replyPct, setReplyPct] = useState(5);
-            const [closePct, setClosePct] = useState(20);
-            const [deal, setDeal] = useState(1000);
-            const monthlyMeetings = Math.round(leads * 30 * (replyPct / 100) * (closePct / 100));
-            const revenue = monthlyMeetings * deal;
-            const Slider = ({ label, value, set, min, max, suffix }: { label: string; value: number; set: (n: number) => void; min: number; max: number; suffix: string }) => (
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">{label}</span>
-                  <span className="font-semibold text-primary">{value}{suffix}</span>
-                </div>
-                <input type="range" min={min} max={max} value={value}
-                  onChange={(e) => set(Number(e.target.value))}
-                  className="slider-mono w-full" />
-              </div>
-            );
-            return (
-              <>
-                <div data-reveal className="reveal mb-10 text-center">
-                  <div className="mb-4 flex items-center justify-center gap-3">
-                    <span className="h-px w-8 bg-foreground/20" aria-hidden />
-                    <p className="kicker">Calculator</p>
-                    <span className="h-px w-8 bg-foreground/20" aria-hidden />
-                  </div>
-                  <h2 className="font-display text-2xl font-black tracking-tight md:text-3xl">What could this <span className="italic font-semibold">do for you?</span></h2>
-                  <p className="mx-auto mt-3 max-w-xl leading-relaxed text-muted-foreground">{t("roi_sub")}</p>
-                </div>
-                <div data-reveal className="reveal grid gap-8 rounded-2xl border border-border bg-card p-8 shadow-card md:grid-cols-2 md:p-10">
-                  <div className="space-y-6">
-                    <Slider label="Leads contacted per day" value={leads} set={setLeads} min={10} max={200} suffix="" />
-                    <Slider label="Expected reply rate" value={replyPct} set={setReplyPct} min={1} max={15} suffix="%" />
-                    <Slider label="Replies that become meetings" value={closePct} set={setClosePct} min={5} max={60} suffix="%" />
-                    <Slider label="Average deal value" value={deal} set={setDeal} min={100} max={10000} suffix="$" />
-                  </div>
-                  <div className="flex flex-col justify-center rounded-2xl bg-gradient-primary p-8 text-center text-primary-foreground">
-                    <div className="text-sm font-medium opacity-80">{t("roi_result")}</div>
-                    <div className="mt-4 text-5xl font-extrabold tracking-tight">{monthlyMeetings}</div>
-                    <div className="text-sm opacity-90">{t("roi_meetings")}</div>
-                    <div className="mt-6 border-t border-white/20 pt-5">
-                      <div className="text-2xl font-bold">${revenue.toLocaleString()}</div>
-                      <div className="text-xs opacity-80">{t("roi_rev")}</div>
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-6 text-center text-xs text-muted-foreground">
-                  {t("roi_note")}
-                </p>
-              </>
-            );
-          })()}
+          <RoiCalculator />
         </div>
       </section>
 
@@ -764,9 +724,9 @@ function Landing() {
       {/* CTA */}
       <section className="px-6 pb-24 pt-4">
         <div data-reveal className="reveal cta-band">
-          <h2 className="font-display text-3xl font-black tracking-tight md:text-4xl">Ready to outsource your cold outreach?</h2>
+          <h2 className="font-display text-3xl font-black tracking-tight md:text-4xl">Ready to stop writing cold emails by hand?</h2>
           <p className="mx-auto mt-3 max-w-xl text-sm text-white/70 md:text-base">
-            OutshipAi writes the emails, follows up until someone answers, and hands you the replies — so you only close.
+            OutshipAi writes the first email from the business's own page and follows up on a fixed schedule from your Gmail, so you only step in when someone replies.
           </p>
           <div className="mt-8 flex justify-center">
             <Button asChild size="lg" className="h-12 bg-white px-8 text-black hover:bg-white/90 hover:shadow-lg">
@@ -784,7 +744,7 @@ function Landing() {
             <div>
               <Logo />
               <p className="mt-4 max-w-xs text-sm leading-relaxed text-muted-foreground">
-                Your AI outreach agent — writes the cold emails from what each business publishes, follows up on a fixed schedule, and surfaces the replies that matter. On autopilot.
+                An AI cold-email writer and follow-up agent. It writes from what each business publishes, sends from your own Gmail on a fixed schedule, and surfaces the replies that matter.
               </p>
             </div>
             <FooterCol title="Product">
@@ -798,6 +758,7 @@ function Landing() {
               <Link to="/stats" className="nav-link hover:text-foreground">Live stats</Link>
               <Link to="/status" className="nav-link hover:text-foreground">{t("footer_status")}</Link>
               <Link to="/honesty" className="nav-link hover:text-foreground">Honesty</Link>
+              <Link to="/developers" className="nav-link hover:text-foreground">Developers</Link>
             </FooterCol>
             <FooterCol title="Legal">
               <Link to="/security" className="nav-link hover:text-foreground">{t("footer_security")}</Link>

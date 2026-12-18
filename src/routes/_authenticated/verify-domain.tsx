@@ -9,6 +9,12 @@ import { toast } from "sonner";
 import { ArrowLeft, Check, Copy, Loader2, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/verify-domain")({
+  head: () => ({
+    meta: [
+      { title: "Verify domain — OutshipAi" },
+      { name: "description", content: "Confirm your business domain to resume sending." },
+    ],
+  }),
   component: VerifyDomainPage,
 });
 
@@ -146,11 +152,11 @@ function VerifyDomainPage() {
             You can remove the TXT record from your DNS now — verification is already saved.
           </p>
         </div>
-        <Link to="/dashboard">
-          <Button variant="outline">
+        <Button asChild variant="outline">
+          <Link to="/dashboard">
             <ArrowLeft className="mr-2 h-4 w-4" /> Back to dashboard
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
     );
   }
@@ -162,11 +168,11 @@ function VerifyDomainPage() {
         <div className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
           This account hasn't been asked to verify a domain. Nothing here is blocking you.
           <div className="mt-4">
-            <Link to="/dashboard">
-              <Button variant="outline">
+            <Button asChild variant="outline">
+              <Link to="/dashboard">
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back to dashboard
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -264,11 +270,11 @@ function VerifyDomainPage() {
         </p>
       </div>
 
-      <Link to="/dashboard">
-        <Button variant="outline">
+      <Button asChild variant="outline">
+        <Link to="/dashboard">
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to dashboard
-        </Button>
-      </Link>
+        </Link>
+      </Button>
     </div>
   );
 }

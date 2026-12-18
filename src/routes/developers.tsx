@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/site-header";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
+import { SiteFooter } from "@/components/site-footer";
 
 export const Route = createFileRoute("/developers")({
   head: () => ({
@@ -144,7 +145,7 @@ const ok = timingSafeEqual(Buffer.from(expected), Buffer.from(vPart.slice(3)));`
           <h2 className="text-base font-semibold">5. Email log</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Every send, hold and block writes an audit row before it acts. Read the same trail at{" "}
-            <a className="text-primary hover:underline" href="/activity">Email log</a> or through{" "}
+            <Link className="text-primary hover:underline" to="/activity">Email log</Link> or through{" "}
             <code className="text-[11px]">/v1/activity</code>. Reasons are codes such as{" "}
             <code className="text-[11px]">daily_limit</code>,{" "}
             <code className="text-[11px]">quiet_hours</code> and{" "}
@@ -153,10 +154,11 @@ const ok = timingSafeEqual(Buffer.from(expected), Buffer.from(vPart.slice(3)));`
         </section>
 
         <p className="mt-10 text-xs text-muted-foreground">
-          Questions: support@out-ship.com. If a key leaks, revoke it in Settings; revoked keys stop
-          working immediately.
+          Questions:{" "}
+          <a href="mailto:outshipai@gmail.com" className="underline hover:text-foreground">outshipai@gmail.com</a>. If a key leaks, revoke it in Settings; revoked keys stop working immediately.
         </p>
       </main>
+      <SiteFooter />
     </div>
   );
 }

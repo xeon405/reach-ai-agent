@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -19,6 +19,16 @@ interface PayPalConfig {
   env: "sandbox" | "live";
 }
 
+const SHARED_FEATURES = [
+  "AI emails written from each business's public page",
+  "Sends from your own connected Gmail",
+  "Follow-ups on day 3, 10, 21 and 45, then a 6-month re-touch",
+  "Reply detection and draft answers",
+  "A/B subject testing",
+  "Arabic and English writing",
+  "CSV import & export",
+];
+
 const PLANS = [
   {
     id: "starter",
@@ -26,14 +36,10 @@ const PLANS = [
     price: 37,
     badge: null,
     features: [
-      "AI Lead Finder (open directories)",
-      "Gmail integration",
-      "Auto follow-ups (day 3)",
-      "Personalized AI emails",
-      "Reply detection & alerts",
-      "A/B subject testing",
-      "Arabic email writing",
-      "CSV import & export",
+      "50 emails per day",
+      "250 leads",
+      "1 campaign at a time",
+      ...SHARED_FEATURES,
       "Email support",
     ],
   },
@@ -41,27 +47,24 @@ const PLANS = [
     id: "growth",
     name: "Growth",
     price: 79,
-    badge: "Most Popular",
+    badge: null,
     features: [
       "Everything in Starter",
-      "4x daily sending limit (200/day)",
-      "4x lead capacity (1,000)",
+      "200 emails per day",
+      "1,000 leads",
       "5 campaigns at a time",
-      "Priority email support",
     ],
-    popular: true,
   },
   {
     id: "agency",
     name: "Agency",
     price: 149,
-    badge: "Best Value",
+    badge: null,
     features: [
       "Everything in Growth",
-      "2.5x Growth's daily limit (500/day)",
-      "5x Growth's lead capacity (5,000)",
+      "500 emails per day",
+      "5,000 leads",
       "Unlimited campaigns",
-      "Onboarding call + priority support",
     ],
   },
 ];
@@ -91,7 +94,7 @@ async function invokeJson<T>(fn: string, body: Record<string, unknown>): Promise
 }
 
 function BillingPage() {
-  const [plan, setPlan] = useState("starter");
+  const [plan, setPlan] = useState("free");
   const [userId, setUserId] = useState<string | null>(null);
   const [paypalConfig, setPaypalConfig] = useState<PayPalConfig | null>(null);
   const [configLoaded, setConfigLoaded] = useState(false);
@@ -267,18 +270,18 @@ function BillingPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl border border-border bg-card/60 px-6 py-4 text-sm text-muted-foreground">
-        <span>No hidden fees · taxes shown at checkout before you pay</span>
+        <span>One-time USD price · no subscription, no auto-renewal</span>
         <span>Exact email caps — hard stop, never overage</span>
         <span>Prices never change based on your activity</span>
-        <span>14-day money-back on your first purchase</span>
-        <a
-          href="/honesty"
+        <span>14-day money-back guarantee on your first purchase</span>
+        <Link
+          to="/honesty"
           target="_blank"
           rel="noreferrer"
           className="font-medium text-primary underline underline-offset-4"
         >
           Our Honesty Charter →
-        </a>
+        </Link>
       </div>
 
       {checkoutReady && paypalConfig?.env === "sandbox" && (
@@ -294,9 +297,7 @@ function BillingPage() {
           return (
             <div
               key={p.id}
-              className={`rounded-lg border bg-card p-4 relative flex flex-col ${
-                p.popular ? "border-primary ring-1 ring-primary/40" : "border-border"
-              }`}
+              className="rounded-lg border border-border bg-card p-4 relative flex flex-col"
             >
               {p.badge && (
                 <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-primary text-primary-foreground text-xs font-bold px-3 py-1 rounded-full whitespace-nowrap">
@@ -429,5 +430,8 @@ function BillingPage() {
 }
 
 export const Route = createFileRoute("/_authenticated/billing")({
+  head: () => ({
+    meta: [{ title: "Billing — OutshipAi" }],
+  }),
   component: BillingPage,
 });
