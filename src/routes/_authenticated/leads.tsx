@@ -10,6 +10,7 @@ import { Download, Search, Plus, Upload, Sparkles, Trash2, Pencil, Globe } from 
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { parseCsv, cell, normalizeWebsite, headerRow, dataRows } from "@/lib/csv-import";
+import { countryFromCell, inferCountry } from "@/lib/country-infer";
 
 export const Route = createFileRoute("/_authenticated/leads")({
   head: () => ({
@@ -256,6 +257,7 @@ function LeadsPage() {
     let imported = 0;
     let skipped = 0;
     let capped = false;
+    let inferredCountries = 0;
     const toEnrich: string[] = [];
 
     for (const row of rows) {
@@ -267,6 +269,26 @@ function LeadsPage() {
       // of businesses useless.
       if (!email && !website) { skipped++; continue; }
 
+      // Most directory CSVs have no country column, so the country picker used
+      // to be a manual all-or-nothing choice. Read it from the row's own
+      // location data instead; the form picker is now only the fallback for
+      // rows that carry no location hint at all.
+      const address = cell(row, "address");
+      const explicitCountry = countryFromCell(cell(row, "country"));
+      const inferredCountry = explicitCountry
+        ? null
+        : inferCountry({
+            address,
+            location: cell(row, "location"),
+            state: cell(row, "state"),
+            city: cell(row, "city"),
+            postal: cell(row, "postal"),
+            phone: cell(row, "phone"),
+            website: website ?? cell(row, "website"),
+            email: rawEmail,
+          });
+      if (inferredCountry) inferredCountries++;
+
       const { data: inserted, error } = await supabase
         .from("leads")
         .insert({
@@ -275,9 +297,10 @@ function LeadsPage() {
           name: cell(row, "name") || null,
           company: cell(row, "company") || null,
           job_title: cell(row, "job_title") || null,
-          country: cell(row, "country") || form.country || null,
+          country: explicitCountry || inferredCountry || form.country || null,
           city: cell(row, "city") || null,
           phone: cell(row, "phone") || null,
+          address: address || null,
           website,
           // CSV rows used to arrive with no campaign, so they never got picked
           // up by send-campaign and sat in the list forever. Attach the campaign
@@ -321,6 +344,7 @@ function LeadsPage() {
       if (found > 0) parts.push(`${found} email${found === 1 ? "" : "s"} found on their website`);
       if (named > 0) parts.push(`${named} named contact${named === 1 ? "" : "s"}`);
       if (role > 0) parts.push(`${role} shared inbox${role === 1 ? "" : "es"}`);
+      if (inferredCountries > 0) parts.push(`${inferredCountries} countr${inferredCountries === 1 ? "y" : "ies"} auto-detected`);
       if (toEnrich.length > batch.length) parts.push(`${toEnrich.length - batch.length} can be looked up next`);
       toast.success(parts.join(" · "));
     }
@@ -471,7 +495,7 @@ function LeadsPage() {
           <Button variant="outline" onClick={exportCsv}>
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
-          <label>
+          <label title="Country is detected automatically from the CSV — country, address, state, city, postal code, phone, website or email.">
             <Button variant="outline" disabled={importing} asChild>
               <span><Upload className="mr-1.5 h-3.5 w-3.5" /> {importing ? "Importing..." : "Import CSV"}</span>
             </Button>

@@ -53,8 +53,12 @@ export const COLUMN_ALIASES: Record<string, string[]> = {
   ],
   website: ["website", "web site", "web", "url", "site", "domain", "website url", "homepage", "link"],
   job_title: ["job title", "title", "position", "role", "designation"],
-  country: ["country", "nation"],
+  country: ["country", "nation", "country name", "country code", "country/region"],
+  state: ["state", "state/province", "state or province", "province", "region", "state/region"],
   city: ["city", "town"],
+  postal: ["postal code", "postcode", "zip", "zip code", "zipcode", "zip/postal code", "postal", "pincode", "pin code"],
+  address: ["address", "street address", "full address", "business address", "street"],
+  location: ["location", "place", "area"],
   phone: ["phone", "phone number", "telephone", "mobile", "tel"],
   campaign_id: ["campaign_id", "campaign"],
 };
