@@ -157,8 +157,10 @@ function CampaignReviewPage() {
       const { data, error } = await supabase.functions.invoke("generate-email", {
         body: {
           leadId: lead.id,
-          leadName: lead.name ?? "there",
-          leadCompany: lead.company ?? "your company",
+          // A blank name is blank — never the placeholder "there", which
+          // produced "Hi There," and a bogus fact named "there".
+          leadName: lead.name ?? "",
+          leadCompany: lead.company ?? "",
           leadJobTitle: lead.job_title ?? "",
           yourCompany: profile?.name ?? "OutshipAi",
           yourOffer: profile?.offer ?? "our service",

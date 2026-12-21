@@ -17,8 +17,9 @@ import {
   replaceGreetingLine,
 } from "./fact-writer.ts";
 import { buildBIContext, sellingPoints } from "./business-context.ts";
-import { buildColdEmailPrompt } from "./cold-email-prompt.ts";
+import { buildColdEmailPrompt, scrubVoiceClaims, toneInstruction } from "./cold-email-prompt.ts";
 import { fallbackEmail, sanitizeSubject } from "./fallback-email.ts";
+import { inferNiche } from "./niche.ts";
 
 let passed = 0;
 const failures: string[] = [];
@@ -372,6 +373,103 @@ ok(
 ok(
   prompt.includes("day 3, day 10, day 21 and day 45"),
   "the owner's points reach the writer prompt",
+);
+
+console.log("");
+console.log("niche adaptation — the writer speaks the lead's line of work");
+
+const healthcareNiche = inferNiche({
+  company: "Ally Healthcare Staffing",
+  website: "https://allyhealthcarestaffing.com",
+});
+const nichePrompt = buildColdEmailPrompt({
+  facts: pointFacts,
+  senderName: "Sam",
+  leadName: "",
+  leadCompany: "Ally Healthcare Staffing",
+  offer: "cold email written and followed up for you",
+  sellingPoints: [pointsText],
+  tone: toneInstruction("direct"),
+  niche: healthcareNiche,
+  voice: "I keep it short. I'm good at finding the businesses. No fluff.",
+});
+ok(
+  nichePrompt.includes("THIS LEAD'S NICHE"),
+  "the lead's niche block reaches the writer prompt",
+);
+ok(
+  nichePrompt.includes("healthcare staffing and recruiting agency"),
+  "the prompt names the lead's niche",
+);
+ok(
+  nichePrompt.includes("Credentialing"),
+  "the prompt carries truthful pain angles for the niche",
+);
+ok(
+  nichePrompt.includes("TONE: Direct and brisk"),
+  "toneInstruction feeds the shared prompt",
+);
+ok(
+  !nichePrompt.includes("finding the businesses"),
+  "the stale discovery claim is scrubbed from the voice sample",
+);
+ok(
+  nichePrompt.includes("I keep it short. No fluff."),
+  "the rest of the sender's voice survives the scrub",
+);
+eq(
+  scrubVoiceClaims("Short sentences. We find leads on Google Maps. Plain words."),
+  "Short sentences. Plain words.",
+  "scrubVoiceClaims drops only the discovery sentence",
+);
+
+const nicheFallback = fallbackEmail({
+  senderName: "OutshipAi",
+  lead: { company: "Ally Healthcare Staffing" },
+  offer: "cold email written and followed up for you",
+  niche: healthcareNiche,
+});
+ok(
+  nicheFallback.body.startsWith("Hi Ally Healthcare Staffing team,"),
+  "the niche-aware fallback keeps the real greeting",
+);
+ok(
+  nicheFallback.body.includes("Credentialing"),
+  "the fallback opens with the niche's first pain angle",
+);
+ok(
+  nicheFallback.body.includes("What we do: cold email written and followed up for you."),
+  "the fallback keeps its plain offer line",
+);
+ok(
+  nicheFallback.body.includes("Best regards,\nOutshipAi"),
+  "the fallback keeps its sign-off",
+);
+
+const nicheDraft = JSON.stringify({
+  subject: "Follow-ups for busy recruiters",
+  draft:
+    "Hi Ally Healthcare Staffing team,\n\nCredentialing and compliance slow every placement, and the desk only wins the ones that keep moving.\nOur AI writes and sends personalized cold emails from your Gmail and handles follow-ups on day 3, 10, 21 and 45.\nWant me to send over how it works?\n\nBest regards,\nOutshipAi",
+  claims: [],
+});
+const nicheFacts: Fact[] = factsFromLead(
+  { name: "Ally Healthcare Staffing", company: "Ally Healthcare Staffing", city: "Macon" },
+  { extra: [{ kind: "offer", value: "cold email written and sent from your Gmail", source: "you" }] },
+);
+const nicheOut = guardDraft(nicheDraft, nicheFacts, {
+  lenient: true,
+  anchors: ["Ally Healthcare Staffing", "Macon"],
+  greeting: "Hi Ally Healthcare Staffing team,",
+  signOff: "Best regards,\nOutshipAi",
+  points: [pointsText],
+});
+ok(
+  nicheOut.content.includes("Credentialing and compliance slow every placement"),
+  "a truthful niche pain sentence survives enforcement without a lead fact",
+);
+ok(
+  !nicheOut.empty,
+  "the niche-aware draft is sendable",
 );
 
 console.log("");

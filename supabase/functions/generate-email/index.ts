@@ -10,8 +10,9 @@ import {
   recipientGreeting,
 } from "../_shared/fact-writer.ts";
 import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
-import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
+import { buildColdEmailPrompt, toneInstruction } from "../_shared/cold-email-prompt.ts";
 import { buildBIContext, sellingPoints } from "../_shared/business-context.ts";
+import { coldEmailProfile, inferNicheForLead } from "../_shared/niche.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,13 +59,23 @@ serve(async (req) => {
       return json({ error: "Daily AI limit reached. Try again tomorrow or upgrade your plan." }, 429);
     }
 
-    const { leadId, leadName, leadCompany, leadJobTitle, yourCompany, yourOffer } = await req.json();
-    if (!leadName || !leadCompany) {
-      throw new Error("leadName and leadCompany are required");
+    const body = await req.json();
+    const { leadId, yourCompany, yourOffer } = body;
+    const rawLeadName = typeof body.leadName === "string" ? body.leadName.trim() : "";
+    // Older preview clients sent the placeholder "there" when a lead had no
+    // contact name. Treat it as no name so the greeting is "Hi X team," and no
+    // fact is created for a person called "There".
+    const leadName = rawLeadName.toLowerCase() === "there" ? "" : rawLeadName;
+    const leadCompany = typeof body.leadCompany === "string" ? body.leadCompany.trim() : "";
+    if (!leadName && !leadCompany) {
+      throw new Error("leadCompany is required");
     }
+    // A blank company still needs a recipient phrase for the prompt/facts; the
+    // person's name is the only other identifier we were given.
+    const leadCompanyForPrompt = leadCompany || leadName;
     // A title is optional: only a real contact has one. A business lead is
     // addressed as "the team at X", not as a title or an industry phrase.
-    const jobTitle = typeof leadJobTitle === "string" ? leadJobTitle.trim() : "";
+    const jobTitle = typeof body.leadJobTitle === "string" ? body.leadJobTitle.trim() : "";
     if (groqKeys().length === 0) throw new Error("No GROQ API keys configured");
 
     // Sender identity: real name/signature so the AI never signs "[Your Name]"
@@ -87,45 +98,76 @@ serve(async (req) => {
     if (typeof leadId === "string" && leadId) {
       const { data: lead } = await supabase
         .from("leads")
-        .select("category, city, address, country, rating, website, phone, email_status, email_is_role")
+        .select("category, city, address, country, rating, website, phone, email_status, email_is_role, campaign_id")
         .eq("id", leadId)
         .eq("user_id", userId)
         .maybeSingle();
       leadRow = (lead ?? {}) as Record<string, unknown>;
     }
 
+    // Campaign niche, tone and target audience. Preview used to ignore the
+    // campaign entirely, so the copy could not match the campaign the email
+    // would actually be sent from.
+    let campaign: Record<string, unknown> | null = null;
+    if (typeof leadRow.campaign_id === "string" && leadRow.campaign_id) {
+      const { data: camp } = await supabase
+        .from("campaigns")
+        .select("name, target_icp, tone")
+        .eq("id", leadRow.campaign_id)
+        .eq("user_id", userId)
+        .maybeSingle();
+      campaign = (camp ?? null) as Record<string, unknown> | null;
+    }
+
     // Same rule as the worker that actually sends: Arabic name/company, an
     // Arabic-country lead, or an Arabic sender identity. Preview and Send must
     // agree, or a Riyadh lead previews in English and arrives in Arabic.
     const arabic = detectLeadLanguage(
-      { name: leadName, company: leadCompany, country: leadRow.country },
+      { name: leadName, company: leadCompanyForPrompt, country: leadRow.country },
       prof,
     ) === "ar";
 
     const leadCategory = typeof leadRow.category === "string" ? leadRow.category : null;
     const leadCity = typeof leadRow.city === "string" ? leadRow.city : null;
 
+    // Same inference the sender uses: lead signals first, then the campaign's
+    // name/target ICP, then the owner's chosen autopilot niche.
+    const niche = inferNicheForLead({
+      lead: leadRow,
+      campaign,
+      profile: prof as Record<string, unknown> | null,
+      fallbackLead: {
+        name: leadName,
+        company: leadCompanyForPrompt,
+        jobTitle,
+      },
+    });
+
     // The only business input to the writer. Name, company and job title come
     // from the caller; the rest from the lead row. Page-level facts are added
     // later, once the lead has a fetched page.
     const facts = factsFromLead(leadRow, {
-      listingUrl: listingUrl(leadName, leadRow.address ?? leadCity),
+      listingUrl: listingUrl(leadName || leadCompanyForPrompt, leadRow.address ?? leadCity),
       extra: [
-        { kind: "name", value: leadName, source: "you" },
-        { kind: "company", value: leadCompany, source: "you" },
+        ...(leadName ? [{ kind: "name" as const, value: leadName, source: "you" as const }] : []),
+        { kind: "company" as const, value: leadCompanyForPrompt, source: "you" as const },
         ...(jobTitle ? [{ kind: "job_title" as const, value: jobTitle, source: "you" as const }] : []),
-        { kind: "offer", value: yourOffer ?? "our service", source: "you" },
+        { kind: "offer" as const, value: yourOffer ?? "our service", source: "you" as const },
       ],
     });
 
-    const openerDirective = pickOpenerDirective(`${sanitizeForPrompt(leadName, 80)}-${sanitizeForPrompt(leadCompany, 120)}`, {
+    const openerDirective = pickOpenerDirective(`${sanitizeForPrompt(leadName, 80)}-${sanitizeForPrompt(leadCompanyForPrompt, 120)}`, {
       hasLeadFacts: Boolean(leadCategory && leadCity),
     });
 
     // The same business context the sender uses. Preview used to omit it, so
     // the draft shown was less personalised than the email that actually went
-    // out — the one thing Preview must never do.
-    const biCtx = buildBIContext(prof ?? {}, { forColdEmail: true });
+    // out — the one thing Preview must never do. The saved "ideal customer" and
+    // any conflicting "chosen niche" are omitted: the lead's own niche wins.
+    const biCtx = buildBIContext(
+      coldEmailProfile(prof as Record<string, unknown> | null, niche),
+      { forColdEmail: true },
+    );
     const points = sellingPoints(prof?.selling_points);
 
     // The same prompt the sender uses. Preview and Send must ask the model the
@@ -134,12 +176,14 @@ serve(async (req) => {
       facts,
       senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
       leadName,
-      leadCompany,
+      leadCompany: leadCompanyForPrompt,
       leadJobTitle: jobTitle,
       offer: yourOffer ?? prof?.offer ?? "our service",
       biContext: biCtx,
+      tone: toneInstruction(String(campaign?.tone ?? "")),
       sellingPoints: points,
       voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
+      niche,
       arabic,
       openerDirective,
     });
@@ -156,10 +200,10 @@ serve(async (req) => {
     // sender uses, so Preview shows what would actually go out.
     const outcome = guardDraft(raw, facts, {
       lenient: true,
-      anchors: [leadName, leadCompany, leadCity ?? "", leadCategory ?? ""]
+      anchors: [leadName, leadCompanyForPrompt, leadCity ?? "", leadCategory ?? ""]
         .map((v) => String(v ?? "").trim())
         .filter((v) => v.length >= 4),
-      greeting: recipientGreeting(leadName, leadCompany),
+      greeting: recipientGreeting(leadName, leadCompanyForPrompt),
       signOff: arabic
         ? `مع التحية،\n${senderName || "OutshipAi"}`
         : `Best regards,\n${senderName || "OutshipAi"}`,
@@ -169,9 +213,10 @@ serve(async (req) => {
     const fallback = outcome.empty
       ? fallbackEmail({
         senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
-        lead: { name: leadName, company: leadCompany },
+        lead: { name: leadName, company: leadCompanyForPrompt },
         offer: sanitizeForPrompt(yourOffer ?? "our service", 200),
         arabic,
+        niche,
       })
       : null;
 
@@ -180,9 +225,11 @@ serve(async (req) => {
       // The subject the sender would use, so Preview does not invent one.
       subject: fallback
         ? fallback.subject
-        : sanitizeSubject(parseWriterJson(raw)?.subject ?? "", yourOffer ?? "our service", leadCompany, arabic),
+        : sanitizeSubject(parseWriterJson(raw)?.subject ?? "", yourOffer ?? "our service", leadCompanyForPrompt, arabic),
       fallback_used: Boolean(fallback),
       arabic,
+      niche: niche.key,
+      niche_label: niche.label,
       claims: outcome.claims,
       facts: outcome.facts,
       blocked: outcome.blocked,

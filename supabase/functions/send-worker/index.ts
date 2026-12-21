@@ -37,7 +37,8 @@ import {
   recipientPhrase,
 } from "../_shared/fact-writer.ts";
 import { arabicFallbackSubject, fallbackEmail, pickFallbackSubject, sanitizeSubject } from "../_shared/fallback-email.ts";
-import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
+import { buildColdEmailPrompt, scrubVoiceClaims, toneInstruction } from "../_shared/cold-email-prompt.ts";
+import { coldEmailProfile, inferNicheForLead, type NicheGuidance, nicheFollowUpBlock } from "../_shared/niche.ts";
 import { type Claim, type Fact } from "../_shared/fact-layer.ts";
 import { shouldHoldJob } from "../_shared/review-mode.ts";
 import {
@@ -107,8 +108,9 @@ function templateFollowUp(
   arabic: boolean,
 ): { subject: string; body: string } {
   const offer = sanitizeForPrompt(userOffer, 200);
-  const name = prettifyName(sanitizeForPrompt(leadName, 80));
+  const rawName = prettifyName(sanitizeForPrompt(leadName, 80));
   const company = sanitizeForPrompt(leadCompany, 120);
+  const name = rawName || (company ? `${company} team` : "there");
   const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
   const last = currentStep >= totalSteps;
   const body = arabic
@@ -133,21 +135,8 @@ function toBase64Url(str: string): string {
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Campaign tone, allowlisted so a stored value can never inject prompt text. */
-function toneInstruction(tone: string): string {
-  switch (tone) {
-    case "warm":
-      return "Warm and friendly, like a helpful neighbour. No hype, no flattery.";
-    case "direct":
-      return "Direct and brisk. Short sentences, no small talk, one clear ask.";
-    case "formal":
-      return "Formal and professional. No slang, no exclamation marks.";
-    case "neutral":
-      return "Neutral and professional.";
-    default:
-      return "";
-  }
-}
+/** Campaign tone, allowlisted so a stored value can never inject prompt text.
+ *  Lives in cold-email-prompt.ts now so Preview and Send share one allowlist. */
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -333,10 +322,11 @@ async function generateEmail(
   tone = "",
   voice = "",
   points: string[] = [],
+  niche: NicheGuidance | null = null,
 ): Promise<GeneratedEmail> {
   if (gate && gate.mode !== "ai") {
     return {
-      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
+      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
       facts: [],
       claims: [],
       blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
@@ -375,6 +365,7 @@ async function generateEmail(
     sequenceSuffix,
     openerDirective,
     sellingPoints: points,
+    niche,
     arabic,
   });
   const text = gate
@@ -382,7 +373,7 @@ async function generateEmail(
     : await groqChat([{ role: "user", content: promptContent }], { maxTokens: 700, temperature: 0.8, json: true });
   if (gate && !text.trim()) {
     return {
-      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
+      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
       facts,
       claims: [],
       blocked: [{ sentence: "", reason: "the writer returned nothing, so the fixed template was used" }],
@@ -418,7 +409,7 @@ async function generateEmail(
     };
   }
   return {
-    ...fallbackEmail({ senderName, lead, offer: userOffer, arabic }),
+    ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
     facts,
     claims: [],
     blocked: outcome?.blocked?.length
@@ -923,14 +914,22 @@ Deno.serve(async (req) => {
       bodyText = stored.body;
     } else {
 
-    const biCtx = buildBIContext(ctx.profile, { forColdEmail: true });
-    // Tone is a campaign rule, not a model guess. Empty means the prompt is
-    // byte-identical to before this setting existed.
+    // Campaign niche, target audience and tone. The same row Preview reads, so
+    // the copy inferred here matches what the owner was shown.
     const { data: campTone } = await db
       .from("campaigns")
-      .select("tone")
+      .select("name, target_icp, tone")
       .eq("id", job.campaign_id)
       .maybeSingle();
+    const niche = inferNicheForLead({
+      lead: lead as Record<string, unknown>,
+      campaign: campTone as Record<string, unknown> | null,
+      profile: ctx.profile,
+    });
+    const biCtx = buildBIContext(
+      coldEmailProfile(ctx.profile, niche),
+      { forColdEmail: true },
+    );
     toneText = toneInstruction(String(campTone?.tone ?? ""));
     voiceText = sanitizeForPrompt(String(ctx.profile.email_voice ?? ""), 600);
 
@@ -994,7 +993,8 @@ Deno.serve(async (req) => {
           openerHint?.key ?? null,
           toneText,
           voiceText,
-          sellingPoints(ctx.profile.selling_points)
+          sellingPoints(ctx.profile.selling_points),
+          niche,
         )
       : {
           ...fallbackEmail({
@@ -1002,6 +1002,7 @@ Deno.serve(async (req) => {
             lead,
             offer: String(ctx.profile.offer ?? "our service"),
             arabic: leadLang === "ar",
+            niche,
           }),
           facts: [],
           claims: [],
@@ -1021,7 +1022,7 @@ Deno.serve(async (req) => {
           : "",
       ].filter(Boolean).join(" ");
       try {
-        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText, sellingPoints(ctx.profile.selling_points));
+        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText, sellingPoints(ctx.profile.selling_points), niche);
         const retryCheck = localSpamScore(retry.subject, retry.body);
         const retryBad = openerIsAboutSender(retry.body, lead);
         // A retry that fixes the opener is worth keeping even if the spam score
@@ -1213,17 +1214,19 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
     leadFacts = "",
     sequenceSuffix = "",
     gate?: AiCallHandle,
-    voice = ""
+    voice = "",
+    niche: NicheGuidance | null = null,
   ): Promise<{ subject: string; body: string }> {
     if (gate && gate.mode !== "ai") return templateFollowUp(senderName, leadName, leadCompany, userOffer, currentStep, totalSteps, arabic);
     const history = previousEmails.map((e, i) => `Email ${i + 1}:\n${e}`).join("\n\n");
     const arc = followUpArc(currentStep, totalSteps);
-    const promptContent = `${biContext}${leadFacts}${FOLLOWUP_COPY_CONTEXT}
+    const cleanVoice = scrubVoiceClaims(voice);
+    const promptContent = `${biContext}${leadFacts}${nicheFollowUpBlock(niche)}${FOLLOWUP_COPY_CONTEXT}
 
 Write follow-up email #${currentStep} of ${totalSteps} to ${recipientPhrase(prettifyName(sanitizeForPrompt(leadName, 80)), sanitizeForPrompt(leadCompany, 120), sanitizeForPrompt(leadJobTitle, 80))}.
 Our offer: ${sanitizeForPrompt(userOffer, 300)}
 Sender name: ${sanitizeForPrompt(senderName, 60)} — sign off with their actual name.
-${voice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${voice}\n"""\n` : ""}
+${cleanVoice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${cleanVoice}\n"""\n` : ""}
 
 Previous emails sent to this lead (for context — do NOT repeat their openers, phrasing, asks, links or answers):
 ${history || "(no previous emails available)"}
@@ -1288,7 +1291,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
     // Query leads directly — much simpler and more efficient than scanning emails_sent sentinels
     let q = db
       .from("leads")
-      .select("*, campaign:campaigns(id, name, status, followups_enabled, user_id)")
+      .select("*, campaign:campaigns(id, name, target_icp, status, followups_enabled, user_id)")
       .eq("followup_status", "active")
       .not("next_followup_at", "is", null)
       .lte("next_followup_at", now);
@@ -1516,8 +1519,18 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
         }
 
         // ── GATHER CONTEXT FOR AI ──
-        const biCtx = buildBIContext(profile, { forColdEmail: true });
-        const fuVoice = sanitizeForPrompt(String(profile.email_voice ?? ""), 600);
+        // The same lead niche inference Preview uses, so follow-ups and
+        // re-touches stay in the lead's world instead of the saved audience.
+        const fuNiche = inferNicheForLead({
+          lead: lead as Record<string, unknown>,
+          campaign: campaign as Record<string, unknown>,
+          profile,
+        });
+        const biCtx = buildBIContext(
+          coldEmailProfile(profile, fuNiche),
+          { forColdEmail: true },
+        );
+        const fuVoice = scrubVoiceClaims(sanitizeForPrompt(String(profile.email_voice ?? ""), 600));
         const totalTouches = (seqByCampaign.get(campaign.id)?.length ?? 0) + 1;
         const firstName = (lead.name ?? "there").split(" ")[0];
 
@@ -1573,6 +1586,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               toneInstruction(toneByCampaign.get(campaign.id) ?? ""),
               fuVoice,
               sellingPoints(profile.selling_points),
+              fuNiche,
             )
           : generateFollowUp(
               String(profile.name ?? "Best regards"),
@@ -1591,21 +1605,30 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               fuSeqSuffix,
               fuGate ?? undefined,
               fuVoice,
+              fuNiche,
             );
 
         const gen: { subject: string; body: string } = dry
           ? { subject: `${isRetouch ? "" : "Re: "}dry-run step ${nextStep}`, body: "(dry-run placeholder)" }
           : (fuGate!.mode === "ai"
               ? await writeTouch()
-              : templateFollowUp(
-                  String(profile.name ?? "Best regards"),
-                  lead.name ?? "there",
-                  lead.company ?? "your company",
-                  String(profile.offer ?? "our service"),
-                  nextStep,
-                  totalTouches,
-                  leadLang === "ar",
-                ));
+              : isRetouch
+                ? fallbackEmail({
+                    senderName: String(profile.name ?? "Best regards"),
+                    lead: lead as Record<string, unknown>,
+                    offer: String(profile.offer ?? "our service"),
+                    arabic: leadLang === "ar",
+                    niche: fuNiche,
+                  })
+                : templateFollowUp(
+                    String(profile.name ?? "Best regards"),
+                    lead.name ?? "there",
+                    lead.company ?? "your company",
+                    String(profile.offer ?? "our service"),
+                    nextStep,
+                    totalTouches,
+                    leadLang === "ar",
+                  ));
 
         // Spam check
         let check = localSpamScore(gen.subject, gen.body);

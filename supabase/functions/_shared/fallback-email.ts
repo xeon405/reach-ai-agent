@@ -14,6 +14,7 @@
 
 import { sanitizeForPrompt } from "./groq.ts";
 import { recipientGreeting } from "./fact-writer.ts";
+import { type NicheGuidance } from "./niche.ts";
 
 /** Curated, boring, deliverable fallback subjects — used when AI generation
  *  produces something unusable (gibberish, repeated characters, spammy caps). */
@@ -80,6 +81,8 @@ export function fallbackEmail(args: {
   lead: Record<string, unknown>;
   offer: string;
   arabic?: boolean;
+  /** When known, opens with one honest pain angle for the lead's niche. */
+  niche?: NicheGuidance | null;
 }): { subject: string; body: string; openerKey: null } {
   const company = sanitizeForPrompt(args.lead.company ?? args.lead.category ?? "", 120);
   const greeting = recipientGreeting(args.lead.name, args.lead.company);
@@ -88,14 +91,16 @@ export function fallbackEmail(args: {
   const subject = args.arabic
     ? arabicFallbackSubject(company)
     : pickFallbackSubject(args.offer, company);
+  const pain = args.arabic ? "" : sanitizeForPrompt(args.niche?.pains?.[0] ?? "", 240);
 
   // "What we do: {offer}." keeps any free-text offer grammatical. Offers are
   // typed by the user, so they arrive as noun phrases ("an AI sales agent…"),
   // gerunds ("helping agencies book calls") or full clauses — only a label
-  // reads correctly for all three.
+  // reads correctly for all three. The niche pain line is a generic truth about
+  // the kind of business, never a claim about the specific prospect.
   const body = args.arabic
     ? `السلام عليكم ${company || "فريقكم"}،\n\nما نقوم به: ${offer}.\n\nإن كان ذلك مفيدًا لـ ${company}، ردّ عليّ وسأرسل التفاصيل.\n\nمع التحية،\n${sign}`
-    : `${greeting}\n\nWhat we do: ${offer}.\n\nIf that is useful for ${company || "your team"}, reply and I will send the details.\n\nBest regards,\n${sign}`;
+    : `${greeting}\n\n${pain ? `${pain}\n\n` : ""}What we do: ${offer}.\n\nIf that is useful for ${company || "your team"}, reply and I will send the details.\n\nBest regards,\n${sign}`;
 
   return { subject, body, openerKey: null };
 }
