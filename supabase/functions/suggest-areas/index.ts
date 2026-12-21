@@ -103,14 +103,14 @@ serve(async (req) => {
     if (groqKeys().length > 0 && ranked.length >= 2) {
       try {
         const lines = ranked
-          .map((a) => `${a.city}, ${a.region} | businesses ${a.businesses} | sites ${a.with_websites} | activity ${a.activity}`)
+          .map((a) => `${a.city}, ${a.region} | businesses ${a.businesses} | sites ${a.with_websites}`)
           .join("\n");
         const out = await groqChat(
           [
             { role: "system", content: "You rank US/world metros as lead-sourcing priorities for a local-business outreach product. Respond ONLY with valid JSON." },
             {
               role: "user",
-              content: `Re-rank these metros for finding "${sanitizeForPrompt(String(jobTitle), 60)}" leads in ${sanitizeForPrompt(country, 40)}. Metrics are measured live from Google (businesses found, fraction with websites, review activity). Weigh real-world demand/seasonality you know: e.g. fitness booms, restaurant density, whatever fits the niche. Keep the full list but prioritize.
+              content: `Re-rank these metros for finding "${sanitizeForPrompt(String(jobTitle), 60)}" leads in ${sanitizeForPrompt(country, 40)}. Metrics are measured live from Google (businesses found and how many have websites). Weigh real-world demand/seasonality you know: e.g. fitness booms, restaurant density, whatever fits the niche. Keep the full list but prioritize.
 METRICS:
 ${lines}
 Respond ONLY valid JSON:

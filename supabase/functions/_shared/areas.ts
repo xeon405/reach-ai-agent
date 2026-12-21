@@ -7,7 +7,6 @@ export interface AreaRecommendation {
   region: string;
   businesses: number;
   with_websites: number;
-  activity: number;
   score: number;
 }
 
@@ -116,7 +115,7 @@ export function sampleMetros(country: string, n: number): Metro[] {
 }
 
 export function rankAreas(
-  raw: Array<{ metro: Metro; businesses: number; with_websites: number; ratingSum: number }>,
+  raw: Array<{ metro: Metro; businesses: number; with_websites: number }>,
 ): AreaRecommendation[] {
   return raw
     .filter((r) => r.businesses > 0)
@@ -125,9 +124,10 @@ export function rankAreas(
       region: r.metro.region,
       businesses: r.businesses,
       with_websites: r.with_websites,
-      activity: r.ratingSum,
-      // Score balances web presence, absolute saturation and review activity.
-      score: r.with_websites * 3 + r.businesses + Math.round(r.ratingSum / 400),
+      // Score balances web presence and absolute saturation. Review activity is
+      // not measured: Google bills rating/review fields at the Enterprise SKU
+      // (1,000 free calls/month) and the probe stays on the Pro SKU instead.
+      score: r.with_websites * 3 + r.businesses,
     }))
     .sort((a, b) => b.score - a.score);
 }

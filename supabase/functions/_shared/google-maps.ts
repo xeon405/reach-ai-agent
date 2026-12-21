@@ -1,5 +1,9 @@
-// Google Maps Places API (New) lead finder — finds businesses + enriches their websites for emails
-// Uses Places API (New) Text Search Essentials — 10,000 free searches/month
+// Google Maps Places API (New) lead finder — finds businesses + enriches their websites for emails.
+// Field masks are deliberately kept at the Pro SKU: `rating` and
+// `userRatingCount` are Enterprise fields and drop the monthly no-cost cap from
+// 5,000 to 1,000 calls (global pricing) for a signal the writer barely needs.
+// The 120/day app budget (~3,720/month) fits inside both the global Pro cap and
+// the India Pro cap (35,000). Never add `rating` back to a mask here.
 // https://developers.google.com/maps/documentation/places/web-service/text-search
 
 import { enrichWebsiteEmails } from "./website-email-enrichment.ts";
@@ -45,8 +49,6 @@ interface NewTextSearchResponse {
     internationalPhoneNumber?: string;
     formattedAddress?: string;
     countryCode?: string;
-    rating?: number;
-    userRatingCount?: number;
     types?: string[];
     primaryType?: string;
   }>;
@@ -60,7 +62,6 @@ interface NewPlaceDetailsResponse {
   internationalPhoneNumber?: string;
   formattedAddress?: string;
   countryCode?: string;
-  rating?: number;
   types?: string[];
   primaryType?: string;
 }
@@ -259,7 +260,9 @@ async function searchRegion(
 
   // Step 1: Text Search via Places API (New)
   // Note: places.countryCode is NOT supported by Text Search and causes HTTP 400 INVALID_ARGUMENT.
-  const fieldMask = "places.id,places.displayName,places.websiteUri,places.internationalPhoneNumber,places.formattedAddress,places.rating,places.types,places.primaryType,nextPageToken";
+  // Pro fields only (websiteUri/phone/types) — `rating` would bill the whole
+  // call at the Enterprise SKU (1,000 free/month global instead of 5,000).
+  const fieldMask = "places.id,places.displayName,places.websiteUri,places.internationalPhoneNumber,places.formattedAddress,places.types,places.primaryType,nextPageToken";
 
   for (const phrase of phrases) {
     if (leads.length >= limit || leads.length >= perRegionCap || shared.enrichmentsUsed >= budget || shared.quotaHit) break;
@@ -319,7 +322,6 @@ async function searchRegion(
         website: string;
         phone: string;
         address: string;
-        rating: number | null;
       };
       const resolved = await pMap(places, 6, async (place): Promise<Candidate | null> => {
         if (shared.seenPlaceIds.has(place.id)) return null;
@@ -327,7 +329,6 @@ async function searchRegion(
         let website = place.websiteUri ?? "";
         let phone = place.internationalPhoneNumber ?? "";
         let address = place.formattedAddress ?? "";
-        let rating = place.rating ?? null;
         if (!website) {
           shared.apiCalls++;
           const details = await getPlaceDetailsNew(place.id, apiKey);
@@ -335,11 +336,10 @@ async function searchRegion(
             website = details.websiteUri ?? "";
             phone = details.internationalPhoneNumber ?? phone;
             address = details.formattedAddress ?? address;
-            rating = details.rating ?? rating;
           }
         }
         if (!website) return null;
-        return { place, website, phone, address, rating };
+        return { place, website, phone, address };
       });
       const withWebsite = resolved.filter((c): c is NonNullable<typeof c> => c !== null);
       if (withWebsite.length === 0) break;
@@ -373,7 +373,8 @@ async function searchRegion(
           website: c.website,
           phone: c.phone,
           address: c.address,
-          rating: c.rating,
+          // Enterprise field — left null so Places calls stay at the Pro SKU.
+          rating: null,
           source: "google-maps",
           category,
           place_id: c.place.id,
@@ -425,9 +426,10 @@ export async function probeArea(
   jobTitle: string,
   metro: Metro,
   country: string,
-): Promise<{ businesses: number; with_websites: number; ratingSum: number; saturated: boolean; quotaHit: boolean; apiCalls: number }> {
+): Promise<{ businesses: number; with_websites: number; saturated: boolean; quotaHit: boolean; apiCalls: number }> {
   const region = COUNTRY_REGIONS[String(country ?? "").toLowerCase().trim()];
-  const fieldMask = "places.id,places.displayName,places.websiteUri,places.rating,places.userRatingCount,nextPageToken";
+  // Pro fields only — `rating` / `userRatingCount` are Enterprise SKUs.
+  const fieldMask = "places.id,places.displayName,places.websiteUri,nextPageToken";
   const body: Record<string, unknown> = { textQuery: `${jobTitle} in ${metro.query}`, maxResultCount: 20 };
   if (region) body.regionCode = region;
   let quotaHitFlag = false;
@@ -485,19 +487,18 @@ export async function probeArea(
       data = first.data;
     }
     if (status >= 400 || data.places === undefined) {
-      return { businesses: 0, with_websites: 0, ratingSum: 0, saturated: false, quotaHit: quotaHitFlag, apiCalls };
+      return { businesses: 0, with_websites: 0, saturated: false, quotaHit: quotaHitFlag, apiCalls };
     }
     const places = data.places ?? [];
     return {
       businesses: places.length,
       with_websites: places.filter((p) => !!p.websiteUri).length,
-      ratingSum: places.reduce((s, p) => s + (p.userRatingCount ?? 0), 0),
       saturated: !!data.nextPageToken,
       quotaHit: quotaHitFlag,
       apiCalls,
     };
   } catch {
-    return { businesses: 0, with_websites: 0, ratingSum: 0, saturated: false, quotaHit: quotaHitFlag, apiCalls };
+    return { businesses: 0, with_websites: 0, saturated: false, quotaHit: quotaHitFlag, apiCalls };
   } finally {
     clearTimeout(timer);
   }
@@ -507,7 +508,8 @@ async function getPlaceDetailsNew(
   placeId: string,
   apiKey: string,
 ): Promise<NewPlaceDetailsResponse | null> {
-  const fieldMask = "websiteUri,internationalPhoneNumber,formattedAddress,countryCode,rating";
+  // Pro fields only — adding `rating` would bill Place Details as Enterprise.
+  const fieldMask = "websiteUri,internationalPhoneNumber,formattedAddress,countryCode";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);

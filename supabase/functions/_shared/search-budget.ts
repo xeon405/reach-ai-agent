@@ -3,9 +3,11 @@
 // workers read to know how much of the day's allowance is still unspent.
 //
 // The number is a SAFETY CEILING, not a target: user searches spend first, and
-// warm-areas / website-crawl only get what is left. Default 120/day is well
-// inside Google's 10,000 free Text Search calls per month (~333/day), leaving
-// headroom for user traffic. Override with GOOGLE_SEARCH_DAILY_BUDGET.
+// warm-areas / website-crawl only get what is left. Default 120/day (~3,720/
+// month) stays inside Google's Pro-SKU no-cost Text Search cap: 5,000/month
+// globally (35,000 on India pricing). All Places field masks deliberately omit
+// Enterprise fields (rating/review counts) — adding one back drops the free cap
+// to 1,000/month globally. Override with GOOGLE_SEARCH_DAILY_BUDGET.
 //
 // Counting is best-effort but honest: callers pass the number of Google API
 // calls they actually made (Text Search pages + Place Details), and we add it
