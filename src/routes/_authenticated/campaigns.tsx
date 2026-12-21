@@ -10,6 +10,11 @@ import { toast } from "sonner";
 import { TEMPLATES } from "@/lib/templates";
 import { invokeJson } from "@/lib/invoke";
 import { SendGate } from "@/components/send-gate";
+import {
+  suggestCampaignName,
+  suggestCampaignNameFromLeads,
+  type CampaignLeadSample,
+} from "@/lib/campaign-name";
 
 export const Route = createFileRoute("/_authenticated/campaigns")({
   head: () => ({
@@ -39,8 +44,10 @@ function CampaignsPage() {
   const [stats, setStats] = useState<Record<string, { leads: number; emails: number; replies: number }>>({});
   const [abStats, setAbStats] = useState<Record<string, { a: number; aOpen: number; b: number; bOpen: number }> | null>(null);
   const [open, setOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
+  const [autoName, setAutoName] = useState("");
   const [name, setName] = useState("");
+  const [nameLoading, setNameLoading] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [generatedEmail, setGeneratedEmail] = useState("");
   const [spam, setSpam] = useState<{ score: number; grade: string; issues: { message: string }[]; good: string[] } | null>(null);
@@ -120,13 +127,51 @@ function CampaignsPage() {
     load();
   }
 
+  async function prepareCampaignName() {
+    setNameLoading(true);
+    setAutoName("");
+    setName("");
+    try {
+      const [{ data: leadRows }, { data: campRows }] = await Promise.all([
+        supabase
+          .from("leads")
+          .select("company, category, city, country, campaign_id")
+          .order("created_at", { ascending: false })
+          .limit(300),
+        supabase.from("campaigns").select("name"),
+      ]);
+      const rows = (leadRows ?? []) as (CampaignLeadSample & { campaign_id?: string | null })[];
+      const unassigned = rows.filter((r) => !r.campaign_id);
+      const sample = unassigned.length ? unassigned : rows;
+      const existing = campRows
+        ? ((campRows ?? []) as { name: string }[]).map((c) => c.name)
+        : items.map((c) => c.name);
+      const generated = suggestCampaignNameFromLeads(sample, { existingNames: existing });
+      setAutoName(generated);
+      setName(generated);
+    } catch {
+      const generated = suggestCampaignName({ existingNames: items.map((c) => c.name) });
+      setAutoName(generated);
+      setName(generated);
+    } finally {
+      setNameLoading(false);
+    }
+  }
+
   async function create() {
-    if (!name.trim()) return;
+    if (nameLoading) return;
+    const finalName = name.trim() || autoName.trim() || suggestCampaignName({ existingNames: items.map((c) => c.name) });
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    const { error } = await supabase.from("campaigns").insert({ user_id: u.user.id, name, status: "active" });
+    const { error } = await supabase.from("campaigns").insert({ user_id: u.user.id, name: finalName, status: "active" });
     if (error) toast.error(error.message);
-    else { toast.success("Campaign created"); setName(""); setOpen(false); load(); }
+    else {
+      toast.success(`Campaign "${finalName}" created`);
+      setAutoName("");
+      setName("");
+      setOpen(false);
+      load();
+    }
   }
 
   async function saveRename(c: Campaign) {
@@ -311,7 +356,14 @@ function CampaignsPage() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(next) => {
+            setOpen(next);
+            if (next) void prepareCampaignName();
+            else {
+              setAutoName("");
+              setName("");
+            }
+          }}>
             <DialogTrigger asChild>
               <Button>
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> New Campaign
@@ -319,9 +371,20 @@ function CampaignsPage() {
             </DialogTrigger>
             <DialogContent>
               <DialogHeader><DialogTitle>Create campaign</DialogTitle></DialogHeader>
-              <Input placeholder="Campaign name" value={name} onChange={(e) => setName(e.target.value)} />
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Campaign name</label>
+                <Input
+                  placeholder={nameLoading ? "Naming your campaign..." : "Campaign name"}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={nameLoading}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Auto-filled from your contacts, place and the current month. Edit it if you prefer.
+                </p>
+              </div>
               <DialogFooter>
-                <Button onClick={create} className="bg-primary">Create</Button>
+                <Button onClick={create} disabled={nameLoading || !name.trim()} className="bg-primary">Create</Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>

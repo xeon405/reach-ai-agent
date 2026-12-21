@@ -107,6 +107,27 @@ for (const intent of ["list_campaigns", "campaign_stats", "compliance_check", "s
   check(ins.inserted.user_id === MY, "a created row is stamped with the caller's user_id", ins.inserted.user_id);
   check(ins.inserted.status === "paused", "a new campaign is created PAUSED, never auto-sending", ins.inserted.status);
 }
+{
+  const { calls, out } = await run("create_campaign_draft", {}, {
+    rows: {
+      campaigns: [],
+      leads: [
+        { company: "NurseEra Healthcare Staffing", category: null, city: "Dallas", country: "United States", campaign_id: null },
+        { company: "Asa Healthcare Staffing", category: null, city: "Tampa", country: "United States", campaign_id: null },
+        { company: "NOW Healthcare Staffing", category: null, city: "Phoenix", country: "United States", campaign_id: null },
+      ],
+    },
+  });
+  const ins = calls.find((c) => c.op === "insert");
+  check(ins !== undefined, "creating a campaign with no name still inserts");
+  check(
+    /^Healthcare Staffing - US - [A-Z][a-z]{2} \d{4}$/.test(ins?.inserted?.name ?? ""),
+    "the campaign name is generated from the leads automatically",
+    ins?.inserted?.name,
+  );
+  check(ins?.inserted?.status === "paused", "an automatically named campaign is also paused");
+  check(!/what should/i.test(out.text ?? ""), "the agent does not ask the user to name the campaign", out.text);
+}
 
 {
   // campaigns now arrives as a rows array: resolveCampaign awaits the match

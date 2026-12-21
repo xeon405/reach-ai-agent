@@ -82,12 +82,16 @@ check(
   `found ${(idx.match(/askLabel: askLabelFor\(/g) ?? []).length}`,
 );
 
-// --- 7. a name is asked BEFORE the write is confirmed ----------------------
-// Confirm-then-ask ("Can I create a draft campaign? ... What should it be
-// called?") made the person approve something that could not run yet.
+// --- 7. campaign creation never asks the person to name it ------------------
+// The name is generated automatically from the contacts/place; there is no
+// campaign-name slot to answer before the draft can be created.
 check(
-  "preflight asks for the campaign name",
-  /create_campaign_draft[\s\S]{0,600}What should the campaign be called/.test(exec),
+  "create campaign does not ask for a name",
+  !/create_campaign_draft[\s\S]{0,600}What should the campaign be called/.test(exec),
+);
+check(
+  "create campaign generates its name automatically",
+  exec.includes("suggestCampaignNameFromLeads") && exec.includes("with an automatic name"),
 );
 check("confirm path can re-ask instead of consuming", idx.includes("if (outcome.need) {"));
 

@@ -11,6 +11,10 @@
 // ============================================================================
 
 import type { AgentIntent, AgentParams, AgentRequest } from "./agent-router.ts";
+import {
+  suggestCampaignNameFromLeads,
+  uniqueCampaignName,
+} from "./campaign-name.ts";
 
 type Db = { from: (t: string) => any };
 
@@ -279,26 +283,61 @@ async function senderHealth(db: Db, userId: string): Promise<AgentOutcome> {
 // ---- writes. Only ever reached after a server-side confirmation. ----------
 
 async function createCampaignDraft(db: Db, userId: string, req: AgentRequest): Promise<AgentOutcome> {
-  const name = req.params.campaignName?.trim();
-  if (!name) {
-    // The goal is known even though the name is not, so this is a SLOT the
-    // next message can fill, not a dead end.
-    return {
-      text: "What should the campaign be called?",
-      need: { intent: "create_campaign_draft", params: { ...req.params, campaignName: undefined } },
-    };
-  }
-  // existsAs is an exact-name check (not a substring search) so "Spring Sale"
-  // does not collide with "Spring Sale v2". maybeSingle is safe here: the
-  // equality filter can return at most one row.
-  const { data: existing } = await db
+  const requested = req.params.campaignName?.trim();
+  const { data: campRows } = await db
     .from("campaigns")
-    .select("id")
+    .select("name")
     .eq("user_id", userId)
-    .ilike("name", name)
-    .limit(1);
-  if (existing && existing.length > 0) {
-    return { text: `You already have a campaign called "${name}".`, empty: true };
+    .limit(500);
+  const existingNames = ((campRows ?? []) as { name?: string }[])
+    .map((c) => c.name ?? "")
+    .filter(Boolean);
+
+  let name = requested ?? "";
+  let autoNamed = false;
+  if (!name) {
+    // No name from the user: derive one from the contacts and place they are
+    // actually targeting, so creating a campaign never blocks on typing a name.
+    const { data: leadRows } = await db
+      .from("leads")
+      .select("company, category, city, country, campaign_id")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    const rows = (leadRows ?? []) as {
+      company?: string | null;
+      category?: string | null;
+      city?: string | null;
+      country?: string | null;
+      campaign_id?: string | null;
+    }[];
+    const unassigned = rows.filter((r) => !r.campaign_id);
+    const sample = unassigned.length ? unassigned : rows;
+    name = uniqueCampaignName(
+      suggestCampaignNameFromLeads(sample, {
+        niche: req.params.category,
+        city: req.params.city,
+        country: req.params.country,
+        existingNames,
+      }),
+      existingNames,
+    );
+    autoNamed = true;
+  }
+
+  if (!autoNamed) {
+    // existsAs is an exact-name check (not a substring search) so "Spring Sale"
+    // does not collide with "Spring Sale v2". maybeSingle is safe here: the
+    // equality filter can return at most one row.
+    const { data: existing } = await db
+      .from("campaigns")
+      .select("id")
+      .eq("user_id", userId)
+      .ilike("name", name)
+      .limit(1);
+    if (existing && existing.length > 0) {
+      return { text: `You already have a campaign called "${name}".`, empty: true };
+    }
   }
   const { data, error } = await db
     .from("campaigns")
@@ -307,7 +346,9 @@ async function createCampaignDraft(db: Db, userId: string, req: AgentRequest): P
     .single();
   if (error || !data) return { text: "I could not create that campaign." };
   return {
-    text: `Saved the campaign named "${data.name}". It is paused, so nothing is sending until you start it.`,
+    text: autoNamed
+      ? `Created "${data.name}" with an automatic name. It is paused, so nothing is sending until you start it.`
+      : `Saved the campaign named "${data.name}". It is paused, so nothing is sending until you start it.`,
     rows: [{ label: data.name, value: "Paused" }],
   };
 }
@@ -502,20 +543,8 @@ export async function preflightWrite(
     const target = await resolveAddTarget(db, userId, req);
     return target.ok ? null : target.outcome;
   }
-  if (req.intent === "create_campaign_draft") {
-    // A draft cannot be created without a name, so never ask the person to
-    // confirm an action that is not runnable yet: ask for the name FIRST, then
-    // confirm the named campaign. The confirm-then-ask order was backwards.
-    return req.params.campaignName?.trim()
-      ? null
-      : {
-          text: "What should the campaign be called?",
-          need: {
-            intent: "create_campaign_draft",
-            params: { ...req.params, campaignName: undefined },
-          },
-        };
-  }
+  // create_campaign_draft never needs a slot before running: without a name
+  // the executor generates one from the user's contacts and place.
   return null;
 }
 

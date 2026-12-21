@@ -11,6 +11,7 @@ import {
   Filter, Plus, ChevronDown, AlertTriangle, Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { suggestCampaignName, uniqueCampaignName } from "@/lib/campaign-name";
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
   head: () => ({
@@ -99,7 +100,6 @@ function LeadFinderPage() {
   const [hasEmailFilter, setHasEmailFilter] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<string | null>(null);
   const [showCampaignInput, setShowCampaignInput] = useState(false);
-  const [newCampaignName, setNewCampaignName] = useState("");
   const [creatingCampaign, setCreatingCampaign] = useState(false);
   const [confirmCount, setConfirmCount] = useState<number | null>(null);
   const [confirmShared, setConfirmShared] = useState(0);
@@ -109,6 +109,17 @@ function LeadFinderPage() {
   }, []);
 
   const activeNiche = customNiche.trim() || selectedNiche;
+
+  const autoCampaignName = useMemo(
+    () =>
+      suggestCampaignName({
+        niche: activeNiche,
+        city: location,
+        country,
+        existingNames: campaigns.map((c) => c.name),
+      }),
+    [activeNiche, location, country, campaigns],
+  );
 
   // --- Filtered results ---
   const filtered = useMemo(() => {
@@ -231,22 +242,36 @@ function LeadFinderPage() {
 
     let targetCampaignId = campaignId;
 
-    // Create new campaign if requested
-    if (showCampaignInput && newCampaignName.trim()) {
+    // Create new campaign if requested — the name is generated automatically
+    // from the niche, place and current month, so there is no naming step.
+    if (showCampaignInput) {
       setCreatingCampaign(true);
       try {
         const { data: u } = await supabase.auth.getUser();
         if (!u.user) return;
+        const { data: names } = await supabase
+          .from("campaigns")
+          .select("name")
+          .eq("user_id", u.user.id);
+        const existingNames = ((names ?? []) as { name: string }[]).map((c) => c.name);
+        const generatedName = uniqueCampaignName(
+          suggestCampaignName({
+            niche: activeNiche,
+            city: location,
+            country,
+            existingNames,
+          }),
+          existingNames,
+        );
         const { data: newCampaign, error: cErr } = await supabase
           .from("campaigns")
-          .insert({ user_id: u.user.id, name: newCampaignName.trim(), status: "draft" })
+          .insert({ user_id: u.user.id, name: generatedName, status: "draft" })
           .select("id")
           .single();
         if (cErr) throw new Error(cErr.message);
         targetCampaignId = newCampaign.id;
         setCampaignId(targetCampaignId);
-        setCampaigns((prev) => [...prev, { id: targetCampaignId, name: newCampaignName.trim() }]);
-        setNewCampaignName("");
+        setCampaigns((prev) => [...prev, { id: targetCampaignId, name: generatedName }]);
         setShowCampaignInput(false);
       } catch (e: any) {
         toast.error(e.message ?? "Could not create campaign");
@@ -517,15 +542,18 @@ function LeadFinderPage() {
               </SelectContent>
             </Select>
             {showCampaignInput && (
-              <div className="flex gap-2 mt-1">
-                <Input
-                  placeholder="Campaign name"
-                  value={newCampaignName}
-                  onChange={(e) => setNewCampaignName(e.target.value)}
-                  className="flex-1"
-                  autoFocus
-                />
-                <Button variant="ghost" size="sm" onClick={() => { setShowCampaignInput(false); setNewCampaignName(""); }}>
+              <div className="mt-1 flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs">
+                <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-muted-foreground">Campaign name (automatic)</div>
+                  <div className="truncate font-medium text-foreground">{autoCampaignName}</div>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 shrink-0 p-0"
+                  onClick={() => setShowCampaignInput(false)}
+                >
                   <X className="h-4 w-4" />
                 </Button>
               </div>

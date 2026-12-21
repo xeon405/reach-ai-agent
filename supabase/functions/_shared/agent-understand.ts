@@ -139,6 +139,18 @@ export function parseUnderstanding(
         cachedParams: {},
       };
     }
+    // Creating a campaign never needs a name from the user — the executor
+    // generates one. If the model still asks "what should it be called?", run
+    // the create instead so the automatic naming is actually used.
+    if (intent === "create_campaign_draft") {
+      const askParams = backfillSlots(message, params);
+      const req: AgentRequest = {
+        intent,
+        params: askParams,
+        summary: summary || "Create a new campaign",
+      };
+      return { u: { kind: "write", req }, cachedIntent: intent, cachedParams: askParams };
+    }
     // Backfill here too, not only on the goal branch. When the model asks its
     // own clarifying question it hands us the slots it already read, and that
     // is exactly where "London" was being dropped - the ask was saved with no

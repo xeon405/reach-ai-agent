@@ -857,9 +857,9 @@ Deno.serve(async (req) => {
       await clearPendingState(admin, userId, convId);
 
       // Creating a PAUSED draft is the one write we simply do. Nothing can
-      // send, and the person has just told us what to call it - asking "can I
-      // create it?" after that is the exact double-step this change removes.
-      // Audit like any other write, then fall through and run it.
+      // send, and its name is generated automatically when the person did not
+      // give one - asking "can I create it?" is the exact double-step this
+      // change removes. Audit like any other write, then fall through and run it.
       if (routed.intent === "create_campaign_draft") {
         await insertAudit(admin, {
           user_id: userId,

@@ -72,11 +72,12 @@ const P = (s) => parseUnderstanding(s);
   check(r?.u?.kind === "write", "a write intent is still a write even if labelled read", r?.u?.kind);
 }
 
-// ---- missing slots become questions, never guesses ---------------------
+// ---- automatic campaign naming means no name slot to ask for -----------
 {
   const r = P(JSON.stringify({ kind: "read", intent: "create_campaign_draft", params: {} }));
-  check(r?.u?.kind === "ask", "create_campaign_draft with no name asks", r?.u?.kind);
-  check(r?.u?.kind === "ask" && /call/i.test(r.u.question), "and asks for the name", r?.u?.kind === "ask" ? r.u.question : "");
+  check(r?.u?.kind === "write", "create_campaign_draft with no name runs automatically", r?.u?.kind);
+  const r2 = P(JSON.stringify({ kind: "ask", intent: "create_campaign_draft", params: {}, question: "What should I call it?" }));
+  check(r2?.u?.kind === "write", "even an ask for a campaign name becomes an automatic create", r2?.u?.kind);
 }
 {
   const r = P(JSON.stringify({ kind: "read", intent: "add_contacts_to_campaign", params: { city: "Dubai" } }));
@@ -88,7 +89,7 @@ const P = (s) => parseUnderstanding(s);
 }
 {
   const slots = missingSlots(GOAL_BY_INTENT.get("create_campaign_draft"), {});
-  check(slots.includes("campaignName"), "missingSlots reports the gap");
+  check(slots.length === 0, "creating a campaign needs no name from the user");
   check(missingSlots(GOAL_BY_INTENT.get("campaign_stats"), {}).length === 0, "a goal with no needs reports no gaps");
 }
 
@@ -129,8 +130,8 @@ const P = (s) => parseUnderstanding(s);
   check(r?.u?.kind === "unclear" && /call the new campaign/i.test(r.u.question), "and keeps the question", r?.u?.kind === "unclear" ? r.u.question : "");
 }
 {
-  const r = P(JSON.stringify({ kind: "ask", intent: "create_campaign_draft", params: {}, question: "What should I call it?" }));
-  check(r?.u?.kind === "ask" && r.u.intent === "create_campaign_draft", "an ask WITH an intent keeps the intent", r?.u?.kind);
+  const r = P(JSON.stringify({ kind: "ask", intent: "add_contacts_to_campaign", params: {}, question: "Which campaign?" }));
+  check(r?.u?.kind === "ask" && r.u.intent === "add_contacts_to_campaign", "an ask WITH an intent keeps the intent", r?.u?.kind);
 }
 {
   const r = P(JSON.stringify({ kind: "unclear", guess: "not_a_real_intent", question: "Which one?" }));

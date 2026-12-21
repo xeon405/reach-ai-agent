@@ -83,6 +83,7 @@ function LeadsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkCount, setBulkCount] = useState(0);
+  const [bulkAssigning, setBulkAssigning] = useState(false);
   const [bulkProgress, setBulkProgress] = useState<{ done: number; total: number } | null>(null);
 
   async function deleteLead(id: string) {
@@ -114,6 +115,52 @@ function LeadsPage() {
       toast.success("Marked as won — great job!");
     }
   }
+
+  /** One-click campaign assignment straight from the Contacts table. */
+  async function setLeadCampaign(id: string, campaignId: string | null) {
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, campaign_id: campaignId } : l)));
+    const { error } = await supabase.from("leads").update({ campaign_id: campaignId }).eq("id", id);
+    if (error) {
+      toast.error("Could not update campaign");
+      void load();
+    }
+  }
+
+  /** Assign every ticked contact to an existing campaign in one click. */
+  async function assignSelectedToCampaign(campaignId: string) {
+    const ids = [...selected];
+    if (ids.length === 0 || bulkAssigning) return;
+    const camp = campaigns.find((c) => c.id === campaignId);
+    const previous = leads;
+    setBulkAssigning(true);
+    setLeads((cur) =>
+      cur.map((l) => (selected.has(l.id) ? { ...l, campaign_id: campaignId } : l)),
+    );
+    let failed = false;
+    // Chunked so a large selection never overflows the request URL.
+    for (let i = 0; i < ids.length; i += 100) {
+      const { error } = await supabase
+        .from("leads")
+        .update({ campaign_id: campaignId })
+        .in("id", ids.slice(i, i + 100));
+      if (error) {
+        failed = true;
+        break;
+      }
+    }
+    setBulkAssigning(false);
+    if (failed) {
+      setLeads(previous);
+      toast.error("Could not assign campaign");
+      void load();
+      return;
+    }
+    toast.success(
+      `${ids.length} contact${ids.length === 1 ? "" : "s"} assigned to ${camp?.name ?? "campaign"}`,
+    );
+    setSelected(new Set());
+  }
+
   const [country, setCountry] = useState("all");
   const [status, setStatus] = useState("all");
   const [campaignFilter, setCampaignFilter] = useState("all");
@@ -629,9 +676,27 @@ function LeadsPage() {
       </div>
 
       {selected.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-muted/40 px-3 py-2">
           <span className="text-sm font-medium">{selected.size} selected</span>
-          <div className="flex gap-2">
+          {campaigns.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Assign to:</span>
+              {campaigns.map((c) => (
+                <Button
+                  key={c.id}
+                  size="sm"
+                  variant="outline"
+                  disabled={bulkAssigning}
+                  onClick={() => void assignSelectedToCampaign(c.id)}
+                  className="h-7 max-w-[220px] truncate rounded-full px-2.5 text-xs"
+                  title={`Assign ${selected.size} selected to ${c.name}`}
+                >
+                  {c.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          <div className="ml-auto flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
               Clear
             </Button>
@@ -741,13 +806,22 @@ function LeadsPage() {
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  {l.campaign_id && campaignMap[l.campaign_id] ? (
-                    <span className="inline-block max-w-[140px] truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary" title={campaignMap[l.campaign_id]}>
-                      {campaignMap[l.campaign_id]}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground/50">—</span>
-                  )}
+                  <select
+                    value={l.campaign_id && campaignMap[l.campaign_id] ? l.campaign_id : ""}
+                    onChange={(e) => void setLeadCampaign(l.id, e.target.value || null)}
+                    aria-label={`Campaign for ${l.name ?? l.email ?? "contact"}`}
+                    title="Click to assign a campaign"
+                    className={`max-w-[170px] cursor-pointer truncate rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none ${
+                      l.campaign_id && campaignMap[l.campaign_id]
+                        ? "bg-primary/10 text-primary"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    <option value="">No campaign</option>
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
                 </td>
                 <td className="px-4 py-3">
                   {l.followup_status === "active" ? (

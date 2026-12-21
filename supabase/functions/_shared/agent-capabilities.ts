@@ -156,8 +156,8 @@ export const GOALS: Goal[] = [
   {
     intent: "create_campaign_draft",
     goal:
-      "Create a new campaign. It is always created paused, never sending, and the person starts it themselves.",
-    needs: ["campaignName"],
+      "Create a new campaign. It is always created paused, never sending, and the person starts it themselves. A descriptive name is generated automatically from their contacts, niche and place; never ask the person to name the campaign.",
+    needs: [],
     examples: [
       "start me a new campaign called Spring Sale",
       "I want to run something for dentists",
