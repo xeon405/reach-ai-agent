@@ -146,7 +146,7 @@ function ReviewPage() {
           <p className="mt-3 text-sm font-medium">Nothing is waiting for review.</p>
           <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
             When a campaign runs and your account still needs review, each finished email appears here with the facts
-            behind every sentence. Zero drafts is a normal, healthy state — it is not a silent failure.
+            behind every checkable claim. Zero drafts is a normal, healthy state — it is not a silent failure.
           </p>
         </div>
       ) : (
@@ -198,8 +198,8 @@ function ReviewPage() {
 
                 {meta.template && (
                   <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
-                    No generated sentence passed the fact check, so this is our fixed template. It states only the
-                    contact's name, your company and your offer. Skip it if that is not worth sending.
+                    No generated draft survived the fact check, so this is our fixed template. Skip it if that is not
+                    worth sending.
                   </p>
                 )}
 

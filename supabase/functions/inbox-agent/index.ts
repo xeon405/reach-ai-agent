@@ -37,6 +37,7 @@ import {
   type CampaignHint,
 } from "../_shared/intelligence-reads.ts";
 import { pickReplyStyle, replyStyleByKey, type ReplyStyle } from "../_shared/reply-styles.ts";
+import { isPlainOptOutReply } from "../_shared/opt-out.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -645,8 +646,15 @@ Deno.serve(async (req) => {
               groqFail = String(ce).slice(0, 160);
             }
           }
-          // Arabic opt-out is a deterministic stop, not dependent on model mood.
-          if (looksLikeArabicOptOut(replySubject, fullReplyText, snippet)) cls.unsubscribe = true;
+          // Arabic opt-out and a plain "no" are deterministic stops, not
+          // dependent on model mood. The plain "no" matches only a short
+          // explicit reply (never "No, I'm interested").
+          if (
+            isPlainOptOutReply(fullReplyText || snippet) ||
+            looksLikeArabicOptOut(replySubject, fullReplyText, snippet)
+          ) {
+            cls.unsubscribe = true;
+          }
           // CONFIDENCE FLOOR: an unreadable reply is NOT automatically a human
           // problem. The AI is competent enough to answer routine, warm, angry,
           // pricing, security/privacy and legal-information messages on its own;
@@ -1087,8 +1095,14 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
               if (raw) cls = parseClassification(raw, `${subj}\n${theirWords}`);
             } catch (ce) { groqFail = groqFail || String(ce).slice(0, 160); }
           }
-          // Arabic opt-out is a deterministic stop, not dependent on model mood.
-          if (looksLikeArabicOptOut(subj, theirWords)) cls.unsubscribe = true;
+          // Arabic opt-out and a plain "no" are deterministic stops, not
+          // dependent on model mood.
+          if (
+            isPlainOptOutReply(theirWords) ||
+            looksLikeArabicOptOut(subj, theirWords)
+          ) {
+            cls.unsubscribe = true;
+          }
           // CONFIDENCE FLOOR: same rule as the first-reply path — an ambiguous
           // or low-confidence reply is still the AI's job unless the model itself
           // flagged a genuine commitment. Ambiguity must never park a live thread.

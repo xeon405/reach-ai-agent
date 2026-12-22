@@ -7,14 +7,26 @@
 // that was not the email the worker would generate, and the owner was told to
 // approve an email he had never seen.
 //
+// The shape is the owner's plain, honest cold-email structure:
+//   short lowercase 2-4 word subject
+//   greeting on its own line
+//   problem first (one truthful sentence about their line of work)
+//   solution second (what we do + finished free sample proof upfront)
+//   honest flat monthly price on reply, no number, no long contract
+//   no pressure close; the sending layer adds signature/disclosure/opt-out.
+//
 // Pure string building. No network, no Deno globals.
 // ============================================================
 
 import { sanitizeForPrompt } from "./groq.ts";
 import { type Fact, factsToPromptBlock } from "./fact-layer.ts";
-import { COLD_EMAIL_FEWSHOTS } from "./ai-lib.ts";
-import { recipientPhrase } from "./fact-writer.ts";
+import { recipientGreeting, recipientPhrase } from "./fact-writer.ts";
 import { type NicheGuidance, nichePromptBlock } from "./niche.ts";
+import {
+  COLD_EMAIL_EXAMPLES,
+  coldEmailOffer,
+  coldEmailPoints,
+} from "./cold-email-style.ts";
 
 /** Campaign tone, allowlisted so a stored value can never inject prompt text.
  *  Shared by Preview and Send (it used to live only in send-worker, so a
@@ -48,9 +60,12 @@ export function scrubVoiceClaims(voice: unknown): string {
   const sentences = text
     .split(/(?<=[.!?])\s+|\n+/)
     .map((s) => s.trim())
-    .filter(Boolean);
-  const kept = sentences.filter((s) => !FORBIDDEN_VOICE_CLAIM.test(s));
-  return kept.join(" ").trim().slice(0, 600);
+    .filter((s) => !FORBIDDEN_VOICE_CLAIM.test(s));
+  return keptJoin(sentences);
+}
+
+function keptJoin(parts: string[]): string {
+  return parts.join(" ").trim().slice(0, 600);
 }
 
 export function buildColdEmailPrompt(args: {
@@ -66,20 +81,28 @@ export function buildColdEmailPrompt(args: {
   voice?: string;
   avoidHint?: string;
   sequenceSuffix?: string;
+  /** Kept for caller compatibility; the old attention-angle directive is not
+   *  injected because it conflicted with the pain-first structure. */
   openerDirective?: string;
-  /** Owner-written points from Settings; max two are used per email. */
+  /** Owner-written points from Settings; scrubbed and max two used per email. */
   sellingPoints?: string[];
   /** Inferred from the lead/campaign so the copy adapts to the lead's niche. */
   niche?: NicheGuidance | null;
   arabic?: boolean;
 }): string {
   const sender = sanitizeForPrompt(args.senderName, 60);
-  const offer = sanitizeForPrompt(args.offer, 200);
-  const recipient = recipientPhrase(args.leadName, args.leadCompany, args.leadJobTitle);
-  const lang = args.arabic ? `
+  const arabic = Boolean(args.arabic);
+  // Never let a stale saved offer or schedule inject old claims.
+  const offer = sanitizeForPrompt(coldEmailOffer(args.offer), 220);
+  const recipient = arabic
+    ? sanitizeForPrompt(String(args.leadCompany ?? args.leadName ?? "العميل"), 120)
+    : recipientPhrase(args.leadName, args.leadCompany, args.leadJobTitle);
+  const greeting = recipientGreeting(args.leadName, args.leadCompany, arabic);
+  const lang = arabic ? `
 LANGUAGE REQUIREMENT — WRITE IN ARABIC:
 - Write the subject and body in fluent Modern Standard Arabic with a professional Gulf business tone.
-- The subject must be FULLY IN ARABIC with no English words — a foreign brand/company name may appear in Latin inside the Arabic subject, but never write an English subject or mix English and Arabic in the same phrase.
+- The subject must be 2-4 Arabic words, fully in Arabic with no English words, plain, no title casing, no hype, no "free", no "AI", no "quick question", and no company or person name.
+- Keep the same structure: greeting on its own line, one truthful niche-pain sentence, 1-2 plain sentences on what we do plus the finished free sample offer (نموذجاً مجانياً جاهزاً لمكتبك — الرسالة الأولى ومتابعتان، مقابل رد بكلمة "عينة"), then one honest sentence that you will share the flat monthly price on reply, with no long contract and no hard feelings either way. Do not quote any price number and do not include any link.
 - Keep company names and technical terms in Latin script where natural.
 - The JSON keys stay "subject" and "body"; values are Arabic.` : "";
   const tone = args.tone ? `\nTONE: ${args.tone}\n` : "";
@@ -90,56 +113,56 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   const avoid = args.avoidHint
     ? `\nIMPORTANT — the previous draft was rejected for these reasons. ${args.avoidHint}\n`
     : "";
-  const points = (args.sellingPoints ?? []).map((p) => p.trim()).filter(Boolean).slice(0, 5);
+  const points = coldEmailPoints((args.sellingPoints ?? []).join("\n")).slice(0, 5);
   const pointsBlock = points.length
     ? `\nTHE OWNER'S POINTS (use at most two, in the owner's meaning; never add a number, client name, guarantee or claim that is not written here):\n- ${points.join("\n- ")}\n`
     : "";
   const nicheBlock = nichePromptBlock(args.niche);
 
-  return `${args.biContext ?? ""}${factsToPromptBlock(args.facts)}${nicheBlock}Write a short, PERSONALIZED cold email from ${sender} ("the sender") to ${recipient}.
+  return `${args.biContext ?? ""}${factsToPromptBlock(args.facts)}${nicheBlock}Write a short, honest cold email from ${sender} ("the sender") to ${recipient}.
 Our offer: ${offer}
-${tone}${voice}${pointsBlock}A booking link is added automatically AFTER your text — do NOT type any URL yourself.
+${tone}${voice}${pointsBlock}
+Do NOT add any URL, booking link, website price, signature, opt-out line or PS disclosure — the sending layer adds the signature, a plain-text disclosure and the plain-text opt-out at the bottom automatically.
+Do NOT write a subject prefix like "Re:" or "Fwd:".
 ${avoid}
 ${args.sequenceSuffix ?? ""}
-${args.openerDirective ?? ""}
 
-STRUCTURE — this order, no exceptions:
-1. First sentence: THE PAIN. One plain statement about the work this kind of business does, not about us, and not a question. Make it true for this kind of business (use THIS LEAD'S NICHE above and the category from LEAD FACTS), e.g. "Cold email is the job that never gets easier at a search firm: every message typed by hand, every follow-up remembered by whoever has time."
-2. Second sentence: ONE specific thing about this business that only applies to them — a specialism, a service they publish, the neighbourhood they work from, a review. Use LEAD FACTS only when it adds information.
-3. Then one sentence on what we do, using at most two of the owner's points.
-4. One clear call to action.
-If the only facts you have are the business name, its industry and its city, skip sentence 2 — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago".
+STRUCTURE — this exact order, no exceptions:
+1. GREETING: "${greeting}" on its own line. The sending layer replaces it with the real greeting; never greet a job title, an industry phrase, or a name you were not given.
+2. PROBLEM FIRST: First sentence: THE PAIN. One plain, specific, truthful sentence about a real pain in THIS lead's line of work (for example: boutique staffing founders spend their day chasing clinics instead of placing nurses). It must be true for this kind of business, about their work and not about us, not a question, and with no fake compliment, flattery, or "I hope this finds you well".
+3. SOLUTION SECOND: One or two plain sentences. State plainly what we do (the offer, using at most two of the owner's points — never a feature list). Then offer the small, finished, free proof upfront: reply "sample" and I'll send a free sample sequence written for their desk — the first email plus two follow-ups — so they can judge the writing before paying anything. No exaggerated claims, no guarantees, no promised results or numbers, and never offer clinic-hiring lists, candidate lists or "5 clinics hiring now" — we only deliver the sample sequence itself.
+4. HONEST PRICING / ZERO PRESSURE: One plain sentence: if it's useful, I'll send the flat monthly price to handle it every week; no long contract, and no hard feelings either way. Do NOT quote a price number, do NOT mention any website price or plan, and do NOT include any link.
+5. After the pricing sentence, STOP. Do not write a sign-off, address, opt-out line or PS disclosure; the sending layer adds them.
 
+If the only facts you have are the business name, its industry and its city, skip extra personalisation — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago". Do NOT put the lead's company or person name in the subject or in the reply/sample CTA.
 NEVER open with a question ("Are you still...?", "Do you...?", "Imagine...", "What if..."), never stack two questions, and never start with "I", "we", "our", the product name, "quick one", or a comment about the email itself.
-NEVER say or imply that we find businesses, find leads, find prospects or customers, scrape or crawl the web, use Google Maps, or sell a database of contacts. The owner brings the list; we write the email and run the follow-ups. Discovery language is a factual claim about the product and is forbidden.
-Do not name the product before the second paragraph.
-If LEAD FACTS is empty, open with the pain sentence and keep the rest general — never a feature list about us.
+NEVER say or imply that we find businesses, find leads, find prospects or customers, scrape or crawl the web, use Google Maps, or sell a database of contacts. This email is written for a contact the owner already has; we write the email and run the follow-ups. Discovery language is a factual claim about the product and is forbidden.
+Do not name the product at all unless one of the owner's points explicitly names it; never open with it.
+If LEAD FACTS is empty, open with the niche pain sentence and keep the rest general — never a feature list about us.
 
-${COLD_EMAIL_FEWSHOTS}
+${COLD_EMAIL_EXAMPLES}
 
 Rules for subject:
-- Under 50 characters. CLEAR and concrete about the outcome we deliver — a busy person should know what we do from the subject alone.
-- Tailor the subject to THIS LEAD'S NICHE above: use the niche subject angles only as inspiration, write your own, and never imply we find or supply contacts, candidates or clients.
-- No riddles, no curiosity-only hooks like "what if...", no vague teasers.
-- No spam words, no ALL CAPS words, no emojis, no "Re:"/"Fwd:" prefixes.
-- Never form a possessive by adding "s" to a company name ("SumBridges", "Ambiarchs"). Write it correctly with an apostrophe ("SumBridge's") or leave the company name out of the subject.
+- EXACTLY 2-4 words, all lowercase for Latin scripts, plain and concrete about the topic or result inside (examples: "staffing desk followups", "clinic hiring outreach", "agency new business").
+- Letters and spaces only (hyphens allowed; no digits unless a verified fact supplies them); no punctuation, no emojis, no ALL CAPS, no exclamation marks, no "Re:"/"Fwd:" prefixes.
+- Never use hype, "free", "AI", "quick question", "idea", "guarantee", "urgent", "limited", "buy", "cheap", "best", "top", "grow", "help", "reaching out", or obvious sales jargon.
+- Never include the lead's company or person name, and never form a possessive by adding "s" to a company name.
+- Never imply we find or supply contacts, candidates, or clients — the subject must describe what we do for them, not a data product.
 
 Rules for body:
-- 60-120 words max. Short paragraphs (1-3 sentences each).
-- The greeting names the recipient as given above: the business, or the person's first name. Never greet an industry phrase, a job title, or a name you were not given.
+- 45-85 words total. Short paragraphs, one to three sentences each. Plain text.
+- The greeting names the recipient as given above: the business team, or the person's first name. Never greet an industry phrase, a job title, or a name you were not given.
 - The opening sentence is the pain, never us: no product name, no "I", no "we", no question. It must be true for THIS LEAD'S NICHE, written in your own words — never copy a niche line word for word.
 - Write in the vocabulary of THIS LEAD'S NICHE above and never describe them as another kind of business (not an "agency" for a clinic, not a clinic for a staffing firm, not a staffing firm for an agency).
 - Use ONLY the facts in the LEAD FACTS block above. NEVER invent a detail — not their city, not their industry, not a rating, not a problem they are known to have, not a company size or revenue, not an award or news item, not a personal life event. If a fact is not listed there, you do not know it — so do not write it.
-- When no LEAD FACTS block is present, personalise using ONLY the person's name, company and job title as given, and nothing more. A vague but honest email beats a specific but invented one, always.
+- When no LEAD FACTS block is present, address them by the given greeting only and personalise nothing beyond it — a vague but honest email beats a specific but invented one, always.
 - NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
 - Never restate the lead's own name, industry or city as if it were a discovery. "X is a staffing agency in Denver" and "the firm I'm reaching out to" are filler — write the pitch instead, or nothing.
-- The second paragraph is one plain sentence on what we do, using at most two owner points — no feature list, no discovery language.
-- Sell plainly in this first message and end with one clear call-to-action pointing to the auto-added booking link, or a one-word reply ("yes") opening.
-- Sign off with the sender's ACTUAL name, never a placeholder.
-- Never use these words: free, guarantee, act now, limited time, risk-free, urgent, buy now, cheap, loan, click here, 100%, make money, congratulations, dear friend, instant.
+- Sell plainly, offer the free sample, mention the flat monthly price on reply without a number, then stop. No closing line, no booking link, no URL.
+- Never use these words: guarantee, act now, limited time, risk-free, urgent, buy now, cheap, loan, click here, 100%, make money, congratulations, dear friend, instant, or the word "free" except in the exact phrase "free sample" (never in the subject). Never promise results, clients, meetings, revenue, awards, or data.
 
 Return ONLY a JSON object with this exact format:
 {"subject":"...","body":"line1\\nline2\\nline3","claims":[{"sentence":"exact sentence from body","fact_ids":["f1"]}]}
 The body must use \\n between paragraphs.
-Every sentence that states a number, a name, a place, a rating, or anything about this specific business must cite at least one fact id from VERIFIED FACTS. If no fact supports a sentence, do not write the sentence. A shorter true email beats a richer invented one.${lang}`;
+Every sentence that states a number, a name, a place, a rating, or anything about this specific business must cite at least one fact id from VERIFIED FACTS. If no fact supports a sentence, do not write the sentence. Generic sentences about their line of work (the niche pain), what we do, the free sample and the pricing line do not need a fact id — keep them generic and truthful. A shorter true email beats a richer invented one.${lang}`;
 }

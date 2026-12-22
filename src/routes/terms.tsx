@@ -58,8 +58,8 @@ function Terms() {
             <p className="mt-2">
               Emails are generated with AI, and you should review content before it is sent to real
               people. Initial emails and scheduled follow-ups include a short notice that AI helped
-              write or send them, a working unsubscribe link, and a postal address in the footer.
-              Automated AI replies sent when Autopilot replies is on include a working unsubscribe
+              write or send them, a plain-text reply opt-out, and a postal address in the footer.
+              Automated AI replies sent when Autopilot replies is on include a working opt-out
               line. Every email carries a working unsubscribe path.
             </p>
           </section>

@@ -67,7 +67,7 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Click "Add to Campaign" to save the selected businesses and attach them to a campaign.
 - Each saved contact gets email verification status.
 - What it finds is a BUSINESS, plus whatever email that business publishes on its own website. It does not have a people database and cannot look up an owner's private address. When a site publishes a named address (sarah.chen@acme.com) the name is kept and used in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), the card is marked "shared inbox" and sending skips it, because the greeting would otherwise read "Hi Acme Ltd," and expose the email as bulk mail.
-- Named decision-makers come from the user, from LinkedIn, or from a people-data provider such as Apollo or Hunter. We do not bundle one.
+- Named decision-makers come from the user, from LinkedIn, or from a people-data provider. We do not bundle one.
 
 ### Campaigns (/campaigns)
 - Create a campaign: click "New Campaign", give it a name, then click Create. Your offer and business details come from Settings.
@@ -80,10 +80,10 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Referral rewards: inviting friends via your invite link can grant FREE temporary plan upgrades (e.g., 7 days of Starter).
 
 ### Follow-Up System
-- Two follow-ups by default per campaign: day 3 and day 10 after the first email.
+- Three follow-ups by default per campaign: day 3, day 7 and day 14 after the first email.
 - Longer custom sequences are possible, but never describe a schedule that is not the default one.
-- Follow-ups are AI-generated with full context: previous emails, lead info, campaign offer, booking link, Arabic support.
-- Automatically cancels when a lead replies.
+- Follow-ups are AI-generated with full context: previous emails, lead info, campaign offer, niche guidance, Arabic support.
+- Automatically cancels when a lead replies or opts out (plain reply "no", UNSUBSCRIBE, or Arabic opt-out).
 - Can be toggled off per campaign in campaign edit.
 - Follow-up status per lead: active, sending, completed, cancelled.
 
@@ -93,12 +93,12 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 - Conversation timeline view: shows full email thread (sent + replies).
 - AI draft for warm replies — click "Send from my Gmail" to send instantly, or edit first.
 - Follow-up emails shown in sequence with step numbers.
-- Unsubscribe link included in every email.
+- Plain-text reply opt-out line (reply "no") at the bottom of every email; List-Unsubscribe headers included.
 
 ### Settings (/settings)
 - Gmail connection: connect/disconnect via Google OAuth. Tokens encrypted server-side.
 - Notification toggle: get alerts for hot leads and important replies.
-- Booking link: used in your outreach and in follow-up footers (e.g., Calendly URL).
+- Booking link: saved to your profile for sharing with interested replies; cold emails stay link-free.
 - Website URL: stored in profile.
 - Autopilot: finds fresh leads daily + sends within safe limits while Gmail is connected.
 - Invite link: share with others, tracks referral count.
@@ -134,7 +134,7 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 5. Each email is sent from the user's OWN Gmail via Gmail API (OAuth token).
 6. Safe daily limits enforced: a gradual send ramp with automatic brakes — starts conservative and increases only while reputation is healthy.
 7. Emails include tracking pixel (open tracking) and click tracking links.
-8. Every email includes an unsubscribe link (CAN-SPAM compliance).
+8. Every email includes a plain-text reply opt-out line (reply "no") and a working unsubscribe path (CAN-SPAM compliance).
 9. After initial send, follow-up sequence begins automatically.
 10. Incoming replies are scanned hourly, classified by AI intent/sentiment, and auto-replies drafted for warm responses.
 
@@ -167,14 +167,14 @@ Q: "Why aren't my emails sending?"
 A: Check these: (1) Gmail must be connected in Settings (look for the green "Connected" badge). (2) Campaign must be Active (not paused). (3) Daily safe limit may be reached — it resets next day. (4) Check your plan's email limit in Billing. Use the ACCOUNT CONTEXT to confirm their actual today/total counts when helpful.
 
 Q: "Emails going to spam?"
-A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) Avoid ALL-CAPS subject lines. (4) Use your real name in the signature. (5) Add a booking link instead of multiple links. (6) Make sure your Gmail account is aged (not brand new).
+A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) Avoid ALL-CAPS or hype subject lines; keep them 2-4 plain lowercase words. (4) Use your real name in the signature. (5) Keep emails link-free; cold emails with links read like spam. (6) Make sure your Gmail account is aged (not brand new).
 
 Q: "Can I edit the AI email?"
 A: The AI writes each email from your offer, tone and contact facts. You can preview it in Campaigns → Review → Preview. To change the wording it starts from, update your offer in Settings and your tone in Campaign Edit.
 
 ### Follow-Ups
 Q: "How do follow-ups work?"
-A: By default, two follow-ups: day 3 and day 10 after the first email. Each one is AI-generated with the context of the earlier emails, and the sequence stops automatically when the lead replies. You can toggle follow-ups off for a campaign. The two-touch default is deliberate: on a consumer Gmail capped around 35 sends a day, four follow-ups spend most of your volume re-contacting people you already emailed.
+A: By default, three follow-ups: day 3, day 7 and day 14 after the first email. Each one is AI-generated with the context of the earlier emails, and the sequence stops automatically when the lead replies or opts out. You can toggle follow-ups off for a campaign. After the last follow-up there is a slow re-touch every six months, not a daily chase.
 
 Q: "Can I turn off follow-ups?"
 A: Yes. Go to Campaigns → pencil (Edit) → toggle "Enable follow-ups" off. This stops all pending follow-ups for that campaign.

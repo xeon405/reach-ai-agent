@@ -345,7 +345,7 @@ function SettingsPage() {
         <div className="space-y-1.5">
           <Label>Points every email should make</Label>
           <Textarea rows={4} value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)}
-            placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFour follow-ups: day 3, day 10, day 21 and day 45\nUnsubscribe link in every email"} />
+            placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFollow-ups on day 3, 7 and 14\nA free sample sequence before you pay"} />
           <p className="text-[11px] text-muted-foreground">One point per line, up to five. The writer uses at most two per email and never invents beyond them.</p>
         </div>
         <div className="space-y-1.5">
@@ -463,7 +463,7 @@ function SettingsPage() {
             onChange={(e) => setBooking(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            When set, your booking link can be included in your emails so people can book a call directly.
+            When set, your booking link is saved to your profile for sharing with interested replies. Cold emails themselves stay link-free.
           </p>
           <Label htmlFor="websiteUrl">Your website or app (optional)</Label>
           <Input

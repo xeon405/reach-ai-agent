@@ -55,14 +55,14 @@ const SECTIONS = [
     points: [
       "Export your profile, campaigns, leads, and email history as JSON in Settings → Your data → Export.",
       "Permanent deletion: Settings → Danger zone → Delete account removes your profile, campaigns, leads, email history, and Gmail token rows. Billing records required by law are kept.",
-      "Anyone who unsubscribes is permanently blocked from everything you send, automatically. Every commercial email includes a working unsubscribe link and a postal address in the footer.",
+      "Anyone who unsubscribes is permanently blocked from everything you send, automatically. Every commercial email includes a plain-text reply opt-out and a postal address in the footer.",
     ],
   },
   {
     icon: ShieldCheck,
     title: "Built-in compliance",
     points: [
-      "Every initial email and follow-up includes a one-click unsubscribe link, a List-Unsubscribe header, and a plain reply opt-out that is honoured automatically.",
+      "Every initial email and follow-up includes a plain-text reply opt-out (reply \"no\") that is honoured automatically, plus List-Unsubscribe headers for one-click clients.",
       "A postal address is included in the footer of every initial email and follow-up, as CAN-SPAM requires. It is the platform's sender address, not your street address.",
       "Daily sending caps and a gradual warm-up ramp protect your domain reputation and recipients' inboxes.",
       "A domain and MX pre-check filters obviously undeliverable addresses before sending. It catches domain-level problems, not every dead mailbox.",

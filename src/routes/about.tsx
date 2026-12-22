@@ -27,12 +27,12 @@ const STEPS = [
   {
     icon: Mail,
     title: "Write one email at a time",
-    body: "Each email is built from that business's own details, not a template with a name dropped in. The rule is enforced in code, not in a prompt: every sentence must point at a stored fact with a quote and a source link. If a sentence has no fact behind it, we remove it before you ever see the draft. No fake prices, no invented phone numbers, no made-up results.",
+    body: "Each email is built from that business's own details, not a template with a name dropped in. Every checkable claim about the business must point at a stored fact with a quote and a source link — that rule is enforced in code, not just in a prompt. Sentences with no fact behind them are removed before you ever see the draft. No fake prices, no invented phone numbers, no made-up results.",
   },
   {
     icon: Inbox,
     title: "Follow up, reply, stop when told",
-    body: "Follow-ups go out on day 3, 10, 21 and 45, then a fresh re-touch every six months. When someone replies, a draft answer is prepared for you to review; with Autopilot replies on, simple questions can be answered from the offer details you supplied. If they ask for a human, it hands over. If they say stop, it stops immediately and suppresses them permanently.",
+    body: "Follow-ups go out on day 3, 7 and 14, then a fresh re-touch every six months. When someone replies, a draft answer is prepared for you to review; with Autopilot replies on, simple questions can be answered from the offer details you supplied. If they ask for a human, it hands over. If they say stop, it stops immediately and suppresses them permanently.",
   },
 ];
 

@@ -55,7 +55,7 @@ function UnsubscribePage() {
             <h1 className="text-xl font-semibold">This link looks broken</h1>
             <p className="mt-3 text-sm text-muted-foreground">
               The link may be incomplete. If you keep receiving emails you don't want,
-              simply reply with the word UNSUBSCRIBE.
+              simply reply with the word UNSUBSCRIBE, or just reply "no".
             </p>
             <Link to="/" className="mt-6 inline-block text-sm text-primary underline underline-offset-4">
               What is OutshipAi? →

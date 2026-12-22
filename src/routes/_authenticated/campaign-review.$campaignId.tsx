@@ -63,6 +63,7 @@ function CampaignReviewPage() {
     facts: ProofFact[];
     claims: ProofClaim[];
     blocked: ProofBlocked[];
+    template?: boolean;
   } | null>(null);
   const [generatingPreview, setGeneratingPreview] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -173,23 +174,17 @@ function CampaignReviewPage() {
         facts: Array.isArray(data?.facts) ? data.facts : [],
         claims: Array.isArray(data?.claims) ? data.claims : [],
         blocked: Array.isArray(data?.blocked) ? data.blocked : [],
+        template: Boolean(data?.fallback_used),
       });
       if (!body) return;
-      const link = profile?.website_url || profile?.booking_link || "";
-      const previewArabic = Boolean(data?.arabic);
-      const linkLine = link
-        ? (previewArabic
-            ? (profile?.website_url
-                ? `\n\n🔗 شاهد كيف يعمل وابدأ الآن: ${link}`
-                : `\n\n📅 تريد التفاصيل أو عرضاً سريعاً؟ احجز وقتاً يناسبك: ${link}`)
-            : `\n\nSee how it works & get started: ${link}`)
-        : "";
-      const fullBody = `${body}${linkLine}${profile?.signature ? `\n\n${profile.signature}` : ""}`;
+      // The endpoint returns the finalized email exactly as it will be sent
+      // (greeting, signature, disclosure, opt-out). Never append anything here,
+      // or Preview stops matching what Send puts on the wire.
       setPreviewEmail({
         subject: typeof data?.subject === "string" && data.subject
           ? data.subject
-          : `Quick question about ${lead.company ?? "your business"}`,
-        body: fullBody,
+          : "outreach followup",
+        body: String(body),
       });
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Preview failed");
@@ -321,13 +316,13 @@ function CampaignReviewPage() {
             <span className="text-xs text-muted-foreground">Follow-ups</span>
             <p className="text-sm font-medium flex items-center gap-1.5">
               {campaign.followups_enabled !== false ? (
-                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (day 3, 10, 21 and 45, then a 6-month re-touch)</>
+                <><Clock className="h-3.5 w-3.5 text-success" /> Enabled (day 3, 7 and 14, then a 6-month re-touch)</>
               ) : (
                 <><Pause className="h-3.5 w-3.5 text-muted-foreground" /> Disabled</>
               )}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {["Initial", "+3d", "+10d", "+21d", "+45d", "6 mo re-touch"].map((step, i) => (
+              {["Initial", "+3d", "+7d", "+14d", "6 mo re-touch"].map((step, i) => (
                 <span key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                   i === 0 ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"
                 }`}>

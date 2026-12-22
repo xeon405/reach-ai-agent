@@ -104,7 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         property: "og:description",
         content:
-          "Writes each email from real details on the business's own site, sends from your Gmail at a safe volume, and follows up on day 3, 10, 21 and 45.",
+          "Writes each email from real details on the business's own site, sends from your Gmail at a safe volume, and follows up on day 3, 7 and 14.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

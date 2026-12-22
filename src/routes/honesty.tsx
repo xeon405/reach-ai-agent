@@ -24,10 +24,10 @@ export const Route = createFileRoute("/honesty")({
  * list is a promise, not marketing.
  */
 const CAN = [
-  "Write a personalised first email for each contact with AI, from your offer and your ideal-customer description. Each sentence must trace to a stored fact and a source.",
+  "Write a personalised first email for each contact with AI, from your offer and your ideal-customer description. Every checkable claim about the business must trace to a stored fact and a source.",
   "Send from your own connected Gmail or Google Workspace address, so replies come straight to you.",
   "Deliver into each contact's local morning, with a gradual send ramp that slows down automatically if bounce or complaint signals appear.",
-  "Follow up on day 3, 10, 21 and 45, then start a fresh thread every six months, until someone replies or unsubscribes.",
+  "Follow up on day 3, 7 and 14, then start a fresh thread every six months, until someone replies or unsubscribes.",
   "Detect replies and draft an answer for you to review. With Autopilot replies switched on for a campaign, the AI can answer simple replies from the offer details you gave it; anything that needs a human is handed to you.",
   "Find business leads from public directories (OpenStreetMap and Google Maps) or import your own contacts. The finder returns businesses, not named people, and only reads what a listing publishes.",
   "Import and export CSV, and paste up to 500 contacts at once.",
@@ -40,9 +40,9 @@ const CAN = [
 const CANNOT = [
   "We cannot guarantee your email lands in the inbox. Spam filtering belongs to the recipient's provider, not to us. We can keep your sending volume safe and screen for spam-triggering language; nobody can promise placement.",
   "Most directory listings do not publish an email address. Our system re-visits saved businesses in the background to pick one up when it appears, but many businesses only offer a contact form. Importing your own contacts is still the fastest route.",
-  "The finder returns businesses, not named people. Directories tell us the company, its website and its phone number — never the owner's name or private address. When a site does publish a person's address (for example sarah.chen@acme.com) we keep the name and use it in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), we do not invent a person, and sending to those addresses is switched off because the greeting would expose it as bulk mail. Finding a named decision-maker needs a people-data provider such as Apollo or Hunter, which we do not resell or bundle. That is the honest limit of lead discovery today.",
+  "The finder returns businesses, not named people. Directories tell us the company, its website and its phone number — never the owner's name or private address. When a site does publish a person's address (for example sarah.chen@acme.com) we keep the name and use it in the greeting. When a site publishes only a shared inbox (info@, hello@, contact@, sales@), we do not invent a person, and sending to those addresses is switched off because the greeting would expose it as bulk mail. Finding a named decision-maker needs a people-data provider, which we do not resell or bundle. That is the honest limit of lead discovery today.",
   "AI-written drafts are strong but not perfect. Read every draft and every AI-drafted reply before it goes out.",
-  "Open tracking uses a standard invisible pixel, so opens are approximate and contacts using strict privacy tools or text-only inboxes may not be counted. Replies and bounces are tracked accurately; reply sentiment is AI-classified and can occasionally be wrong. Automated AI replies sent while Autopilot replies is on carry an unsubscribe line but do not yet include the postal-address footer that first emails and follow-ups carry.",
+  "Open tracking uses a standard invisible pixel, so opens are approximate and contacts using strict privacy tools or text-only inboxes may not be counted. Replies and bounces are tracked accurately; reply sentiment is AI-classified and can occasionally be wrong. Automated AI replies sent while Autopilot replies is on carry an opt-out line but do not yet include the postal-address footer that first emails and follow-ups carry.",
   "Some parts of the app interior are still English-only. The marketing site and customer emails are fully bilingual.",
   "Scheduled sending delivers into each contact's local morning, worked out from the country stored on the lead. A country with several time zones gets one window, chosen so nobody is emailed before 8am, and a lead with no country is sent 8–11am UTC. We cannot control the exact minute.",
   "Support is handled by a person, usually within 24 hours. We are a small team, so a reply can occasionally take a little longer.",

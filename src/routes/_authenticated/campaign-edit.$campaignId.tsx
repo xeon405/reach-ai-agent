@@ -190,7 +190,7 @@ function CampaignEditPage() {
                 onChange={(e) => setForm({ ...form, followups_enabled: e.target.checked })}
                 className="h-4 w-4 rounded border-input accent-primary"
               />
-              Enable follow-ups (day 3, 10, 21 and 45, then a 6-month re-touch)
+              Enable follow-ups (day 3, 7 and 14, then a 6-month re-touch)
             </label>
           </div>
           <div>

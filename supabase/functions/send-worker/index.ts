@@ -7,7 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { APP_BASE_URL } from "../_shared/app-base-url.ts";
 import { groqChat, sanitizeForPrompt } from "../_shared/groq.ts";
-import { buildBIContext, sellingPoints } from "../_shared/business-context.ts";
+import { buildBIContext } from "../_shared/business-context.ts";
 import { openAiCall, type AiCallHandle } from "../_shared/ai-cost-gate.ts";
 import { encodeHeaderValue, getAccessToken, sendGmailRaw } from "../_shared/gmail.ts";
 import { insertAudit } from "../_shared/audit.ts";
@@ -21,14 +21,13 @@ import {
   buildLeadFacts,
   containsArabic,
   detectLeadLanguage,
-  followUpArc,
   hashString,
   openerByKey,
   openerDirectiveFor,
-  openerIsAboutSender,
   pickOpener,
 } from "../_shared/ai-lib.ts";
 import {
+  ensureGreetingLine,
   factsFromLead,
   guardDraft,
   parseWriterJson,
@@ -36,8 +35,18 @@ import {
   recipientGreeting,
   recipientPhrase,
 } from "../_shared/fact-writer.ts";
-import { arabicFallbackSubject, fallbackEmail, pickFallbackSubject, sanitizeSubject } from "../_shared/fallback-email.ts";
+import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
 import { buildColdEmailPrompt, scrubVoiceClaims, toneInstruction } from "../_shared/cold-email-prompt.ts";
+import {
+  FREE_SAMPLE_AR,
+  FREE_SAMPLE_EN,
+  coldEmailOffer,
+  coldEmailPoints,
+  finalizeColdEmailBody,
+  resolveColdEmailSignature,
+  separateGreetingLine,
+  shortFollowUpArc,
+} from "../_shared/cold-email-style.ts";
 import { coldEmailProfile, inferNicheForLead, type NicheGuidance, nicheFollowUpBlock } from "../_shared/niche.ts";
 import { type Claim, type Fact } from "../_shared/fact-layer.ts";
 import { shouldHoldJob } from "../_shared/review-mode.ts";
@@ -96,8 +105,10 @@ async function isCapExempt(
 
 const SITE = APP_BASE_URL;
 
-/** Deterministic follow-up template (Stage 7 conserve path). Same shape as the
- *  AI follow-up: acknowledges the earlier email, no URLs, no banned words. */
+/** Deterministic follow-up template (conserve path and empty AI response).
+ *  Same short plain shape as the AI follow-up: acknowledges the earlier note,
+ *  offers the finished free sample once. The signature/disclosure/opt-out is
+ *  appended by finalizeColdEmailBody. */
 function templateFollowUp(
   senderName: string,
   leadName: string,
@@ -106,17 +117,34 @@ function templateFollowUp(
   currentStep: number,
   totalSteps: number,
   arabic: boolean,
+  niche: NicheGuidance | null = null,
 ): { subject: string; body: string } {
-  const offer = sanitizeForPrompt(userOffer, 200);
   const rawName = prettifyName(sanitizeForPrompt(leadName, 80));
+  const safeName = rawName.toLowerCase() === "there" ? "" : rawName;
   const company = sanitizeForPrompt(leadCompany, 120);
-  const name = rawName || (company ? `${company} team` : "there");
-  const sign = sanitizeForPrompt(senderName, 60) || "Best regards";
+  const offer = sanitizeForPrompt(coldEmailOffer(userOffer), 220);
   const last = currentStep >= totalSteps;
+  const subject = sanitizeSubject(
+    "",
+    offer,
+    company,
+    arabic,
+    niche?.subjectIdeas ?? [],
+    [leadName, company],
+  );
+  const greeting = recipientGreeting(safeName, company, arabic);
   const body = arabic
-    ? `السلام عليكم ${name}،\n\nتواصلت معك مسبقًا بخصوص ${offer} لشركة ${company}. أردت فقط أن أُذكّرك بأهميتها إن كان ذلك مفيدًا لك.\n\nمع التحية،\n${sign}`
-    : `Hi ${name},\n\n${last ? "Last note from me" : "A short follow-up"} on ${offer} for ${company}. If it is useful, reply and I will send one example.\n\nBest regards,\n${sign}`;
-  return { subject: arabic ? "Re: فكرة سريعة" : "Re: Quick question", body };
+    ? `${greeting}\n\n${
+      last
+        ? `آخر ملاحظة مني. إن كان ذلك مفيداً، رد بكلمة "عينة" وسأرسل لك ${FREE_SAMPLE_AR} — لترى جودة الكتابة قبل الدفع. بلا أي إحراج في كل الأحوال.`
+        : `رسالة قصيرة بخصوص بريدي السابق. رد بكلمة "عينة" وسأرسل لك ${FREE_SAMPLE_AR} — لترى جودة الكتابة قبل الدفع.\n\nإن كان ذلك مفيداً، سأرسل لك السعر الشهري الثابت للقيام بذلك كل أسبوع؛ بلا عقد طويل وبلا أي إحراج.`
+    }`
+    : `${greeting}\n\n${
+      last
+        ? `Last note from me. If it would be useful, reply "sample" and I'll send ${FREE_SAMPLE_EN} — so you can judge the writing before paying anything. No hard feelings either way.`
+        : `Just a short note on my earlier email. Reply "sample" and I'll send ${FREE_SAMPLE_EN} — so you can judge the writing before paying anything.\n\nIf it's useful, I'll send the flat monthly price to handle it every week; no long contract, and no hard feelings either way.`
+    }`;
+  return { subject, body };
 }
 
 
@@ -187,21 +215,11 @@ function buildRawEmail(
 ): string {
   const boundary = "oai-alt-" + Math.random().toString(36).slice(2);
 
-  // The opt-out has to live INSIDE the parts. It used to sit after the closing
-  // boundary, which makes it the MIME epilogue — text a client is entitled to
-  // ignore, and most do. So the only visible way out was "reply with
-  // UNSUBSCRIBE" in a paragraph nobody saw. A recipient who cannot find an
-  // opt-out presses "Report spam" instead, and complaint rate is the signal
-  // that costs a Gmail sender its placement.
-  const plain = arabic
-    ? `${plainBody}\n\n--\nلا ترغب في استلام هذه الرسائل؟ لإلغاء الاشتراك: ${unsubUrl}`
-    : `${plainBody}\n\n--\nDon't want these emails? Unsubscribe here: ${unsubUrl}`;
-  const footer = arabic
-    ? `<p dir="rtl" lang="ar" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0;text-align:right">لا ترغب في هذه الرسائل؟ <a href="${unsubUrl}" style="color:#777">إلغاء الاشتراك من هنا</a>.</p>`
-    : `<p dir="ltr" style="font-family:Arial,Helvetica,sans-serif;font-size:12px;color:#777;margin:18px 0 0">Don't want these emails? <a href="${unsubUrl}" style="color:#777">Unsubscribe here</a>.</p>`;
-  const html = htmlBody.includes("</body>")
-    ? htmlBody.replace("</body>", `${footer}</body>`)
-    : `${htmlBody}${footer}`;
+  // Visible opt-out is the plain-text line finalizeColdEmailBody put at the
+  // bottom of the body. No unsubscribe URL or HTML link is injected here; the
+  // List-Unsubscribe headers below remain for one-click clients and compliance.
+  const plain = plainBody;
+  const html = htmlBody;
 
   const headers = [
     `To: ${to}`,
@@ -239,45 +257,6 @@ function buildRawEmail(
 }
 
 /**
- * The greeting must stand on its own line.
- *
- * The writer is asked for short paragraphs but is free to fuse the greeting
- * into the opening sentence — "Hi Mohammed, quick one — I'll keep this
- * brief. OutshipAi is an AI sales agent…". One run-on line is exactly what a
- * mail-merge blast looks like, and it is the first thing the recipient reads.
- *
- * Enforced here rather than in the prompt because the model does it maybe one
- * time in ten, and a prompt instruction is a request, not a guarantee.
- */
-function separateGreeting(body: string, arabic: boolean): string {
-  const re = arabic
-    ? /^((?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)[^،\n]{0,50}[،,])([ \t]*)/u
-    : /^((?:Hi|Hello|Hey|Dear|Good\s+morning|Good\s+afternoon|Greetings)\b[^,!\n]{0,50}[,!])([ \t]*)/i;
-  const m = body.match(re);
-  if (!m) return body;
-  let greeting = m[1];
-  let rest = body.slice(m[0].length);
-  // "Hi TriTek Staffing, Inc. team," — the first comma belongs to the company
-  // name, not to the greeting. Live mail went out as "Hi TriTek Staffing,"
-  // followed by a blank line and "Inc. team,". Extend over the suffix.
-  if (!arabic) {
-    const suffix = /^[ \t]+((?:inc|llc|ltd|co|corp|plc|gmbh|pvt|llp)\b\.?)([^,!\n]{0,40}[,!])/i;
-    let sm = rest.match(suffix);
-    while (sm) {
-      greeting += rest.slice(0, sm[0].length);
-      rest = rest.slice(sm[0].length);
-      sm = rest.match(suffix);
-    }
-  }
-  // A greeting is a name, not a sentence: "Hi Mohammed," is one, while
-  // "Hello there — quick question." must be left exactly as written.
-  if (greeting.split(/\s+/).length > 6) return body;
-  if (!rest.trim()) return body;               // greeting on its own already
-  if (/^\r?\n\r?\n/.test(rest)) return body;   // already a paragraph break
-  return `${greeting}\n\n${rest.replace(/^\r?\n+/, "")}`;
-}
-
-/**
  * Consumers share these domains, so "same domain" does not mean "same
  * company". Domain dedupe is skipped for them.
  */
@@ -306,6 +285,9 @@ type GeneratedEmail = {
   facts: Fact[];
   claims: Claim[];
   blocked: Array<{ sentence: string; reason: string }>;
+  /** True only when the deterministic fallback wrote the email, not when an
+   *  AI draft simply made no checkable claim about the business. */
+  template: boolean;
 };
 
 async function generateEmail(
@@ -324,12 +306,15 @@ async function generateEmail(
   points: string[] = [],
   niche: NicheGuidance | null = null,
 ): Promise<GeneratedEmail> {
+  const offerText = coldEmailOffer(userOffer);
+  const safePoints = coldEmailPoints(points.join("\n"));
   if (gate && gate.mode !== "ai") {
     return {
-      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
+      ...fallbackEmail({ senderName, lead, offer: offerText, arabic, niche }),
       facts: [],
       claims: [],
       blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
+      template: true,
     };
   }
   const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
@@ -349,7 +334,7 @@ async function generateEmail(
   // A lead row field that is missing simply produces no fact, and therefore
   // no sentence about it.
   const facts = factsFromLead(lead, {
-    extra: [{ kind: "offer", value: userOffer, source: "you" }],
+    extra: [{ kind: "offer", value: offerText, source: "you" }],
   });
   const promptContent = buildColdEmailPrompt({
     facts,
@@ -357,14 +342,14 @@ async function generateEmail(
     leadName,
     leadCompany,
     leadJobTitle,
-    offer: userOffer,
+    offer: offerText,
     biContext,
     tone,
     voice,
     avoidHint,
     sequenceSuffix,
     openerDirective,
-    sellingPoints: points,
+    sellingPoints: safePoints,
     niche,
     arabic,
   });
@@ -373,10 +358,11 @@ async function generateEmail(
     : await groqChat([{ role: "user", content: promptContent }], { maxTokens: 700, temperature: 0.8, json: true });
   if (gate && !text.trim()) {
     return {
-      ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
+      ...fallbackEmail({ senderName, lead, offer: offerText, arabic, niche }),
       facts,
       claims: [],
       blocked: [{ sentence: "", reason: "the writer returned nothing, so the fixed template was used" }],
+      template: true,
     };
   }
 
@@ -391,14 +377,19 @@ async function generateEmail(
       anchors: [leadName, leadCompany, String(lead.city ?? ""), String(lead.category ?? "")]
         .map((v) => String(v ?? "").trim())
         .filter((v) => v.length >= 4),
-      greeting: recipientGreeting(leadName, leadCompany),
-      signOff: arabic ? `مع التحية،\n${senderName}` : `Best regards,\n${senderName}`,
-      points,
+      greeting: recipientGreeting(leadName, leadCompany, arabic),
+      points: safePoints,
     })
     : null;
   if (parsed && outcome && !outcome.empty) {
-    let subj = sanitizeSubject(parsed.subject || "Quick question", userOffer, leadCompany, arabic);
-    if (arabic && !containsArabic(subj)) subj = arabicFallbackSubject(leadCompany);
+    const subj = sanitizeSubject(
+      parsed.subject || "",
+      offerText,
+      leadCompany,
+      arabic,
+      niche?.subjectIdeas ?? [],
+      [leadName],
+    );
     return {
       subject: subj,
       body: outcome.content,
@@ -406,53 +397,119 @@ async function generateEmail(
       facts: outcome.facts,
       claims: outcome.claims,
       blocked: outcome.blocked,
+      template: false,
     };
   }
   return {
-    ...fallbackEmail({ senderName, lead, offer: userOffer, arabic, niche }),
+    ...fallbackEmail({ senderName, lead, offer: offerText, arabic, niche }),
     facts,
     claims: [],
     blocked: outcome?.blocked?.length
       ? outcome.blocked
       : [{ sentence: "", reason: "no citable sentence survived, so the fixed template was used" }],
+    template: true,
   };
 }
 
-function localSpamScore(subject: string, body: string): { score: number; hint: string } {
+function localSpamScore(
+  subject: string,
+  body: string,
+  opts: { followUp?: boolean; arabic?: boolean } = {},
+): { score: number; hint: string } {
   let s = 100;
   const hints: string[] = [];
-  const subjLower = subject.toLowerCase();
-  const bodyLower = body.toLowerCase();
-  const capsWords = subject.match(/\b[A-Z]{4,}\b/g) ?? [];
+  const subj = String(subject ?? "").trim();
+  const subjLower = subj.toLowerCase();
+  const bodyLower = String(body ?? "").toLowerCase();
+  if (!opts.followUp) {
+    const words = subj.split(/\s+/).filter(Boolean).length;
+    if (words < 2 || words > 4) {
+      s -= 10;
+      hints.push("Subject must be 2-4 plain lowercase words.");
+    }
+    if (/[A-Z]/.test(subj) && !opts.arabic) {
+      s -= 6;
+      hints.push("Keep the subject all lowercase.");
+    }
+    if (/^(?:re|fwd):/i.test(subj)) {
+      s -= 15;
+      hints.push("Never start a first-touch subject with \"Re:\" or \"Fwd:\".");
+    }
+    if (/\b(?:free|ai|quick|question|idea|guarantee|urgent|limited|buy|cheap|best|top|grow|help|reaching)\b/i.test(subj)) {
+      s -= 12;
+      hints.push("Keep hype, free, AI and quick-question wording out of the subject.");
+    }
+  }
+  const capsWords = subj.match(/\b[A-Z]{4,}\b/g) ?? [];
   if (capsWords.length > 0) { s -= Math.min(20, capsWords.length * 8); hints.push("Do not use ANY all-caps words in the subject."); }
-  if (/!{2,}|\$/.test(subject)) { s -= 12; hints.push("Remove \"!!!\" or \"$\" from the subject."); }
-  if (subjLower.length > 60) { s -= 8; hints.push("Subject must be under 50 characters."); }
-  if (/^(re:|fwd:)/.test(subjLower)) { s -= 15; hints.push("Never start the subject with \"Re:\" or \"Fwd:\"."); }
+  if (/!{2,}|\$/.test(subj)) { s -= 12; hints.push("Remove \"!!!\" or \"$\" from the subject."); }
+  if (subj.length > (opts.followUp ? 58 : 50)) { s -= 8; hints.push("Subject must be 2-4 words and under 50 characters."); }
+  // The honest free-sample phrase is allowed in the body; every other "free"
+  // and the classic spam triggers still count.
+  const bodyForTriggers = bodyLower.replace(/free\s+sample(?:\s+sequence)?/g, "sample");
   const triggers = ["free", "guarantee", "act now", "limited time", "risk-free", "urgent", "buy now",
     "cheap", "loan", "click here", "100%", "make money", "congratulations", "dear friend", "instant"];
-  const found = triggers.filter((w) => bodyLower.includes(w));
+  const found = triggers.filter((w) => bodyForTriggers.includes(w));
   if (found.length > 0) { s -= Math.min(25, found.length * 7); hints.push(`Never use these words in the body: ${found.join(", ")}.`); }
   if (/^dear (sir|madam|friend)/im.test(body)) { s -= 8; hints.push("Greet by first name only — never \"Dear Sir/Madam\"."); }
   if (/\[your name\]|\[name\]/i.test(body)) { s -= 30; hints.push("Sign off with the sender's REAL name — placeholders are forbidden."); }
   const links = (body.match(/https?:\/\//g) ?? []).length;
-  if (links > 3) { s -= (links - 3) * 6; hints.push("Use at most 1-2 links in a cold email."); }
+  if (links > 0) { s -= Math.min(24, links * 8); hints.push("Do not put links in a cold email."); }
   return { score: Math.max(0, Math.min(100, s)), hint: hints.join(" ") };
 }
 
+/** True when the first body sentence is about us, the product, or the email
+ *  itself instead of the lead's niche pain. The old opener detector expected
+ *  the lead's name in the first sentence, which the new pain-first structure
+ *  deliberately does not do. */
+function firstBodySentence(body: string): string {
+  return String(body ?? "")
+    .replace(/^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon)|greetings)\b[^\n]*\n+/i, "")
+    .replace(/^(?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)[^\n]*\n+/u, "")
+    .trim()
+    .split(/\n+/)[0]
+    .split(/(?<=[.!?])\s+/)[0]
+    .trim();
+}
+
+function openerIsBad(body: string): boolean {
+  const first = firstBodySentence(body).toLowerCase();
+  if (!first) return false;
+  if (/^(?:i|we|our|my|outshipai)\b/.test(first)) return true;
+  if (/\b(?:quick one|i'?ll keep (?:this|it) brief|hope this finds you well|just checking in|touching base|reaching out)\b/.test(first)) return true;
+  if (/^(?:are you|do you|is your|have you|would you|want to|what if|imagine)\b/.test(first)) return true;
+  return false;
+}
+
 const abCache = new Map<string, { subs: string[]; at: number }>();
-async function getAltSubjects(campaignId: string, offer: string, biContext = "", gate?: AiCallHandle): Promise<string[]> {
+async function getAltSubjects(
+  campaignId: string,
+  offer: string,
+  biContext = "",
+  gate?: AiCallHandle,
+  nicheIdeas: string[] = [],
+): Promise<string[]> {
   const hit = abCache.get(campaignId);
   if (hit && Date.now() - hit.at < 600_000) return hit.subs;
   let subs: string[] = [];
   if (!gate || gate.mode === "ai") {
-    const promptContent = `${biContext}Our cold outreach offer: ${sanitizeForPrompt(offer, 300)}
-Write 5 alternative email subject lines for this offer. Rules: max 8 words each, CLEAR and concrete about what we deliver — a busy person should understand the offer from the subject alone. No riddles, no vague curiosity hooks. Never spammy, no ALL CAPS, no emojis. Return one per line, no numbering.`;
+    const promptContent = `${biContext}Our cold outreach offer: ${sanitizeForPrompt(coldEmailOffer(offer), 220)}
+Write 5 alternative email subject lines for this offer. Rules: exactly 2-4 words, all lowercase, plain and concrete about the topic or result inside (examples: "staffing desk followups", "agency new business"). Letters and spaces only; no punctuation, no emojis, no ALL CAPS, no "Re:", no hype, no "free", no "AI", no "quick question", no company or person names, no jargon. Return one per line, no numbering.`;
     try {
       const altText = gate
         ? (await gate.run(promptContent, { maxTokens: 200, temperature: 0.9 })) ?? ""
         : await groqChat([{ role: "user", content: promptContent }], { maxTokens: 200, temperature: 0.9 });
-      subs = altText.split("\n").map((l: string) => l.replace(/^[\d.\-\s"']+/, "").trim()).filter(Boolean).slice(0, 5)
-        .map((l: string) => sanitizeSubject(l, offer));
+      const seen = new Set<string>();
+      subs = altText.split("\n")
+        .map((l: string) => l.replace(/^[\d.\-\s"']+/, "").trim())
+        .filter(Boolean)
+        .map((l: string) => sanitizeSubject(l, offer, "", false, nicheIdeas))
+        .filter((l: string) => {
+          if (seen.has(l)) return false;
+          seen.add(l);
+          return true;
+        })
+        .slice(0, 5);
     } catch (_e) { /* variant B falls back to A */ }
   }
   abCache.set(campaignId, { subs, at: Date.now() });
@@ -562,14 +619,15 @@ Deno.serve(async (req) => {
 
   // FOLLOW-UP AI CONTEXT (must be before try block to avoid TDZ)
   const FOLLOWUP_COPY_CONTEXT = [
-    "You are writing a follow-up email in an ongoing cold outreach campaign.",
-    "This is NOT the first email — the lead has received previous emails from the sender.",
-    "Write a SHORT, natural follow-up (30-80 words). Keep it conversational and respectful.",
-    "Do NOT repeat the original email. Reference that you reached out before.",
-    "Do NOT invent websites, booking links, products, prices, or company facts.",
-    "If a website/booking link is provided, you may mention it once naturally.",
-    "Do NOT use spam words. Do NOT use ALL CAPS. Do NOT use emojis.",
-    "Sign off with the sender's real name — never a placeholder.",
+    "You are writing a short follow-up in an ongoing cold outreach thread.",
+    "This is NOT the first email: the lead already received the earlier note and did not reply.",
+    "Write 1-2 plain sentences (25-60 words total). No fluff, no new feature list, no pressure.",
+    "Briefly acknowledge the earlier note in your own words. Never say \"just following up\", \"bumping this\", or apologize.",
+    "Restate the free sample offer once in one plain line: reply \"sample\" and I'll send a free sample sequence written for their desk (first email plus two follow-ups) so they can judge the writing before paying.",
+    "Then, if useful, one plain line about the flat monthly price to handle it every week; no long contract, no hard feelings either way. Do NOT quote any price number.",
+    "Do NOT include any URL, link, booking link, sign-off, signature, opt-out line, PS disclosure, or product name. The sending layer adds those automatically.",
+    "Do NOT repeat the original email's opener, facts or wording. Do NOT invent websites, products, prices or company facts. Do NOT promise results, clients, meetings or data.",
+    "Do NOT use spam words, ALL CAPS, emojis or exclamation marks.",
   ].join("\n");
 
   try {
@@ -840,8 +898,7 @@ Deno.serve(async (req) => {
       const { data: sameCompany } = await db.from("leads")
         .select("id")
         .eq("user_id", job.user_id)
-        .ilike("email", `%@${sharedDomain}`)
-        .neq("id", lead.id);
+        .ilike("email", `%@${sharedDomain}`);
       const siblingIds = (sameCompany ?? []).map((r: { id: string }) => r.id);
       if (siblingIds.length) {
         const { data: recent } = await db.from("emails_sent")
@@ -909,7 +966,15 @@ Deno.serve(async (req) => {
     let voiceText = "";
 
     if (stored) {
-      gen = { subject: stored.subject, body: "", openerKey: stored.openerKey, facts: [], claims: [], blocked: [] };
+      gen = {
+        subject: stored.subject,
+        body: "",
+        openerKey: stored.openerKey,
+        facts: [],
+        claims: [],
+        blocked: [],
+        template: Boolean(meta.template),
+      };
       variant = stored.variant;
       bodyText = stored.body;
     } else {
@@ -973,7 +1038,13 @@ Deno.serve(async (req) => {
     }, 700);
     if (variant === "B") {
       const subs = aiGate.mode === "ai"
-        ? await getAltSubjects(job.campaign_id, String(ctx.profile.offer ?? "our services"), biCtx, aiGate)
+        ? await getAltSubjects(
+            job.campaign_id,
+            String(ctx.profile.offer ?? "our services"),
+            biCtx,
+            aiGate,
+            niche?.subjectIdeas ?? [],
+        )
         : [];
       if (subs.length === 0) variant = null;
     }
@@ -983,7 +1054,7 @@ Deno.serve(async (req) => {
       ? await generateEmail(
           String(ctx.profile.name ?? "Best regards"),
           lead,
-          String(ctx.profile.offer ?? "our service"),
+          coldEmailOffer(ctx.profile.offer),
           destLink,
           biCtx,
           leadLang === "ar",
@@ -993,38 +1064,54 @@ Deno.serve(async (req) => {
           openerHint?.key ?? null,
           toneText,
           voiceText,
-          sellingPoints(ctx.profile.selling_points),
+          coldEmailPoints(ctx.profile.selling_points),
           niche,
         )
       : {
           ...fallbackEmail({
             senderName: String(ctx.profile.name ?? "Best regards"),
             lead,
-            offer: String(ctx.profile.offer ?? "our service"),
+            offer: coldEmailOffer(ctx.profile.offer),
             arabic: leadLang === "ar",
             niche,
           }),
           facts: [],
           claims: [],
           blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
+          template: true,
         };
     if (variant === "B") {
       const subs = aiGate.mode === "ai" ? (abCache.get(job.campaign_id)?.subs ?? []) : [];
       if (subs.length > 0) gen.subject = subs[Math.floor(Math.random() * subs.length)];
     }
-    let check = localSpamScore(gen.subject, gen.body);
-    const openerBad = openerIsAboutSender(gen.body, lead);
+    let check = localSpamScore(gen.subject, gen.body, { arabic: leadLang === "ar" });
+    const openerBad = openerIsBad(gen.body);
     if (aiGate.mode === "ai" && ((check.score < 60 && check.hint) || openerBad)) {
       const hints = [
         check.score < 60 ? check.hint : "",
         openerBad
-          ? "Your draft opened with a sentence about us, or about the email itself. Rewrite so the first sentence states the pain, the next names the recipient's business and one verified fact from LEAD FACTS, and the product is not mentioned until the second paragraph. Never open with a question, and never with \"quick one\" or \"I'll keep this brief\"."
+          ? "Your draft opened with a sentence about us, the email itself, or a question. Rewrite so the first sentence states the one truthful niche pain, then plainly what we do plus the finished free sample offer (reply \"sample\"), then the flat monthly price on reply line. No questions, no \"quick one\", no \"I'll keep this brief\", and never restate their name, industry or city."
           : "",
       ].filter(Boolean).join(" ");
       try {
-        const retry = await generateEmail(String(ctx.profile.name ?? ""), lead, String(ctx.profile.offer ?? "our service"), destLink, biCtx, leadLang === "ar", hints, seqSuffix, aiGate, openerHint?.key ?? null, toneText, voiceText, sellingPoints(ctx.profile.selling_points), niche);
-        const retryCheck = localSpamScore(retry.subject, retry.body);
-        const retryBad = openerIsAboutSender(retry.body, lead);
+        const retry = await generateEmail(
+          String(ctx.profile.name ?? ""),
+          lead,
+          coldEmailOffer(ctx.profile.offer),
+          destLink,
+          biCtx,
+          leadLang === "ar",
+          hints,
+          seqSuffix,
+          aiGate,
+          openerHint?.key ?? null,
+          toneText,
+          voiceText,
+          coldEmailPoints(ctx.profile.selling_points),
+          niche,
+        );
+        const retryCheck = localSpamScore(retry.subject, retry.body, { arabic: leadLang === "ar" });
+        const retryBad = openerIsBad(retry.body);
         // A retry that fixes the opener is worth keeping even if the spam score
         // is unchanged; a retry that fixes neither is discarded.
         if ((openerBad && !retryBad) || retryCheck.score > check.score) {
@@ -1035,29 +1122,17 @@ Deno.serve(async (req) => {
     }
 
     destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
-    const signature = ctx.profile.signature ? sanitizeForPrompt(ctx.profile.signature, 400) : "";
-    // Never print the same URL twice. A signature that already names the site
-    // plus the auto-added "See how it works" line is the duplicate every
-    // recipient sees, and two identical links in a cold email read like a
-    // mail-merge. Compared without the scheme and trailing slash so
-    // "https://out-ship.com" and "out-ship.com/" still match.
-    const linkKey = destLink2.replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
-    const linkAlreadySigned = Boolean(linkKey) && signature.toLowerCase().includes(linkKey);
-    const linkLine = destLink2 && !linkAlreadySigned
-      ? (arabic
-          ? (ctx.profile.website_url
-              ? `\n\n🔗 شاهد كيف يعمل وابدأ الآن: ${destLink2}`
-              : `\n\n📅 تريد التفاصيل أو عرضاً سريعاً؟ احجز وقتاً يناسبك: ${destLink2}`)
-          : (ctx.profile.website_url
-              ? `\n\n🔗 See how it works & get started: ${destLink2}`
-              : `\n\n📅 Want details or a quick demo? Book a time that suits you: ${destLink2}`))
-      : "";
-    const aiNote = arabic
-      ? "ملاحظة: أستخدم مساعداً ذكياً (OutshipAi) لإدارة تواصلي — كُتبت هذه الرسالة بمساعدته.\nللإلغاء في أي وقت، أرسل كلمة UNSUBSCRIBE أو استخدم رابط الإلغاء أدناه."
-      : "PS: I use an AI assistant (OutshipAi) to help manage my outreach — this note was drafted with its help.\nReply UNSUBSCRIBE anytime to opt out.";
-    bodyText = `${separateGreeting(gen.body, arabic)}${linkLine}${signature ? `\n\n${signature}` : ""}
-
-${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
+    const signature = resolveColdEmailSignature(
+      ctx.profile.signature,
+      ctx.profile.name ?? "OutshipAi",
+      arabic,
+    );
+    bodyText = finalizeColdEmailBody({
+      body: separateGreetingLine(gen.body, arabic),
+      signature,
+      arabic,
+      senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+    });
 
     // Review mode: hold the finished draft instead of sending it. The text is
     // stored exactly as it would leave, so approving sends this email and not a
@@ -1082,7 +1157,7 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
           facts: gen.facts,
           claims: gen.claims,
           blocked: gen.blocked,
-          template: gen.claims.length === 0,
+          template: gen.template,
           held_at: new Date().toISOString(),
         },
         lease_until: null,
@@ -1099,7 +1174,7 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
           subject: gen.subject.slice(0, 80),
           lifetime_sends: ctx.lifetimeSends,
           review_mode: reviewMode,
-          template: gen.claims.length === 0,
+          template: gen.template,
         },
       });
       return "held";
@@ -1188,7 +1263,7 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
     // account that crosses its fifth send mid-run would have its next new draft
     // held even though the review period is over.
     ctx.lifetimeSends++;
-    await insertAudit(db, { user_id: job.user_id, campaign_id: job.campaign_id, lead_id: lead.id, event: "email.sent", payload: { email_id: trackingId, gmail_message_id: ids.id, thread_id: ids.threadId, variant, subject: gen.subject.slice(0, 80), opener_key: gen.openerKey, opener_source: openerSource, reviewed: Boolean(stored), followup_initialized: campCheck?.followups_enabled !== false, tone: toneText || null, facts_used: gen.facts.length, claims: gen.claims.length, blocked: gen.blocked.length, template: gen.claims.length === 0, blocked_reasons: gen.blocked.slice(0, 5).map((b) => b.reason) }, ...attribution });
+    await insertAudit(db, { user_id: job.user_id, campaign_id: job.campaign_id, lead_id: lead.id, event: "email.sent", payload: { email_id: trackingId, gmail_message_id: ids.id, thread_id: ids.threadId, variant, subject: gen.subject.slice(0, 80), opener_key: gen.openerKey, opener_source: openerSource, reviewed: Boolean(stored), followup_initialized: campCheck?.followups_enabled !== false, tone: toneText || null, facts_used: gen.facts.length, claims: gen.claims.length, blocked: gen.blocked.length, template: gen.template, blocked_reasons: gen.blocked.slice(0, 5).map((b) => b.reason) }, ...attribution });
     return "sent";
   }
 
@@ -1207,7 +1282,7 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
     previousEmails: string[],
     currentStep: number,
     totalSteps: number,
-    bookingLink = "",
+    _bookingLink = "",
     biContext = "",
     arabic = false,
     openerDirective = "",
@@ -1217,18 +1292,21 @@ ${aiNote}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}
     voice = "",
     niche: NicheGuidance | null = null,
   ): Promise<{ subject: string; body: string }> {
-    if (gate && gate.mode !== "ai") return templateFollowUp(senderName, leadName, leadCompany, userOffer, currentStep, totalSteps, arabic);
+    const offerText = coldEmailOffer(userOffer);
+    if (gate && gate.mode !== "ai") {
+      return templateFollowUp(senderName, leadName, leadCompany, offerText, currentStep, totalSteps, arabic, niche);
+    }
     const history = previousEmails.map((e, i) => `Email ${i + 1}:\n${e}`).join("\n\n");
-    const arc = followUpArc(currentStep, totalSteps);
+    const arc = shortFollowUpArc(currentStep, totalSteps);
     const cleanVoice = scrubVoiceClaims(voice);
     const promptContent = `${biContext}${leadFacts}${nicheFollowUpBlock(niche)}${FOLLOWUP_COPY_CONTEXT}
 
 Write follow-up email #${currentStep} of ${totalSteps} to ${recipientPhrase(prettifyName(sanitizeForPrompt(leadName, 80)), sanitizeForPrompt(leadCompany, 120), sanitizeForPrompt(leadJobTitle, 80))}.
-Our offer: ${sanitizeForPrompt(userOffer, 300)}
-Sender name: ${sanitizeForPrompt(senderName, 60)} — sign off with their actual name.
+Our offer: ${sanitizeForPrompt(offerText, 220)}
+Sender: ${sanitizeForPrompt(senderName, 60)} (the sending layer adds the signature; do NOT write a sign-off).
 ${cleanVoice ? `\nTHE SENDER'S OWN VOICE — match its rhythm, sentence length and word choice. Never copy a sentence from it:\n"""\n${cleanVoice}\n"""\n` : ""}
 
-Previous emails sent to this lead (for context — do NOT repeat their openers, phrasing, asks, links or answers):
+Previous emails sent to this lead (for context — do NOT repeat their openers, phrasing, asks or claims):
 ${history || "(no previous emails available)"}
 
 ${arc}
@@ -1236,36 +1314,57 @@ ${arc}
 ${sequenceSuffix}
 
 ${openerDirective ? `\n${openerDirective}\n` : ""}
-${bookingLink ? `A booking link exists: ${sanitizeForPrompt(bookingLink, 200)}. Mention it at most ONCE total across the whole thread — if a previous email already shared it, do NOT paste it again.` : "No booking link is configured. Do NOT invent one."}
 
 Rules:
-- Subject: Keep the SAME subject as the previous email (or a slight variation). Do NOT create a new subject.
-- Body: 30-80 words. Natural, conversational. Acknowledge you've reached out before.
-- Acknowledge that you have written before, in your own words: no "just following up", no "bumping this", no apology.
-- Never restate their own data back at them. "X is a staffing agency in Denver", "X is based in Chicago" and "the firm I'm reaching out to" are filler and must not appear. Say something new, or say less.
-- Follow the ARC PHASE above exactly — every step must feel like a different, thoughtful touch, never a re-send dressed up.
+- Body: 25-60 words, 1-2 plain sentences in the same short shape as the first email. No question opener. No links.
+- Greet the recipient on its own line (the sending layer replaces it with the real greeting; never greet a job title or industry phrase).
+- Acknowledge the earlier note in your own words: no "just following up", no "bumping this", no apology.
+- Offer the finished free sample once (reply "sample" and I'll send a free sample sequence written for their desk — first email plus two follow-ups — so they can judge the writing before paying). If useful, mention the flat monthly price on reply with no number.
+- Never restate their own name, industry or city. Never invent facts, results, clients, meetings, data or prices.
+- Follow the ARC PHASE above exactly.
+- Do NOT write a sign-off, signature, opt-out line, PS disclosure, URL or booking link. The sending layer adds the signature/disclosure/opt-out.
 - Return ONLY a JSON object: {"subject":"...","body":"line1\\nline2"}
-The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT — WRITE IN ARABIC with professional Gulf business tone. Keep company names in Latin script." : ""}`;
+The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT — WRITE IN ARABIC: Modern Standard Arabic with a professional Gulf business tone. The subject must be 2-4 Arabic words, plain, no hype, no \"free\", no \"AI\", no \"quick question\", no company or person name. Keep company names in Latin script where natural." : ""}`;
     const text = gate
       ? (await gate.run(promptContent, { maxTokens: 500, temperature: 0.85 })) ?? ""
       : await groqChat([{ role: "user", content: promptContent }], { maxTokens: 500, temperature: 0.85 });
-    if (gate && !text.trim()) return templateFollowUp(senderName, leadName, leadCompany, userOffer, currentStep, totalSteps, arabic); // conserve on empty AI
+    if (gate && !text.trim()) {
+      return templateFollowUp(senderName, leadName, leadCompany, offerText, currentStep, totalSteps, arabic, niche); // conserve on empty AI
+    }
 
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
     if (start !== -1 && end > start) {
       try {
         const parsed = JSON.parse(text.slice(start, end + 1));
-        if (parsed.subject && parsed.body) {
-          let subj = sanitizeSubject(String(parsed.subject), userOffer, leadCompany, arabic);
-          if (arabic && !containsArabic(subj)) subj = `Re: ${arabicFallbackSubject(leadCompany)}`;
+        if (parsed.body) {
+          let subj = sanitizeSubject(
+            String(parsed.subject ?? ""),
+            offerText,
+            leadCompany,
+            arabic,
+            niche?.subjectIdeas ?? [],
+            [leadName, leadCompany],
+          );
+          if (arabic && !containsArabic(subj)) {
+            subj = sanitizeSubject("", offerText, leadCompany, true, niche?.subjectIdeas ?? [], [leadName, leadCompany]);
+          }
           return { subject: subj, body: String(parsed.body).replace(/\\n/g, "\n") };
         }
       } catch { /* fall through */ }
     }
     const lines = text.split("\n").filter(Boolean);
-    let fallbackSubj = sanitizeSubject(lines[0] ?? "Follow-up", userOffer, leadCompany, arabic);
-    if (arabic && !containsArabic(fallbackSubj)) fallbackSubj = `Re: ${arabicFallbackSubject(leadCompany)}`;
+    let fallbackSubj = sanitizeSubject(
+      lines[0] ?? "",
+      offerText,
+      leadCompany,
+      arabic,
+      niche?.subjectIdeas ?? [],
+      [leadName, leadCompany],
+    );
+    if (arabic && !containsArabic(fallbackSubj)) {
+      fallbackSubj = sanitizeSubject("", offerText, leadCompany, true, niche?.subjectIdeas ?? [], [leadName, leadCompany]);
+    }
     return { subject: fallbackSubj, body: lines.slice(1).join("\n") || text };
   }
 
@@ -1575,7 +1674,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           ? generateEmail(
               String(profile.name ?? "Best regards"),
               lead as Record<string, any>,
-              String(profile.offer ?? "our service"),
+              coldEmailOffer(profile.offer),
               destLink,
               biCtx,
               leadLang === "ar",
@@ -1585,15 +1684,15 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
               fuOpenerAngle.key,
               toneInstruction(toneByCampaign.get(campaign.id) ?? ""),
               fuVoice,
-              sellingPoints(profile.selling_points),
+              coldEmailPoints(profile.selling_points),
               fuNiche,
             )
           : generateFollowUp(
               String(profile.name ?? "Best regards"),
-              lead.name ?? "there",
+              lead.name ?? "",
               lead.company ?? "your company",
               lead.job_title ?? "professional",
-              String(profile.offer ?? "our service"),
+              coldEmailOffer(profile.offer),
               previousBodies,
               nextStep,
               totalTouches,
@@ -1609,14 +1708,14 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
             );
 
         const gen: { subject: string; body: string } = dry
-          ? { subject: `${isRetouch ? "" : "Re: "}dry-run step ${nextStep}`, body: "(dry-run placeholder)" }
+          ? { subject: `${isRetouch ? "" : "Re: "}outreach followup`, body: "(dry-run placeholder)" }
           : (fuGate!.mode === "ai"
               ? await writeTouch()
               : isRetouch
                 ? fallbackEmail({
                     senderName: String(profile.name ?? "Best regards"),
                     lead: lead as Record<string, unknown>,
-                    offer: String(profile.offer ?? "our service"),
+                    offer: coldEmailOffer(profile.offer),
                     arabic: leadLang === "ar",
                     niche: fuNiche,
                   })
@@ -1624,52 +1723,67 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
                     String(profile.name ?? "Best regards"),
                     lead.name ?? "there",
                     lead.company ?? "your company",
-                    String(profile.offer ?? "our service"),
+                    coldEmailOffer(profile.offer),
                     nextStep,
                     totalTouches,
                     leadLang === "ar",
+                    fuNiche,
                   ));
 
         // Spam check
-        let check = localSpamScore(gen.subject, gen.body);
+        const arabic = leadLang === "ar";
+        let check = localSpamScore(gen.subject, gen.body, { followUp: !isRetouch, arabic });
         if (!dry && check.score < 60 && check.hint && fuGate!.mode === "ai") {
           try {
             const retry = await writeTouch();
-            if (localSpamScore(retry.subject, retry.body).score > check.score) {
+            if (localSpamScore(retry.subject, retry.body, { followUp: !isRetouch, arabic }).score > check.score) {
               Object.assign(gen, retry);
             }
           } catch { /* keep original */ }
         }
 
-        // Build final body with footer. A re-touch is not a follow-up, so it
-        // does not claim to be one — in Arabic too.
-        const arabic = leadLang === "ar";
-        const footer = arabic
-          ? `--
-
-⚡ ${isRetouch
-              ? "رسالة آلية — أرسل وكيلي الذكي هذه الرسالة أيضاً."
-              : "رسالة آلية — أرسل وكيلي الذكي هذه المتابعة أيضاً."}
-احصل على وكيل تواصل ذكي خاص بك → ${SITE}
-
-للإلغاء أرسل كلمة UNSUBSCRIBE أو استخدم رابط الإلغاء أدناه.${profile.booking_link ? `\n📅 احجز وقتاً معي مباشرة: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`
-          : `--
-
-⚡ ${isRetouch
-              ? "Still automated — my AI agent sent this one too."
-              : "Still automated — my AI agent sent this follow-up too."}
-Get your own AI outreach agent → ${SITE}
-
-Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time with me directly: ${profile.booking_link}` : ""}${Deno.env.get("SENDER_ADDRESS") ? `\n${Deno.env.get("SENDER_ADDRESS")}` : ""}`;
-
-        const bodyText = `${separateGreeting(gen.body, arabic)}${footer}`;
+        // Plain-text finalization shared with Preview: signature, AI disclosure,
+        // optional postal address, then the plain-text opt-out LAST. No emoji
+        // footer, no website promotion, no booking link and no visible
+        // unsubscribe URL (the List-Unsubscribe headers remain on the wire).
+        // Follow-ups do not run guardDraft, so enforce the canonical greeting
+        // here too: the model was told the sending layer replaces it.
+        const followGreeting = recipientGreeting(
+          String(lead.name ?? "").trim().toLowerCase() === "there" ? "" : lead.name,
+          lead.company ?? "",
+          arabic,
+        );
+        const signature = resolveColdEmailSignature(profile.signature, profile.name ?? "OutshipAi", arabic);
+        const bodyText = finalizeColdEmailBody({
+          body: ensureGreetingLine(separateGreetingLine(gen.body, arabic), followGreeting),
+          signature,
+          arabic,
+          senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+          followUp: !isRetouch,
+        });
+        const offerForSubject = coldEmailOffer(profile.offer);
         const originalSubject = (prevEmails ?? []).find((e) => e.sequence === 1)?.subject;
-        const followBase = sanitizeSubject(originalSubject || gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company", arabic);
+        const avoidNames = [String(lead.name ?? ""), String(lead.company ?? "")].filter(Boolean);
+        const followBase = sanitizeSubject(
+          originalSubject || gen.subject,
+          offerForSubject,
+          lead.company ?? "your company",
+          arabic,
+          fuNiche?.subjectIdeas ?? [],
+          avoidNames,
+        );
         // A re-touch must not inherit "Re:" — that would thread it onto the
-        // email the recipient already ignored.
+        // email the recipient already ignored. It gets a fresh valid subject.
         const subject = isRetouch
-          ? sanitizeSubject(gen.subject, String(profile.offer ?? "our services"), lead.company ?? "your company", arabic)
-          : (followBase.toLowerCase().startsWith("re:") ? followBase : `Re: ${followBase}`);
+          ? sanitizeSubject(
+              gen.subject,
+              offerForSubject,
+              lead.company ?? "your company",
+              arabic,
+              fuNiche?.subjectIdeas ?? [],
+              avoidNames,
+            )
+          : (/^re:/i.test(followBase.trim()) ? followBase : `Re: ${followBase}`);
         const unsubToken = await signToken(lead.id);
         const unsubUrl = `${SITE}/unsubscribe?l=${lead.id}&c=${campaign.id}&t=${unsubToken}`;
 
@@ -1745,7 +1859,7 @@ Reply with UNSUBSCRIBE to opt out.${profile.booking_link ? `\n📅 Book time wit
           event: "followup.sent",
           payload: {
             step: nextStep,
-            total_steps: 14,
+            total_steps: totalTouches,
             email_id: trackingId,
             gmail_message_id: ids.id,
             next_delay_days: nextSeqDelay,

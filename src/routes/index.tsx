@@ -23,7 +23,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "OutshipAi writes a personal cold email from what each business publishes, sends it from your own Gmail at a safe volume, and follows up on day 3, 10, 21 and 45.",
+          "OutshipAi writes a personal cold email from what each business publishes, sends it from your own Gmail at a safe volume, and follows up on day 3, 7 and 14.",
       },
       { property: "og:title", content: "OutshipAi — AI Cold-Email Writer & Follow-Up Agent" },
       {
@@ -54,7 +54,7 @@ export const Route = createFileRoute("/")({
               url: APP_BASE_URL,
               email: "outshipai@gmail.com",
               description:
-                "OutshipAi is an AI cold-email writer and follow-up agent. It writes a personal first email from what each business publishes, sends from your own Gmail, and follows up on day 3, 10, 21 and 45.",
+                "OutshipAi is an AI cold-email writer and follow-up agent. It writes a personal first email from what each business publishes, sends from your own Gmail, and follows up on day 3, 7 and 14.",
             },
             {
               "@type": "FAQPage",
@@ -102,11 +102,11 @@ function FooterCol({ title, children }: { title: string; children: ReactNode }) 
 const faqs = [
   {
     q: "Is this cold email spam?",
-    a: "No. Every email is written for that one person and sent from your own real inbox at safe, low volumes. Spam hurts senders, so volume is capped and every email carries a one-click unsubscribe. We cannot guarantee inbox placement — nobody can — but sending stays conservative.",
+    a: "No. Every email is written for that one person and sent from your own real inbox at safe, low volumes. Spam hurts senders, so volume is capped and every email ends with a plain-text reply opt-out (reply \"no\") plus List-Unsubscribe headers for mailbox clients. We cannot guarantee inbox placement — nobody can — but sending stays conservative.",
   },
   {
     q: "What happens when someone unsubscribes?",
-    a: "Every email carries a one-click unsubscribe that is honored instantly. OutshipAi keeps those addresses permanently out of everything you send later.",
+    a: "Every email ends with a plain-text opt-out line (reply \"no\") that is honored instantly, and OutshipAi keeps those addresses permanently out of everything you send later.",
   },
   {
     q: "Will this work with my existing inbox?",
@@ -155,7 +155,7 @@ const steps = [
     n: "03",
     icon: Send,
     title: "It sends & follows up",
-    text: "Emails go out from your inbox at a safe daily volume. Follow-ups go on day 3, 10, 21 and 45, then a fresh re-touch every six months. Replies land in your Gmail.",
+    text: "Emails go out from your inbox at a safe daily volume. Follow-ups go on day 3, 7 and 14, then a fresh re-touch every six months. Replies land in your Gmail.",
   },
 ];
 
@@ -398,7 +398,7 @@ function Landing() {
               Your cold email, <br /> written &amp; followed up.
             </h1>
             <p className="text-base md:text-lg text-neutral-500 dark:text-neutral-400 font-normal leading-relaxed max-w-[440px]">
-              OutshipAi writes a personal first email from what each business publishes, sends it from your own Gmail, and follows up on day 3, 10, 21 and 45. You read the replies and close.
+              OutshipAi writes a personal first email from what each business publishes, sends it from your own Gmail, and follows up on day 3, 7 and 14. You read the replies and close.
             </p>
             <div className="flex flex-wrap items-center gap-4 pt-1">
               <Link
@@ -444,14 +444,14 @@ function Landing() {
               </div>
               <div className="mock-bars">
                 <div className="mock-row"><span>First email</span><span className="mock-track"><i className="mock-fill" style={{ width: "100%" }} /></span><b>Day 0</b></div>
-                <div className="mock-row"><span>Follow-ups</span><span className="mock-track"><i className="mock-fill" style={{ width: "60%" }} /></span><b>3 · 10 · 21 · 45</b></div>
+                <div className="mock-row"><span>Follow-ups</span><span className="mock-track"><i className="mock-fill" style={{ width: "60%" }} /></span><b>3 · 7 · 14</b></div>
                 <div className="mock-row"><span>Re-touch</span><span className="mock-track"><i className="mock-fill" style={{ width: "30%" }} /></span><b>6 months</b></div>
               </div>
             </div>
             <div className="mock-foot">
               <span className="mock-chip"><i aria-hidden />Built from page facts, not templates</span>
               <span className="mock-chip"><i aria-hidden />Scheduled follow-ups</span>
-              <span className="mock-chip"><i aria-hidden />One-click unsubscribe</span>
+              <span className="mock-chip"><i aria-hidden />Plain reply opt-out</span>
             </div>
           </div>
         </div>
@@ -476,7 +476,7 @@ function Landing() {
       <section className="border-y border-border/50 bg-card/30">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-10 gap-y-4 px-6 py-6 text-sm text-muted-foreground md:px-10">
           <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-foreground" aria-hidden /> Sent from your own Gmail — as you</span>
-          <span className="flex items-center gap-2"><Ban className="h-4 w-4 text-foreground" aria-hidden /> One-click unsubscribe, honored instantly</span>
+          <span className="flex items-center gap-2"><Ban className="h-4 w-4 text-foreground" aria-hidden /> Plain reply opt-out, honored instantly</span>
           <span className="flex items-center gap-2"><Lock className="h-4 w-4 text-foreground" aria-hidden /> Your data stays private</span>
           <span className="flex items-center gap-2"><CreditCard className="h-4 w-4 text-foreground" aria-hidden /> Start free — no card needed</span>
         </div>
@@ -562,15 +562,16 @@ function Landing() {
               <div className="px-6 py-5">
                 <div className="space-y-1 border-b border-border/50 pb-4 text-sm">
                   <div className="text-muted-foreground">To: <span className="text-foreground">sarah@brightloop.co</span></div>
-                  <div className="font-semibold">Quick idea for BrightLoop&#39;s onboarding</div>
+                  <div className="font-semibold">first week onboarding</div>
                 </div>
                 <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
-                  <p>Hi Sarah — I saw BrightLoop just opened self-serve signups. At that stage the first-week drop-off is usually the thing quietly capping growth.</p>
-                  <p>We help teams at your stage turn more of those signups into active accounts without adding headcount. Worth a quick look?</p>
-                  <p className="text-foreground">— [Your name], sent from your own inbox</p>
+                  <p>Hi Sarah,</p>
+                  <p>Self-serve trials go quiet in week one, while the follow-up never gets written.</p>
+                  <p>We write and send the cold email from your own Gmail, then handle the follow-ups. Reply &#34;sample&#34; and I&#39;ll send a free sample sequence written for BrightLoop.</p>
+                  <p className="text-foreground">Best regards,<br />[Your name]</p>
                 </div>
                 <div className="mt-4 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-                  Written from BrightLoop's own site · one-click unsubscribe included
+                  Plain reply opt-out included
                 </div>
               </div>
             </div>
@@ -582,7 +583,7 @@ function Landing() {
               <div className="px-6 py-5">
                 <div className="space-y-1 border-b border-border/50 pb-4 text-sm">
                   <div className="text-muted-foreground">From: <span className="text-foreground">sarah@brightloop.co</span></div>
-                  <div className="font-semibold">Re: Quick idea for BrightLoop&#39;s onboarding</div>
+                  <div className="font-semibold">Re: first week onboarding</div>
                 </div>
                 <div className="mt-4 space-y-3 text-sm leading-relaxed text-muted-foreground">
                   <p>Hi [Your name] — this is actually spot on. We&#39;re reworking onboarding next month. Can you send over some times for a quick call?</p>
@@ -602,7 +603,7 @@ function Landing() {
       <div data-reveal className="reveal stats-strip">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-6 py-14 text-center md:grid-cols-4 md:px-10">
           <div>
-            <div className="font-display text-4xl font-bold text-brand">Day 3 to 45</div>
+            <div className="font-display text-4xl font-bold text-brand">Day 3 to 14</div>
             <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Follow-up schedule</div>
           </div>
           <div>

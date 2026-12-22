@@ -8,6 +8,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { insertAudit } from "../_shared/audit.ts";
 import { nextLifecycle } from "../_shared/policy.ts";
 import { parseInboundLeadId } from "../_shared/reply-address.ts";
+import { isOptOutMessage } from "../_shared/opt-out.ts";
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -94,8 +95,10 @@ serve(async (req) => {
 
     const snippet = clean.slice(0, 280);
 
-    // Opt-out intent: honour immediately, no AI needed.
-    const wantsUnsub = /\b(unsubscribe|remove me|stop emailing|opt[\s-]?out|take me off|don'?t (?:email|contact) me)\b/i.test(clean);
+    // Opt-out intent: honour immediately, no AI needed. Covers unsubscribe
+    // vocabulary in English/Arabic AND the plain reply "no" the footer asks for
+    // (quoted originals are stripped, so a quote cannot fake it).
+    const wantsUnsub = isOptOutMessage(text);
     if (wantsUnsub) {
       await supabase.from("leads").update({
         unsubscribed: true,

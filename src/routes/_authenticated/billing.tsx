@@ -22,7 +22,7 @@ interface PayPalConfig {
 const SHARED_FEATURES = [
   "AI emails written from each business's public page",
   "Sends from your own connected Gmail",
-  "Follow-ups on day 3, 10, 21 and 45, then a 6-month re-touch",
+  "Follow-ups on day 3, 7 and 14, then a 6-month re-touch",
   "Reply detection and draft answers",
   "A/B subject testing",
   "Arabic and English writing",

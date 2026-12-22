@@ -12,7 +12,13 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { groqChat } from "../_shared/groq.ts";
 import { openGuestAiCall } from "../_shared/ai-cost-gate.ts";
-import { guardDraft, recipientGreeting, recipientPhrase } from "../_shared/fact-writer.ts";
+import { guardDraft, recipientGreeting } from "../_shared/fact-writer.ts";
+import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
+import {
+  finalizeColdEmailBody,
+  resolveColdEmailSignature,
+  separateGreetingLine,
+} from "../_shared/cold-email-style.ts";
 import { type Fact } from "../_shared/fact-layer.ts";
 import {
   hostIsPrivate,
@@ -20,7 +26,6 @@ import {
   normalizeDemoUrl,
   pickPageFacts,
 } from "../_shared/page-facts.ts";
-import { buildFactWriterPrompt } from "../_shared/fact-writer.ts";
 
 const SITE = "https://out-ship.com";
 const MAX_BYTES = 400_000;
@@ -173,19 +178,19 @@ async function fetchPage(start: URL): Promise<{ url: string; html: string }> {
   throw new Error("That link redirects too many times.");
 }
 
-const OFFER = "we help solo founders and freelancers find local businesses and start careful email conversations";
+const OFFER = "cold email written and sent from your own Gmail, with short follow-ups";
 const ANGLES = [
   {
-    label: "The most specific detail",
-    directive: "This sample: open with the most concrete thing the page says about the work they do.",
+    label: "The daily time drain",
+    directive: "For this sample, lean the pain sentence on the hours owners lose to admin and chasing replies.",
   },
   {
-    label: "Who they serve",
-    directive: "This sample: open with who they serve or where they are, using only a listed fact.",
+    label: "The quiet pipeline",
+    directive: "For this sample, lean the pain sentence on quiet weeks and unpredictable new business.",
   },
   {
-    label: "Straight to the offer",
-    directive: "This sample: open directly with what we do, then one fact about them.",
+    label: "The missed follow-up",
+    directive: "For this sample, lean the pain sentence on interested prospects who go cold when follow-up stops.",
   },
 ];
 
@@ -249,13 +254,13 @@ serve(async (req) => {
       .map((v) => String(v ?? "").trim())
       .filter((v) => v.length >= 4);
     for (const angle of ANGLES) {
-      const prompt = buildFactWriterPrompt({
+      const prompt = buildColdEmailPrompt({
         facts,
         senderName: "the OutshipAi team",
-        senderCompany: "OutshipAi",
+        leadName: "",
+        leadCompany: businessName,
         offer: OFFER,
-        openerDirective: angle.directive,
-        recipient: recipientPhrase(businessName, businessName),
+        sequenceSuffix: `SAMPLE VARIATION: ${angle.directive} Keep the exact structure and rules, and do not quote their company name or city back at them.`,
       });
 
       const handle = await openGuestAiCall(
@@ -289,12 +294,18 @@ serve(async (req) => {
       const outcome = guardDraft(raw, facts, {
         lenient: true,
         anchors,
-        greeting: recipientGreeting(businessName, businessName),
-        signOff: "Best regards,\nthe OutshipAi team",
+        greeting: recipientGreeting("", businessName),
       });
+      const content = outcome.empty
+        ? ""
+        : finalizeColdEmailBody({
+          body: separateGreetingLine(outcome.content, false),
+          signature: resolveColdEmailSignature(null, "the OutshipAi team"),
+          senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+        });
       emails.push({
         angle: angle.label,
-        content: outcome.content,
+        content,
         claims: outcome.claims,
         blocked: outcome.blocked,
         empty: outcome.empty,

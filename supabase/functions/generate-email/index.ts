@@ -11,8 +11,15 @@ import {
 } from "../_shared/fact-writer.ts";
 import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
 import { buildColdEmailPrompt, toneInstruction } from "../_shared/cold-email-prompt.ts";
-import { buildBIContext, sellingPoints } from "../_shared/business-context.ts";
+import { buildBIContext } from "../_shared/business-context.ts";
 import { coldEmailProfile, inferNicheForLead } from "../_shared/niche.ts";
+import {
+  coldEmailOffer,
+  coldEmailPoints,
+  finalizeColdEmailBody,
+  resolveColdEmailSignature,
+  separateGreetingLine,
+} from "../_shared/cold-email-style.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -143,6 +150,9 @@ serve(async (req) => {
       },
     });
 
+    const offerText = coldEmailOffer(yourOffer ?? prof?.offer ?? "our service");
+    const points = coldEmailPoints(prof?.selling_points);
+
     // The only business input to the writer. Name, company and job title come
     // from the caller; the rest from the lead row. Page-level facts are added
     // later, once the lead has a fetched page.
@@ -152,7 +162,7 @@ serve(async (req) => {
         ...(leadName ? [{ kind: "name" as const, value: leadName, source: "you" as const }] : []),
         { kind: "company" as const, value: leadCompanyForPrompt, source: "you" as const },
         ...(jobTitle ? [{ kind: "job_title" as const, value: jobTitle, source: "you" as const }] : []),
-        { kind: "offer" as const, value: yourOffer ?? "our service", source: "you" as const },
+        { kind: "offer" as const, value: offerText, source: "you" as const },
       ],
     });
 
@@ -168,8 +178,6 @@ serve(async (req) => {
       coldEmailProfile(prof as Record<string, unknown> | null, niche),
       { forColdEmail: true },
     );
-    const points = sellingPoints(prof?.selling_points);
-
     // The same prompt the sender uses. Preview and Send must ask the model the
     // same question, or the draft shown is not the email that goes out.
     const writerPrompt = buildColdEmailPrompt({
@@ -178,7 +186,7 @@ serve(async (req) => {
       leadName,
       leadCompany: leadCompanyForPrompt,
       leadJobTitle: jobTitle,
-      offer: yourOffer ?? prof?.offer ?? "our service",
+      offer: offerText,
       biContext: biCtx,
       tone: toneInstruction(String(campaign?.tone ?? "")),
       sellingPoints: points,
@@ -203,10 +211,7 @@ serve(async (req) => {
       anchors: [leadName, leadCompanyForPrompt, leadCity ?? "", leadCategory ?? ""]
         .map((v) => String(v ?? "").trim())
         .filter((v) => v.length >= 4),
-      greeting: recipientGreeting(leadName, leadCompanyForPrompt),
-      signOff: arabic
-        ? `مع التحية،\n${senderName || "OutshipAi"}`
-        : `Best regards,\n${senderName || "OutshipAi"}`,
+      greeting: recipientGreeting(leadName, leadCompanyForPrompt, arabic),
       points,
     });
 
@@ -214,18 +219,40 @@ serve(async (req) => {
       ? fallbackEmail({
         senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
         lead: { name: leadName, company: leadCompanyForPrompt },
-        offer: sanitizeForPrompt(yourOffer ?? "our service", 200),
+        offer: offerText,
         arabic,
         niche,
       })
       : null;
 
+    // Finalize exactly like the sending layer: greeting on its own line, plain
+    // signature + AI disclosure + optional address + plain-text opt-out last.
+    // Preview must show the email that will actually leave.
+    const rawBody = fallback ? fallback.body : outcome.content;
+    const signature = resolveColdEmailSignature(
+      prof?.signature,
+      prof?.name ?? senderName ?? "OutshipAi",
+      arabic,
+    );
+    const finalizedBody = finalizeColdEmailBody({
+      body: separateGreetingLine(rawBody, arabic),
+      signature,
+      arabic,
+      senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+    });
+    const subject = sanitizeSubject(
+      fallback ? fallback.subject : (parseWriterJson(raw)?.subject ?? ""),
+      offerText,
+      leadCompanyForPrompt,
+      arabic,
+      niche.subjectIdeas,
+      [leadName, leadCompanyForPrompt].filter(Boolean),
+    );
+
     return json({
-      content: fallback ? fallback.body : outcome.content,
+      content: finalizedBody,
       // The subject the sender would use, so Preview does not invent one.
-      subject: fallback
-        ? fallback.subject
-        : sanitizeSubject(parseWriterJson(raw)?.subject ?? "", yourOffer ?? "our service", leadCompanyForPrompt, arabic),
+      subject,
       fallback_used: Boolean(fallback),
       arabic,
       niche: niche.key,

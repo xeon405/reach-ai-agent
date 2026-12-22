@@ -191,6 +191,31 @@ const byKind = (k) => facts.find((f) => f.kind === k);
   check(/did not return a JSON draft/.test(out.blocked[0].reason), "failure reason is explicit");
 }
 
+// ── the honest sample CTA is not blocked for lacking a citation ───────────
+{
+  const out = guardDraft(
+    JSON.stringify({
+      draft: [
+        "Hi Sam,",
+        "",
+        "Credentialing slows every placement.",
+        "",
+        'Reply "sample" and I\'ll send a free sample sequence written for Bright Smile Dental.',
+      ].join("\n"),
+      claims: [],
+    }),
+    facts,
+    {
+      lenient: true,
+      anchors: ["Bright Smile Dental", "Leeds"],
+      greeting: "Hi Bright Smile Dental team,",
+    },
+  );
+  check(out.empty === false, "the pain sentence plus the reply-ask is sendable");
+  check(/Reply "sample"/.test(out.content), "a reply-ask CTA naming the lead survives lenient enforcement");
+  check(out.content.startsWith("Hi Bright Smile Dental team,"), "the canonical greeting is applied");
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log("FAILURES:\n  - " + failures.join("\n  - "));

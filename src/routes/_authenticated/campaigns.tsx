@@ -58,7 +58,7 @@ function CampaignsPage() {
   const [aiForm, setAiForm] = useState({
     leadName: "", leadCompany: "", leadJobTitle: "",
     yourCompany: "OutshipAi",
-    yourOffer: "Cold email written and sent from your own Gmail, with follow-ups on day 3, 10, 21 and 45",
+    yourOffer: "Cold email written and sent from your own Gmail, with follow-ups on day 3, 7 and 14",
   });
   const [bookingLink, setBookingLink] = useState<string | null>(null);
 
@@ -267,7 +267,6 @@ function CampaignsPage() {
                     onChange={(e) => {
                       const t = TEMPLATES[Number(e.target.value)];
                       if (!t) return;
-                      setAiForm({ ...aiForm, yourOffer: t.body.slice(0, 300) });
                       setGeneratedEmail(finalizeTemplateBody(t.body, bookingLink));
                       toast.success(`Template loaded: ${t.name}`);
                     }}

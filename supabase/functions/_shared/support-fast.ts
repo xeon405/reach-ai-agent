@@ -44,7 +44,7 @@ const ANSWERS: Record<string, string> = {
   GMAIL_SETUP:
     "Go to Settings → Connect Gmail and sign in with Google. OutshipAi gets permission to send email and to read your inbox so it can find replies to your outreach — never your password. You can disconnect anytime in Settings.",
   FOLLOWUPS:
-    "By default, two follow-ups go out on day 3 and day 10 after the first email. They stop automatically when the lead replies. You can turn them off per campaign in Campaigns → Edit → Follow-ups.",
+    "By default, three follow-ups go out on day 3, day 7 and day 14 after the first email. They stop automatically when the lead replies or opts out. You can turn them off per campaign in Campaigns → Edit → Follow-ups.",
   PAUSE_CAMPAIGN:
     "Go to Campaigns and click the pause button on the campaign. Click play to resume. Pausing stops new sends from that campaign.",
   SEE_REPLIES:
@@ -52,7 +52,7 @@ const ANSWERS: Record<string, string> = {
   START:
     "Three steps: (1) Settings → Connect Gmail. (2) Contacts → Find Leads with AI → pick a niche and country → Find Leads → select businesses → Add to Campaign. (3) Campaigns → Review → Preview the AI-written email → Launch.",
   BOOKING_LINK:
-    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. It is saved to your profile and used in your outreach.",
+    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. It is saved to your profile for sharing with interested replies; cold emails themselves stay link-free.",
   WELCOME:
     "You're on the OutshipAi website. I'm the built-in Guide — ask me anything about finding leads, campaigns, follow-ups, Gmail setup, or your plan.",
 };

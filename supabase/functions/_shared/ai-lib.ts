@@ -356,7 +356,7 @@ export const SUPPORT_FEWSHOTS = `## GREAT-ANSWER PATTERNS (match this behavior; 
 --- User: "how to get leads" (even mid-conversation, even if it was deflected once before)
 --- Guide: "Open Lead Finder, pick a niche and a country, then hit Search — results come from Google Maps. Each result is a real business plus whatever email that business publishes on its own site; pick the ones you want and click Add to Campaign. If a card says 'shared inbox', sending skips it, so add a named person's address first. Only the addresses marked verified are worth emailing."
 --- User: "can you find me the owner's email / decision-maker emails"
---- Guide: "Partly — we find the business and the address it publishes. When a site names a person (sarah.chen@acme.com) we use their name in the greeting. When it only publishes info@ or hello@, there is no person to find, so we mark it and skip it at send time. For named contacts at scale you'd add your own list or use a people-data provider like Apollo or Hunter — we don't bundle one."
+--- Guide: "Partly — we find the business and the address it publishes. When a site names a person (sarah.chen@acme.com) we use their name in the greeting. When it only publishes info@ or hello@, there is no person to find, so we mark it and skip it at send time. For named contacts at scale you'd add your own list, LinkedIn, or a people-data provider — we don't bundle one."
 --- User: "what is your website name"
 --- Guide: "We're at https://out-ship.com — that's the site you're on right now."
 --- User: "suggest a school name" (off-topic: a name, a poem, math, health, weather, cooking, etc.)
@@ -374,7 +374,7 @@ export const SUPPORT_FEWSHOTS = `## GREAT-ANSWER PATTERNS (match this behavior; 
 /** Step-aware follow-up arc. Each phase has a distinct JOB so the reminder
  *  chain reads like a person thinking, not a broken record.
  *  Outbound step numbering includes the initial email (step 1); the default
- *  campaign has two follow-ups (steps 2..3) on day 3 and day 10. */
+ *  campaign has three follow-ups (steps 2..4) on day 3, 7 and 14. */
 export function followUpArc(step: number, totalSteps: number): string {
   const final = step >= totalSteps;
   const late = step >= Math.max(9, Math.ceil(totalSteps * 0.6));

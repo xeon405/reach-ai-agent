@@ -252,13 +252,34 @@ export interface EnforcementResult {
 }
 
 const STRUCTURAL =
-  /^(hi|hello|hey|dear|good (morning|afternoon|evening)|best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly|unsubscribe)\b/i;
+  /^(?:hi|hello|hey|dear|good (morning|afternoon|evening)|best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly|unsubscribe)\b|^(?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي|مع التحية)(?=$|[\s،,])/i;
 
 /** A next-step question makes no factual claim, so it may stand without a
  *  fact. Kept deliberately narrow: "Want to see...", "Worth a quick call?".
  *  Any question containing a number is still treated as a claim. */
 const CTA_QUESTION =
   /^(want|would you|are you open|worth|can we|shall we|interested|open to|happy to|do you want|may i|is it worth|how about|keen)\b/i;
+
+/** A reply-ask CTA makes no factual claim, so it may stand without a fact.
+ *  Kept deliberately narrow: starts with a reply/ask, short, no digits, and no
+ *  outcome promises, so it can never smuggle an invented statistic or claim. */
+const CTA_ASK =
+  /^(?:just\s+)?(?:reply|respond|say|write back|send back|let me know|tell me)\b/i;
+
+function isPlainReplyAsk(sentence: string): boolean {
+  const s = String(sentence ?? "").trim();
+  if (!CTA_ASK.test(s)) return false;
+  if (s.length > 240) return false;
+  if (/\d/.test(s)) return false;
+  if (/[!?]{2,}.*|https?:\/\//i.test(s)) return false;
+  if (
+    /\b(?:guarantee|guaranteed|results?|clients?|customers?|revenue|roi|meetings?|sales|growth|increase|double|triple|award|awards|rated|reviews?|hiring|lists?|data)\b/i
+      .test(s)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 /** Sign-offs may carry the sender's own contact number. Kept narrow: one
  *  short line, no second sentence, so this cannot smuggle a claim. */
@@ -301,7 +322,7 @@ const GLUED_GREETING =
  *  The blunt digit test used to block the first kind, which is how a greeting
  *  to a real lead was deleted from its own email. */
 const GREETING_WORD =
-  /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening)|greetings)\b/i;
+  /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening)|greetings)\b|^(?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)(?=$|[\s،,])/i;
 
 function isGreetingLine(sentence: string, anchors: string[]): boolean {
   if (!GREETING_WORD.test(sentence)) return false;
@@ -428,6 +449,10 @@ export function enforceClaims(
       continue;
     }
     if (CTA_QUESTION.test(sentence) && /\?\s*$/.test(sentence) && !/\d/.test(sentence)) {
+      kept.push(sentence);
+      continue;
+    }
+    if (isPlainReplyAsk(sentence)) {
       kept.push(sentence);
       continue;
     }

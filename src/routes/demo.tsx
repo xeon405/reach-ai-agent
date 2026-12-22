@@ -100,8 +100,9 @@ function DemoPage() {
             Paste a website. See three emails.
           </h1>
           <p className="mt-4 text-muted-foreground">
-            We read the public page, keep only what it actually says, and write three short emails. Every sentence
-            shows the fact behind it and where we found it. Nothing is sent. Email addresses are never read or shown.
+            We read the public page, keep only what it actually says, and write three short emails. Every checkable
+            claim about the business shows the fact behind it and where we found it. Nothing is sent. Email addresses
+            are never read or shown.
           </p>
         </div>
 

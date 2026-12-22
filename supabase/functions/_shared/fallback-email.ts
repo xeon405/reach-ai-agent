@@ -3,11 +3,11 @@
 // output cannot be sent: no verified facts, no parseable draft, or a draft
 // that survived enforcement as a fragment.
 //
-// It states only what the sender typed into their own profile and never
-// claims anything about the prospect. Grammar matters most here, because
-// this is the email that goes out when the AI path fails. It used to read
-// "Hi Door No. 3, an AI sales agent that finds leads…" — a noun phrase where
-// a sentence belongs — because the offer was pasted in bare.
+// It follows the same plain, honest structure as the writer prompt: short
+// lowercase subject, greeting, one niche pain sentence, what we do plus the
+// finished free sample, flat monthly price on reply with no number.
+// The plain-text signature/disclosure/opt-out are appended by
+// finalizeColdEmailBody, exactly as they are for an AI-written email.
 //
 // Pure TS. No network, no LLM, no ledger.
 // ============================================================
@@ -15,62 +15,98 @@
 import { sanitizeForPrompt } from "./groq.ts";
 import { recipientGreeting } from "./fact-writer.ts";
 import { type NicheGuidance } from "./niche.ts";
+import {
+  FREE_SAMPLE_AR,
+  FREE_SAMPLE_EN,
+  coldEmailOffer,
+  normalizeColdSubject,
+} from "./cold-email-style.ts";
 
-/** Curated, boring, deliverable fallback subjects — used when AI generation
- *  produces something unusable (gibberish, repeated characters, spammy caps). */
-export function pickFallbackSubject(offer: string, company: string): string {
-  const short = sanitizeForPrompt(String(offer || "my services"), 60).replace(/[,;:].*$/s, "").trim();
-  const companyShort = sanitizeForPrompt(String(company || "your company"), 40);
-  const list = [
-    `Quick question about ${companyShort}`,
-    `Idea for ${companyShort}`,
-    short ? `Helping with ${short}` : `An idea for ${companyShort}`,
-    `Reaching out to ${companyShort}`,
-  ];
-  return list[Math.floor(Math.random() * list.length)].slice(0, 60);
+/** Deterministic, plain 2-4 word lowercase subject from the niche angles (or a
+ *  safe generic set). Never hypes, never includes "free"/"AI"/"quick question",
+ *  and never names the company or person. */
+export function pickFallbackSubject(
+  offer: string,
+  company: string,
+  nicheIdeas: string[] = [],
+  arabic = false,
+): string {
+  return normalizeColdSubject("", {
+    arabic,
+    nicheIdeas,
+    seed: `${company || ""}|${offer || ""}`,
+    avoid: [company],
+  });
 }
 
-/** Arabic-curated fallback subjects — used when an Arabic email's subject
- *  can't be salvaged, so we never ship an English title stuck onto Arabic. */
-export function arabicFallbackSubject(company: string): string {
-  const companyShort = sanitizeForPrompt(String(company || "شركتكم"), 40);
-  const list = [
-    `فكرة سريعة خاصة بـ ${companyShort}`,
-    `سؤال سريع عن ${companyShort}`,
-    `عرض قصير لـ ${companyShort}`,
-    `تواصل حول ${companyShort}`,
-  ];
-  return list[Math.floor(Math.random() * list.length)].slice(0, 60);
+/** Arabic-curated fallback subject — always Arabic, 2-4 plain words. */
+export function arabicFallbackSubject(company: string, nicheIdeas: string[] = []): string {
+  return normalizeColdSubject("", {
+    arabic: true,
+    nicheIdeas,
+    seed: company || "subject",
+    avoid: [company],
+  });
 }
 
-/** Makes any AI-produced subject professional and deliverable: preserves all
- *  scripts (Arabic emoji-free), rejects gibberish / repeated-character runs /
- *  spammy caps, and falls back to a curated subject when it can't be salvaged. */
-export function sanitizeSubject(subject: string, offer = "our services", company = "your company", arabic = false): string {
-  const fb = arabic ? arabicFallbackSubject(company) : pickFallbackSubject(offer, company);
-  let s = String(subject ?? "").replace(/\s+/g, " ").trim();
-  if (/(.)\1{2,}/.test(s)) return fb;                                        // "csssss" / "SSSS"
-  const words = s.split(/\s+/).filter(Boolean);
-  const wordy = words.filter((w) => /[\p{L}]{2,}/u.test(w)).length;          // letters in ANY script
-  if (words.length >= 2 && wordy < 2) return fb;                             // symbol/number salad
-  if (/\b[A-Z]{4,}\b/.test(s) || /[!]{2,}/.test(s) || /[$€₹£]/.test(s)) return fb;
-  s = s.replace(/[^\p{L}\p{M}\p{N}_ .,!?&'@#+%:;-]/gu, "").replace(/[\uFE00-\uFE0F\u200D]/g, "").replace(/\s{2,}/g, " ").trim(); // strips emojis, keeps Arabic
-  if (s.length < 4 || s === "" || !/[\p{L}]{2,}/u.test(s)) return fb;
-  // "Boost Ridgelines outreach": the model tried to form a possessive by
-  // bolting an "s" onto the company name. Live subjects shipped as
-  // "Boost SumBridges Lead Flow" and "Boost Ambiarchs Outreach". Guessing the
-  // apostrophe is worse than a plain curated subject, so this is a reject.
-  const core = String(company ?? "").trim().split(/\s+/)[0] ?? "";
-  if (core.length >= 4 && !s.includes("'")) {
-    const glued = new RegExp(`\\b${escapeRe(core)}s\\b`, "i");
-    if (glued.test(s)) return fb;
-  }
-  if (/^[A-Za-z]/.test(s) && /^[a-z]/.test(s)) s = s.charAt(0).toUpperCase() + s.slice(1);
-  return s.slice(0, 60);
+/** Makes any AI-produced subject fit the owner's rules: 2-4 plain lowercase
+ *  words, no hype/free/AI/quick-question, no company name; falls back to a
+ *  curated niche subject when it can't be salvaged. */
+export function sanitizeSubject(
+  subject: string,
+  offer = "our services",
+  company = "your company",
+  arabic = false,
+  nicheIdeas: string[] = [],
+  avoidNames: string[] = [],
+): string {
+  return normalizeColdSubject(subject, {
+    arabic,
+    nicheIdeas,
+    seed: `${company || ""}|${offer || ""}`,
+    avoid: [company, ...avoidNames].filter(Boolean),
+  });
 }
 
-function escapeRe(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const ARABIC_PAINS: Record<string, string> = {
+  healthcare_staffing:
+    "وكالات التوظيف الصغيرة في الرعاية الصحية تقضي يومها في مطاردة العيادات بدلاً من إتمام التعاقدات.",
+  staffing_recruiting:
+    "فرق التوظيف الصغيرة تقضي وقتها في البحث عن العملاء بدلاً من إغلاق الوظائف.",
+  marketing_agency:
+    "أصحاب وكالات التسويق يتركون تطوير أعمالهم الجديدة لآخر الليل لأن النهار مخصص للعملاء.",
+  consulting:
+    "المستشارون المستقلون يقضون ساعات في البحث عن العملاء بدلاً من خدمة من يدفعون لهم.",
+  legal:
+    "مكاتب المحاماة الصغيرة تعتمد على الإحالات وتفقد فرص العملاء الجدد بصمت.",
+  accounting_finance:
+    "مكاتب المحاسبة تنشغل بمواسم الإقرارات ولا يبقى لها وقت للتواصل مع العملاء المحتملين.",
+  real_estate:
+    "الوكلاء العقاريون يطاردون الاستفسارات المتكررة بدلاً من متابعة المشترين الجادين.",
+  saas_tech:
+    "فرق البرمجيات الصغيرة تجذب التجارب المجانية ثم تفقدها قبل أن تتحول إلى اشتراكات.",
+  healthcare_provider:
+    "عيادات الرعاية الصحية تفقد استفسارات المرضى في الفجوة بين أول رسالة وحجز الموعد.",
+  construction_trades:
+    "المقاولون يرسلون عروض الأسعار ثم ينسون متابعتها في زحام العمل اليومي.",
+  ecommerce_retail:
+    "المتاجر الصغيرة تعتمد على العملاء العائدين لكنها لا تجد وقتاً للتواصل معهم بانتظام.",
+  education_training:
+    "مراكز التدريب تستقبل استفسارات كثيرة ثم تتوقف متابعتها قبل التسجيل.",
+  manufacturing_industrial:
+    "المصانع الصغيرة تعتمد على العلاقات القديمة وتفقد طلبات عروض الأسعار الجديدة بصمت.",
+  hospitality_events:
+    "فرق الضيافة والفعاليات تنشغل بالحجوزات الحالية وتترك استفسارات المجموعات بلا متابعة.",
+  general:
+    "أصحاب الأعمال يبقون غارقين في عمل العملاء ولا يجدون وقتاً للتواصل المنتظم مع عملاء جدد.",
+};
+
+const ARABIC_DEFAULT_OFFER =
+  "كتابة وإرسال رسائل البريد البارد من بريدك في Gmail مع متابعات قصيرة";
+
+function arabicPain(niche: NicheGuidance | null | undefined): string {
+  const key = niche?.key ?? "general";
+  return ARABIC_PAINS[key] ?? ARABIC_PAINS.general;
 }
 
 /** The fixed template. `openerKey` is null on purpose: the template uses no
@@ -85,22 +121,33 @@ export function fallbackEmail(args: {
   niche?: NicheGuidance | null;
 }): { subject: string; body: string; openerKey: null } {
   const company = sanitizeForPrompt(args.lead.company ?? args.lead.category ?? "", 120);
-  const greeting = recipientGreeting(args.lead.name, args.lead.company);
-  const offer = sanitizeForPrompt(args.offer, 200).replace(/[.\s]+$/, "");
-  const sign = sanitizeForPrompt(args.senderName, 60) || "Best regards";
+  const greeting = recipientGreeting(args.lead.name, args.lead.company, Boolean(args.arabic));
+  const offer = sanitizeForPrompt(coldEmailOffer(args.offer), 220).replace(/[.\s]+$/, "");
+  const ideas = args.niche?.subjectIdeas ?? [];
   const subject = args.arabic
-    ? arabicFallbackSubject(company)
-    : pickFallbackSubject(args.offer, company);
-  const pain = args.arabic ? "" : sanitizeForPrompt(args.niche?.pains?.[0] ?? "", 240);
+    ? arabicFallbackSubject(company, ideas)
+    : pickFallbackSubject(offer, company, ideas);
+  const pain = args.arabic
+    ? arabicPain(args.niche)
+    : sanitizeForPrompt(args.niche?.pains?.[0] ?? "", 240) ||
+      "Most owners stay buried in client work and never get to steady outreach.";
+  const arabicOffer = /[\u0600-\u06FF]/.test(offer) ? offer : ARABIC_DEFAULT_OFFER;
 
-  // "What we do: {offer}." keeps any free-text offer grammatical. Offers are
-  // typed by the user, so they arrive as noun phrases ("an AI sales agent…"),
-  // gerunds ("helping agencies book calls") or full clauses — only a label
-  // reads correctly for all three. The niche pain line is a generic truth about
-  // the kind of business, never a claim about the specific prospect.
   const body = args.arabic
-    ? `السلام عليكم ${company || "فريقكم"}،\n\nما نقوم به: ${offer}.\n\nإن كان ذلك مفيدًا لـ ${company}، ردّ عليّ وسأرسل التفاصيل.\n\nمع التحية،\n${sign}`
-    : `${greeting}\n\n${pain ? `${pain}\n\n` : ""}What we do: ${offer}.\n\nIf that is useful for ${company || "your team"}, reply and I will send the details.\n\nBest regards,\n${sign}`;
+    ? `${greeting}
+
+${pain}
+
+ما نقوم به: ${arabicOffer}. رد بكلمة "عينة" وسأرسل لك ${FREE_SAMPLE_AR} — لترى جودة الكتابة قبل الدفع.
+
+إن كان ذلك مفيداً، سأرسل لك السعر الشهري الثابت للقيام بذلك كل أسبوع؛ بلا عقد طويل وبلا أي إحراج.`
+    : `${greeting}
+
+${pain}
+
+What we do: ${offer}. Reply "sample" and I'll send ${FREE_SAMPLE_EN} — so you can judge the writing before paying anything.
+
+If it's useful, I'll send the flat monthly price to handle it every week; no long contract, and no hard feelings either way.`;
 
   return { subject, body, openerKey: null };
 }

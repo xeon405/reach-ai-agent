@@ -114,10 +114,14 @@ export function prettifyName(raw: unknown): string {
  *  a business is greeted as a team, a person by first name. Sending
  *  "Hi Living Proof Creative," to a company reads like a mail merge; sending
  *  no greeting at all is how a draft ended up as a bare one-liner. */
-export function recipientGreeting(name: unknown, company: unknown): string {
+export function recipientGreeting(name: unknown, company: unknown, arabic = false): string {
   const person = prettifyName(name);
   const org = String(company ?? "").trim();
   const isBusiness = !person || (!!org && person.toLowerCase() === org.toLowerCase());
+  if (arabic) {
+    if (isBusiness) return org ? `السلام عليكم فريق ${org}،` : "السلام عليكم،";
+    return `السلام عليكم ${person.split(/\s+/)[0]}،`;
+  }
   if (isBusiness) return org ? `Hi ${org} team,` : "Hi there,";
   return `Hi ${person.split(/\s+/)[0]},`;
 }
@@ -135,8 +139,8 @@ export function replaceGreetingLine(text: string, greeting: string): string {
   const normalised = String(text ?? "").replace(/\r\n/g, "\n");
   const cut = normalised.indexOf("\n");
   const line = (cut === -1 ? normalised : normalised.slice(0, cut)).trim();
-  if (!/^(?:hi|hello|hey|dear)\b/i.test(line)) return text;
-  if (!/[,!]\s*$/.test(line) || line.length > 120) return text;
+  if (!/^(?:hi|hello|hey|dear)\b/i.test(line) && !/^(?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)/.test(line)) return text;
+  if (!/[,!،]\s*$/.test(line) || line.length > 120) return text;
   if (cut === -1) return g;                        // greeting only, no body
   let rest = normalised.slice(cut + 1);
   // "Hi TriTek Staffing," + "Inc. team," — the greeting was cut at the company
@@ -150,6 +154,19 @@ export function replaceGreetingLine(text: string, greeting: string): string {
   const body = rest.replace(/^\s+/, "");
   if (!body) return g;
   return `${g}\n\n${body}`;
+}
+
+/** Guarantee the canonical greeting is the first line. `replaceGreetingLine`
+ *  handles a greeting the model wrote; this also prepends one when the model
+ *  forgot it. The follow-up writer does not run `guardDraft`, so it calls this
+ *  directly before the sending layer finalizes the body. */
+export function ensureGreetingLine(text: string, greeting: string): string {
+  const g = String(greeting ?? "").trim();
+  const normalised = String(text ?? "").replace(/\r\n/g, "\n").replace(/^\s+/, "");
+  if (!g) return normalised;
+  if (!normalised) return g;
+  if (!startsWithGreeting(normalised)) return `${g}\n\n${normalised}`;
+  return replaceGreetingLine(normalised, g);
 }
 
 /** A Google Maps link a human can open to check the listing. Built from the
@@ -301,9 +318,9 @@ const MIN_SUBSTANTIVE_SENTENCES = 2;
 
 /** True when the draft already opens with a greeting of its own. */
 function startsWithGreeting(body: string): boolean {
-  return /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon)|greetings)\b/i.test(
-    String(body ?? "").trim(),
-  );
+  const first = String(body ?? "").trim();
+  return /^(?:hi|hello|hey|dear|good\s+(?:morning|afternoon)|greetings)\b/i.test(first) ||
+    /^(?:السلام عليكم|مرحباً|مرحبا|أهلاً|تحياتي)(?=$|[\s،,])/.test(first);
 }
 
 /** A greeting with no name in it ("Hi,") is worse than no greeting: it reads
@@ -408,7 +425,8 @@ export function guardDraft(
     const last = lines[lines.length - 1] ?? "";
     const signName = signOff.split("\n").pop()?.trim() ?? "";
     const signed =
-      /^(?:best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly|مع التحية|تحياتي)\b/i.test(last) ||
+      /^(?:best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly)\b/i.test(last) ||
+      /^(?:مع التحية|تحياتي)(?=$|[\s،,])/.test(last) ||
       (!!signName && last.toLowerCase() === signName.toLowerCase());
     if (!signed) content = `${content}\n\n${signOff}`;
   }

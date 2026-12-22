@@ -15,6 +15,8 @@
 // Pure TS. No imports, no network, no Deno globals — runs in Deno and tests.
 // ============================================================
 
+import { coldEmailOffer, coldEmailPoints, scrubStaleClaims } from "./cold-email-style.ts";
+
 export type NicheSource = "explicit" | "lead" | "campaign" | "profile" | "fallback";
 
 export interface NicheGuidance {
@@ -70,9 +72,10 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not say we find, source or supply clinicians or candidates",
     ],
     subjectIdeas: [
-      "Follow-ups for healthcare staffing desks",
-      "Cold email help for staffing desks",
-      "A second touch for busy recruiters",
+      "staffing desk followups",
+      "recruiter outreach followups",
+      "clinic hiring outreach",
+      "nurse recruiter emails",
     ],
     match:
       "healthcare|health care|medical|medstaff|med staff|clinical|clinician|nurs(?:e|es|ing)\\b|physicians?\\b|doctors?\\b|locums?\\b|allied health|credentialing|\\bhospitals?\\b|providers?\\b|patients?\\b|home health|hospice|therapists?\\b|pharmacy|anesthes\\w*|\\bspine\\b|\\bmed talent\\b|health\\s+(?:management|services?|solutions?|staffing|recruit\\w*|partners?|group|network|systems?|initiative|providers?)",
@@ -101,9 +104,10 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not claim we find candidates or clients",
     ],
     subjectIdeas: [
-      "Follow-ups for busy recruiting desks",
-      "Cold email help for staffing firms",
-      "A second touch for search firms",
+      "recruiting desk followups",
+      "search firm outreach",
+      "candidate pipeline emails",
+      "recruiter followups",
     ],
     match:
       "\\bstaff(?:ing|ed)?\\b|recruit|talent\\b|executive search|search firm|search group|search partners|\\bsearch\\b|headhunt|employment agency|placement|manpower|workforce|\\bhire\\b|hiring\\b",
@@ -132,9 +136,10 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not claim we bring them clients or leads",
     ],
     subjectIdeas: [
-      "Follow-ups for busy agency owners",
-      "Cold email help for agency new business",
-      "A second touch for agency proposals",
+      "agency new business",
+      "agency outreach followups",
+      "pitch followups",
+      "new business emails",
     ],
     match:
       "marketing|advertis|branding|web design|web development|web studio|creative agency|design agency|design studio|\\bcreative\\b|\\bseo\\b|\\bppc\\b|social media|content marketing|media buying|growth agency|digital agency|copywriting|public relations",
@@ -159,9 +164,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not describe them as a software company or a staffing agency"],
     subjectIdeas: [
-      "Follow-ups for busy consultants",
-      "Cold email help for advisory firms",
-      "A second touch for warm prospects",
+      "advisory outreach followups",
+      "consulting pipeline emails",
+      "prospect followups",
     ],
     match: "consult|advisory|coach(?:ing)?\\b|mentor",
   },
@@ -188,9 +193,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not describe them as a marketing agency",
     ],
     subjectIdeas: [
-      "Follow-ups for busy law firms",
-      "Cold email help for legal practices",
-      "A second touch for client inquiries",
+      "law firm followups",
+      "legal outreach emails",
+      "client inquiry followups",
     ],
     match:
       "law firm|\\blaw\\b|lawyer|attorney|legal\\b|solicitor|\\bcounsel\\b|litigation|paralegal",
@@ -218,9 +223,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not claim we know their client base",
     ],
     subjectIdeas: [
-      "Follow-ups for busy accounting firms",
-      "Cold email help outside filing season",
-      "A second touch for prospective clients",
+      "accounting firm followups",
+      "tax season outreach",
+      "advisor followup emails",
     ],
     match:
       "accounting|accountant|bookkeep|\\bcpa\\b|\\btax(?:es)?\\b|payroll|wealth management|financial advisory|financial planning|insurance|mortgage|brokerage|financ(?:e|ial) services",
@@ -245,9 +250,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not claim to know their listings, sales or local market numbers"],
     subjectIdeas: [
-      "Follow-ups for busy real estate teams",
-      "Cold email help for agents",
-      "A second touch for warm buyer leads",
+      "agent followup emails",
+      "listing outreach followups",
+      "buyer inquiry followups",
     ],
     match:
       "real estate|realtor|estate agent|property management|property group|properties\\b|leasing\\b|landlord",
@@ -273,9 +278,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not invent features, integrations or customer names"],
     subjectIdeas: [
-      "Follow-ups for busy software teams",
-      "Cold email help for demos and trials",
-      "A second touch for quiet trials",
+      "software demo followups",
+      "trial followup emails",
+      "saas outreach emails",
     ],
     match:
       "\\bsaa\\s*s\\b|saas|software|technology|\\btech\\b|platform\\b|cloud\\b|\\bapps?\\b|analytics|cybersecurity|cyber security|devops|\\bapi\\b|it services|managed it|\\bmsp\\b",
@@ -303,9 +308,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not call them a staffing agency",
     ],
     subjectIdeas: [
-      "Follow-ups for busy clinic teams",
-      "Cold email help for patient inquiries",
-      "A second touch for past patients",
+      "patient inquiry followups",
+      "clinic outreach followups",
+      "appointment followup emails",
     ],
     match:
       "\\bclinic\\b|dental|dentist|chiropract|physiother|physical therapy|veterinar|optometr|dermatolog|medical practice|medical group|health system|wellness\\b|med spa|home care|care home|nursing home|pediatric|urgent care|family medicine",
@@ -323,9 +328,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     vocabulary: ["jobs", "quotes", "estimates", "crew", "customers", "site work"],
     avoid: ["Do not claim to know their licenses, insurance or project history"],
     subjectIdeas: [
-      "Follow-ups for busy trades businesses",
-      "Cold email help for quotes and estimates",
-      "A second touch for quiet quotes",
+      "quote followup emails",
+      "contractor outreach followups",
+      "estimate followups",
     ],
     match:
       "construction|contractor|plumb|roofing|roofer|electric(?:ian|al)|hvac|landscap|renovat|remodel|builder|cleaning|painting|painter|moving|movers|handyman|property maintenance|flooring|carpentry|fencing|paving",
@@ -350,9 +355,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not invent product details, prices or sales numbers"],
     subjectIdeas: [
-      "Follow-ups for busy ecommerce teams",
-      "Cold email help for repeat customers",
-      "A second touch for wholesale buyers",
+      "customer followup emails",
+      "wholesale outreach followups",
+      "repeat customer emails",
     ],
     match:
       "e-?commerce|e commerce|shopify|retail|wholesale|marketplace|storefront|online store|\\bstore\\b|\\bshop\\b",
@@ -377,9 +382,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not invent course details, outcomes or accreditation"],
     subjectIdeas: [
-      "Follow-ups for busy training teams",
-      "Cold email help between intakes",
-      "A second touch for prospective students",
+      "student inquiry followups",
+      "course enrollment followups",
+      "training outreach emails",
     ],
     match:
       "training\\b|education|educator|\\bschool\\b|courses?\\b|academy|tutoring|tutor\\b|bootcamp|institute\\b|university|childcare|learning\\b|students?\\b",
@@ -404,9 +409,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not invent certifications, capacity or product specifications"],
     subjectIdeas: [
-      "Follow-ups for busy suppliers",
-      "Cold email help for trade inquiries",
-      "A second touch for quiet quotes",
+      "supplier outreach emails",
+      "trade inquiry followups",
+      "quote followup emails",
     ],
     match:
       "manufactur|supplier|distributor|factory|industrial|equipment|logistics|freight|warehous|export|import|machining|fabrication",
@@ -430,9 +435,9 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     ],
     avoid: ["Do not invent menu, venue or pricing details"],
     subjectIdeas: [
-      "Follow-ups for busy hospitality teams",
-      "Cold email help for group bookings",
-      "A second touch for event inquiries",
+      "event inquiry followups",
+      "booking followup emails",
+      "group booking followups",
     ],
     match:
       "restaurant|catering|\\bcafe\\b|coffee shop|hotel|hospitality|\\bvenue\\b|event planning|events company|travel|tourism|caterer",
@@ -454,8 +459,9 @@ const GENERAL_PLAYBOOK = {
     "Do not guess an industry from the sender's own profile or name another line of work",
   ],
   subjectIdeas: [
-    "Follow-ups for busy teams",
-    "Cold email help for busy owners",
+    "outreach followup emails",
+    "cold email followups",
+    "followup emails",
   ],
 };
 
@@ -796,7 +802,17 @@ export function coldEmailProfile(
 ): Record<string, unknown> {
   return {
     ...(profile ?? {}),
+    // Every free-text business field can be months stale. Scrub the same
+    // discovery claims, old schedules and "you bring the list" language from
+    // the description and problem statement too, not just the offer/points.
+    business_description: scrubStaleClaims(profile?.business_description) || null,
+    problem_solved: scrubStaleClaims(profile?.problem_solved) || null,
     target_customer: null,
+    offer: coldEmailOffer(profile?.offer),
+    selling_points: coldEmailPoints(profile?.selling_points).join("\n"),
+    // Cold emails are link-free. The writer is told that, but the saved URL
+    // has no business being in the prompt at all.
+    website_url: null,
     ...(niche?.source === "profile" ? {} : { autopilot_niche: null }),
   };
 }
@@ -826,7 +842,7 @@ export function nichePromptBlock(niche: NicheGuidance | null | undefined): strin
   }
   if (niche.subjectIdeas.length) {
     lines.push(
-      `- Subject angles for this niche (inspiration only — write your own, under 50 characters, clear about what we do, never copy word for word): ${niche.subjectIdeas.join(" | ")}`,
+      `- Subject angles for this niche (inspiration only — write your own, EXACTLY 2-4 words, all lowercase, plain, never copy word for word, never use hype, "free", "AI", "quick question", or the company/person name, and never imply we find or supply contacts, candidates or clients): ${niche.subjectIdeas.join(" | ")}`,
     );
   }
   if (!niche.specific) {

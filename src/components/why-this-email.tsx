@@ -54,7 +54,7 @@ export function WhyThisEmail({
         <div>
           <p className="text-sm font-medium">Why this email</p>
           <p className="text-xs text-muted-foreground">
-            Every sentence points at a fact we checked. Anything without a fact is removed before sending.
+            Every checkable claim about the business points at a fact we checked. Unsupported claims are removed before sending.
           </p>
         </div>
       </div>
@@ -64,8 +64,8 @@ export function WhyThisEmail({
           <Info className="h-4 w-4 mt-0.5 text-amber-600 shrink-0" />
           <p className="text-xs text-muted-foreground">
             {template
-              ? "This email is the fixed template. It states only the contact's name, your company and your offer. No generated sentence passed the fact check."
-              : "No sentence passed the fact check, so no email was written. Add a website or a full address to this business, then generate again."}
+              ? "This email is the fixed template used when no generated draft survived the fact check."
+              : "No factual claim about this business was cited in this email, so there is no fact to show here."}
           </p>
         </div>
       ) : (

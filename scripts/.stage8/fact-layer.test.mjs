@@ -190,6 +190,19 @@ const NOW = "2026-11-08T00:00:00.000Z";
 
   const noClaim = enforceClaims("Bright Smile is in Leeds.", [], facts);
   check(noClaim.kept.length === 0 && /no fact cited/i.test(noClaim.blocked[0].reason), "sentences without a claim are blocked");
+
+  // The honest sample CTA states no checkable claim, so it needs no fact.
+  const cta = enforceClaims('Reply "sample" and I\'ll send a free sample sequence written for your desk.', [], []);
+  check(cta.kept.length === 1 && cta.blocked.length === 0, "a plain reply-ask CTA survives without a fact");
+  const ctaNamed = enforceClaims(
+    'Reply "sample" and I\'ll send a free sample sequence written for Bright Smile Dental.',
+    [],
+    [],
+    { anchors: ["Bright Smile Dental"] },
+  );
+  check(ctaNamed.kept.length === 1 && ctaNamed.blocked.length === 0, "a reply-ask naming the lead survives without a citation");
+  const ctaPromise = enforceClaims('Reply "sample" and I\'ll send 5 clinics hiring nurses.', [], []);
+  check(ctaPromise.blocked.length === 1, "a reply-ask with a number or promise is blocked");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
