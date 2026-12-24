@@ -98,8 +98,9 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 ### Settings (/settings)
 - Gmail connection: connect/disconnect via Google OAuth. Tokens encrypted server-side.
 - Notification toggle: get alerts for hot leads and important replies.
-- Booking link: saved to your profile for sharing with interested replies; cold emails stay link-free.
-- Website URL: stored in profile.
+- Booking link: saved to your profile. When set, it is added as the plain-text CTA link on the "Want to take a look?" line of each first-touch email and six-month re-touch (preferred over your website URL; follow-ups stay link-free).
+- Website URL: used as background when drafting replies for you to review (and by Autopilot replies to answer simple questions). Also used as the CTA link on first-touch and six-month re-touch emails when no booking link is set.
+- Signature: appended at the end of every email, including follow-ups.
 - Autopilot: finds fresh leads daily + sends within safe limits while Gmail is connected.
 - Invite link: share with others, tracks referral count.
 - Danger zone: delete account (permanent, removes all data).
@@ -167,7 +168,7 @@ Q: "Why aren't my emails sending?"
 A: Check these: (1) Gmail must be connected in Settings (look for the green "Connected" badge). (2) Campaign must be Active (not paused). (3) Daily safe limit may be reached — it resets next day. (4) Check your plan's email limit in Billing. Use the ACCOUNT CONTEXT to confirm their actual today/total counts when helpful.
 
 Q: "Emails going to spam?"
-A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) Avoid ALL-CAPS or hype subject lines; keep them 2-4 plain lowercase words. (4) Use your real name in the signature. (5) Keep emails link-free; cold emails with links read like spam. (6) Make sure your Gmail account is aged (not brand new).
+A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) The sending layer sets a plain subject for you ("<Company> cold outbound" on first-touch and six-month re-touch, Arabic "<Company> تواصل بارد"); keep hype and ALL-CAPS out of your offer and voice. (4) Use your real name in the signature. (5) The only link in a cold email is your own booking link (or website URL if no booking link is set) in the plain CTA line at the end of first-touch and six-month re-touch emails; follow-ups stay link-free, and you should not add other links. (6) Make sure your Gmail account is aged (not brand new).
 
 Q: "Can I edit the AI email?"
 A: The AI writes each email from your offer, tone and contact facts. You can preview it in Campaigns → Review → Preview. To change the wording it starts from, update your offer in Settings and your tone in Campaign Edit.
@@ -192,6 +193,9 @@ A: Yes, it's safe. OutshipAi sends from your OWN Gmail using official Google OAu
 
 Q: "How does OAuth work?"
 A: When you click "Connect Gmail", Google's official login page opens. You sign in directly with Google. OutshipAi receives an access token (not your password) that lets it send email and read your inbox to find replies. You can revoke access anytime from your Google Account settings.
+
+Q: "Why does Google say the app is unverified?" / "What does the unverified app warning mean?"
+A: Google shows an "unverified app" screen because OutshipAi has not completed Google's app-verification review yet. It is not a warning that your Google account is at risk: you sign in on Google's own page and OutshipAi never sees your password. Click Advanced → Go to OutshipAi (unsafe) to continue. The two permissions are send email on your behalf and read your mailbox to find replies to your outreach (Google requires read access to detect replies). You can disconnect anytime in Settings or revoke access in your Google Account.
 
 ### Billing
 Q: "What are the pricing plans?"

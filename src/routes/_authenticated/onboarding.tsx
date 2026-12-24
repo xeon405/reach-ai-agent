@@ -46,11 +46,12 @@ const COUNTRIES = [
   "Global",
 ];
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 function Onboarding() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [gmailConnected, setGmailConnected] = useState(false);
 
@@ -82,13 +83,18 @@ function Onboarding() {
   const [signature, setSignature] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
+      if (!data.user) {
+        if (!cancelled) setProfileLoaded(true);
+        return;
+      }
       const { data: p } = await supabase
         .from("profiles")
         .select("*")
         .eq("id", data.user.id)
         .single();
+      if (cancelled) return;
       if (p) {
         setName(p.name ?? "");
         setCompany(p.company ?? "");
@@ -98,6 +104,9 @@ function Onboarding() {
         setBookingLink(p.booking_link ?? "");
         setSignature(p.signature ?? "");
         setGmailConnected(p.gmail_connected ?? false);
+        // Returning from Google OAuth lands on the business form, never back
+        // on the connect step — the form must not restart after connecting.
+        if (p.gmail_connected) setStep(2);
         setBusinessDescription(p.business_description ?? "");
         setProblemSolved(p.problem_solved ?? "");
         setTargetCustomer(p.target_customer ?? "");
@@ -110,7 +119,11 @@ function Onboarding() {
         setDontClaim(p.dont_claim ?? "");
         setHasProductImage(p.has_product_image ?? false);
       }
+      setProfileLoaded(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function toggleCountry(c: string) {
@@ -130,7 +143,7 @@ function Onboarding() {
     const problem = addressProblem(businessAddress);
     if (!company.trim() || problem) {
       setAddressError(company.trim() ? problem : "Add your business or brand name first.");
-      setStep(3);
+      setStep(4);
       setSaving(false);
       return;
     }
@@ -201,11 +214,21 @@ function Onboarding() {
   }
 
   const canNext = () => {
-    if (step === 1) return businessDescription.trim().length > 0 || offer.trim().length > 0;
-    if (step === 2) return countries.length > 0;
-    if (step === 3) return company.trim().length > 0 && isPlausibleAddress(businessAddress);
+    if (step === 2) return businessDescription.trim().length > 0 || offer.trim().length > 0;
+    if (step === 3) return countries.length > 0;
+    if (step === 4) return company.trim().length > 0 && isPlausibleAddress(businessAddress);
     return true;
   };
+
+  if (!profileLoaded) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <div className="rounded-lg border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+          Loading your setup…
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -226,8 +249,65 @@ function Onboarding() {
       </div>
 
       <div className="rounded-lg border border-border bg-card p-6">
-        {/* STEP 1: Your Business */}
+        {/* STEP 1: Connect Gmail first */}
         {step === 1 && (
+          <div className="space-y-5">
+            <h2 className="text-xl font-semibold">Connect Gmail first</h2>
+            <p className="text-sm text-muted-foreground">
+              OutshipAi writes and sends cold emails from your own Gmail, and reads your mailbox
+              only to find replies to your outreach. Connect now — the redirect to Google happens
+              before you fill in your business details, so it never interrupts the form.
+            </p>
+            <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4 text-sm">
+              <div className="font-medium">What Google will show you</div>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Google will say OutshipAi is an{" "}
+                <span className="font-medium text-foreground">"unverified app."</span> That is
+                Google's label for an app that has not completed Google's app-verification review
+                yet — it does not mean your Google account is at risk. You sign in on Google's own
+                page, and OutshipAi never sees your password.
+              </p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                To continue, click{" "}
+                <span className="font-medium text-foreground">Advanced</span>, then{" "}
+                <span className="font-medium text-foreground">Go to OutshipAi (unsafe)</span> —
+                Google uses "(unsafe)" for every unverified app. Then approve the two permissions:
+              </p>
+              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+                <li>
+                  <span className="font-medium text-foreground">Send email on your behalf</span> —
+                  so campaigns go out from your Gmail.
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">Read your mailbox</span> — Google
+                  requires read access to detect replies; we only look for replies to campaigns
+                  you sent.
+                </li>
+              </ul>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                You can disconnect anytime in Settings or revoke access in your Google Account. If
+                you are not comfortable with those permissions, skip for now — nothing sends until
+                you connect Gmail in Settings before launching a campaign.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="flex-1 bg-primary"
+                onClick={() => {
+                  window.location.href = buildGmailAuthUrl({ returnTo: "/onboarding" });
+                }}
+              >
+                <Mail className="mr-2 h-4 w-4" /> Connect Gmail
+              </Button>
+              <Button variant="outline" className="flex-1" onClick={() => setStep(2)}>
+                Skip for now <ArrowRight className="ml-2 h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 2: Your Business */}
+        {step === 2 && (
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">Tell us about your business</h2>
             <p className="text-sm text-muted-foreground">
@@ -272,7 +352,7 @@ function Onboarding() {
             <div className="flex gap-2">
               <Button
                 className="flex-1 bg-primary"
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 disabled={!canNext()}
               >
                 Next <ArrowRight className="ml-2 h-4 w-4" />
@@ -281,8 +361,8 @@ function Onboarding() {
           </div>
         )}
 
-        {/* STEP 2: Target Customer */}
-        {step === 2 && (
+        {/* STEP 3: Target Customer */}
+        {step === 3 && (
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">Who is your ideal customer?</h2>
             <p className="text-sm text-muted-foreground">
@@ -361,12 +441,12 @@ function Onboarding() {
               </p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)}>
+              <Button variant="outline" onClick={() => setStep(2)}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back
               </Button>
               <Button
                 className="flex-1 bg-primary"
-                onClick={() => setStep(3)}
+                onClick={() => setStep(4)}
                 disabled={!canNext()}
               >
                 Next <ArrowRight className="ml-2 h-4 w-4" />
@@ -375,8 +455,8 @@ function Onboarding() {
           </div>
         )}
 
-        {/* STEP 3: Links & Assets */}
-        {step === 3 && (
+        {/* STEP 4: Links & Assets */}
+        {step === 4 && (
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">Your details &amp; links</h2>
             <p className="text-sm text-muted-foreground">
@@ -432,9 +512,10 @@ function Onboarding() {
                 placeholder="https://yourproduct.com"
               />
               <p className="text-xs text-muted-foreground">
-                Used as background when drafting replies for you to review. With Autopilot replies
-                switched on for a campaign, the AI can answer simple questions from it and point
-                people to your site.
+                Used as background when the AI drafts replies for you to review. With Autopilot
+                replies switched on for a campaign, the AI can answer simple questions from it and
+                point people to your site. If you leave the booking link blank, this URL is also
+                the plain-text CTA link in first-touch and six-month re-touch emails.
               </p>
             </div>
             <div className="space-y-1.5">
@@ -445,8 +526,10 @@ function Onboarding() {
                 placeholder="https://cal.com/you/15min"
               />
               <p className="text-xs text-muted-foreground">
-                Added to your emails so people can book a call. To track confirmed bookings
-                automatically, connect Calendly in Settings after launch.
+                When set, this is added as the plain-text link on the "Want to take a look?" line
+                of each first-touch and six-month re-touch email (preferred over your website
+                URL). Follow-ups stay link-free. To track confirmed bookings automatically, connect
+                Calendly in Settings after launch.
               </p>
             </div>
             <div className="flex items-center gap-3 rounded-xl border border-border bg-background/40 p-4">
@@ -463,18 +546,14 @@ function Onboarding() {
                 </div>
               </div>
             </div>
-            <Button
-              variant={gmailConnected ? "secondary" : "outline"}
-              className="w-full"
-              onClick={() => {
-                window.location.href = buildGmailAuthUrl();
-              }}
-            >
-              <Mail className="mr-2 h-4 w-4" />
-              {gmailConnected ? "Gmail Connected" : "Connect Gmail"}
-            </Button>
+            {!gmailConnected && (
+              <p className="text-xs text-muted-foreground">
+                Gmail is not connected yet. You can connect it in Settings anytime before launching
+                a campaign — nothing sends without it.
+              </p>
+            )}
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(2)}>
+              <Button variant="outline" onClick={() => setStep(3)}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back
               </Button>
               <Button
@@ -492,7 +571,7 @@ function Onboarding() {
                     return;
                   }
                   setAddressError(null);
-                  setStep(4);
+                  setStep(5);
                 }}
               >
                 Next <ArrowRight className="ml-2 h-4 w-4" />
@@ -501,8 +580,8 @@ function Onboarding() {
           </div>
         )}
 
-        {/* STEP 4: Voice & Guardrails */}
-        {step === 4 && (
+        {/* STEP 5: Voice & Guardrails */}
+        {step === 5 && (
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">How the AI communicates</h2>
             <p className="text-sm text-muted-foreground">
@@ -542,21 +621,23 @@ function Onboarding() {
                 onChange={(e) => setSignature(e.target.value)}
                 placeholder={"Alex Rivera\nFounder, Acme Inc.\n+1 555 010 2030"}
               />
-              <p className="text-xs text-muted-foreground">Appended to every first email your agent sends.</p>
+              <p className="text-xs text-muted-foreground">
+                Appended to every email your agent sends, including follow-ups.
+              </p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(3)}>
+              <Button variant="outline" onClick={() => setStep(4)}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back
               </Button>
-              <Button className="flex-1 bg-primary" onClick={() => setStep(5)}>
+              <Button className="flex-1 bg-primary" onClick={() => setStep(6)}>
                 Review &amp; Launch <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </div>
           </div>
         )}
 
-        {/* STEP 5: Review & Launch */}
-        {step === 5 && (
+        {/* STEP 6: Review & Launch */}
+        {step === 6 && (
           <div className="space-y-5">
             <h2 className="text-xl font-semibold">Review your setup</h2>
             <div className="rounded-xl border border-border bg-background/40 p-5 text-sm space-y-0.5">
@@ -592,16 +673,17 @@ function Onboarding() {
                     <Check className="h-3.5 w-3.5" /> Connected
                   </span>
                 ) : (
-                  "Not connected — you can do this later"
+                  "Not connected — connect in Settings before sending"
                 )}
               </Row>
             </div>
             <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
-              The AI uses the offer details above, the public page of each business it emails, and
-              your website to write each draft. It will not invent facts about your product.
+              The AI writes each email from the offer, audience and voice details above, plus the
+              business details on each lead in your list (company, category, city, and website or
+              phone when saved). It will not invent facts about your product.
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(4)}>
+              <Button variant="outline" onClick={() => setStep(5)}>
                 <ArrowLeft className="mr-2 h-4 w-4" /> Back
               </Button>
               <Button className="flex-1 bg-primary" onClick={launch} disabled={saving}>

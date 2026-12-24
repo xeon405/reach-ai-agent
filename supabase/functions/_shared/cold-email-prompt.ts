@@ -8,12 +8,13 @@
 // approve an email he had never seen.
 //
 // The shape is the owner's plain, honest cold-email structure:
-//   short lowercase 2-4 word subject
+//   personalized subject "<Company> cold outbound" (sending layer sets it)
 //   greeting on its own line
 //   problem first (one truthful sentence about their line of work)
 //   solution second (what we do + finished free sample proof upfront)
 //   honest flat monthly price on reply, no number, no long contract
-//   no pressure close; the sending layer adds signature/disclosure/opt-out.
+//   then stop; the sending layer adds the CTA question + booking/website link,
+//   signature, disclosure and opt-out.
 //
 // Pure string building. No network, no Deno globals.
 // ============================================================
@@ -100,9 +101,9 @@ export function buildColdEmailPrompt(args: {
   const greeting = recipientGreeting(args.leadName, args.leadCompany, arabic);
   const lang = arabic ? `
 LANGUAGE REQUIREMENT — WRITE IN ARABIC:
-- Write the subject and body in fluent Modern Standard Arabic with a professional Gulf business tone.
-- The subject must be 2-4 Arabic words, fully in Arabic with no English words, plain, no title casing, no hype, no "free", no "AI", no "quick question", and no company or person name.
-- Keep the same structure: greeting on its own line, one truthful niche-pain sentence, 1-2 plain sentences on what we do plus the finished free sample offer (نموذجاً مجانياً جاهزاً لمكتبك — الرسالة الأولى ومتابعتان، مقابل رد بكلمة "عينة"), then one honest sentence that you will share the flat monthly price on reply, with no long contract and no hard feelings either way. Do not quote any price number and do not include any link.
+- Write the subject and body in fluent Modern Standard Arabic with a professional Gulf business tone, keeping the lead's company name exactly as given in Latin or Arabic script.
+- The sending layer sets the subject deterministically to "<company name> تواصل بارد" (for example "Ally Healthcare Staffing تواصل بارد"). Return that exact subject in the JSON when the company is known; if no company name is given, use 2-4 plain Arabic words with no English words, no title casing, no hype, no "free", no "AI", no "quick question", and no person name.
+- Keep the same structure: greeting on its own line, one truthful niche-pain sentence, 1-2 plain sentences on what we do plus the finished free sample offer (نموذجاً مجانياً جاهزاً لمكتبك — الرسالة الأولى ومتابعتان، مقابل رد بكلمة "عينة"), then one honest sentence that you will share the flat monthly price on reply, with no long contract and no hard feelings either way. Do not quote any price number, do not write a closing question, and do not include any link. The sending layer adds the CTA question with the owner's link when set, plus the signature, disclosure and opt-out.
 - Keep company names and technical terms in Latin script where natural.
 - The JSON keys stay "subject" and "body"; values are Arabic.` : "";
   const tone = args.tone ? `\nTONE: ${args.tone}\n` : "";
@@ -122,8 +123,8 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
   return `${args.biContext ?? ""}${factsToPromptBlock(args.facts)}${nicheBlock}Write a short, honest cold email from ${sender} ("the sender") to ${recipient}.
 Our offer: ${offer}
 ${tone}${voice}${pointsBlock}
-Do NOT add any URL, booking link, website price, signature, opt-out line or PS disclosure — the sending layer adds the signature, a plain-text disclosure and the plain-text opt-out at the bottom automatically.
-Do NOT write a subject prefix like "Re:" or "Fwd:".
+Do NOT add any URL, booking link, website address, signature, sign-off, opt-out line, PS disclosure or closing CTA question — the sending layer adds the CTA line ("Want to take a look?" plus the owner's booking or website link when set), the signature, a plain-text disclosure and the plain-text opt-out at the bottom automatically.
+Do NOT write a subject prefix like "Re:", "Fwd:" or "Fw:".
 ${avoid}
 ${args.sequenceSuffix ?? ""}
 
@@ -132,9 +133,9 @@ STRUCTURE — this exact order, no exceptions:
 2. PROBLEM FIRST: First sentence: THE PAIN. One plain, specific, truthful sentence about a real pain in THIS lead's line of work (for example: boutique staffing founders spend their day chasing clinics instead of placing nurses). It must be true for this kind of business, about their work and not about us, not a question, and with no fake compliment, flattery, or "I hope this finds you well".
 3. SOLUTION SECOND: One or two plain sentences. State plainly what we do (the offer, using at most two of the owner's points — never a feature list). Then offer the small, finished, free proof upfront: reply "sample" and I'll send a free sample sequence written for their desk — the first email plus two follow-ups — so they can judge the writing before paying anything. No exaggerated claims, no guarantees, no promised results or numbers, and never offer clinic-hiring lists, candidate lists or "5 clinics hiring now" — we only deliver the sample sequence itself.
 4. HONEST PRICING / ZERO PRESSURE: One plain sentence: if it's useful, I'll send the flat monthly price to handle it every week; no long contract, and no hard feelings either way. Do NOT quote a price number, do NOT mention any website price or plan, and do NOT include any link.
-5. After the pricing sentence, STOP. Do not write a sign-off, address, opt-out line or PS disclosure; the sending layer adds them.
+5. After the pricing sentence, STOP. Do not write a CTA question, a sign-off, address, opt-out line or PS disclosure; the sending layer appends the CTA line, signature, disclosure and opt-out.
 
-If the only facts you have are the business name, its industry and its city, skip extra personalisation — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago". Do NOT put the lead's company or person name in the subject or in the reply/sample CTA.
+If the only facts you have are the business name, its industry and its city, skip extra personalisation — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago". Do NOT put the lead's person name in the subject or in the reply/sample CTA; the lead's company name belongs in the subject's deterministic "<Company> cold outbound" form.
 NEVER open with a question ("Are you still...?", "Do you...?", "Imagine...", "What if..."), never stack two questions, and never start with "I", "we", "our", the product name, "quick one", or a comment about the email itself.
 NEVER say or imply that we find businesses, find leads, find prospects or customers, scrape or crawl the web, use Google Maps, or sell a database of contacts. This email is written for a contact the owner already has; we write the email and run the follow-ups. Discovery language is a factual claim about the product and is forbidden.
 Do not name the product at all unless one of the owner's points explicitly names it; never open with it.
@@ -143,11 +144,10 @@ If LEAD FACTS is empty, open with the niche pain sentence and keep the rest gene
 ${COLD_EMAIL_EXAMPLES}
 
 Rules for subject:
-- EXACTLY 2-4 words, all lowercase for Latin scripts, plain and concrete about the topic or result inside (examples: "staffing desk followups", "clinic hiring outreach", "agency new business").
-- Letters and spaces only (hyphens allowed; no digits unless a verified fact supplies them); no punctuation, no emojis, no ALL CAPS, no exclamation marks, no "Re:"/"Fwd:" prefixes.
+- The sending layer sets the subject deterministically to "<lead company> cold outbound" — put the lead's company name exactly as given plus " cold outbound" (e.g. "Ally Healthcare Staffing cold outbound") in the JSON subject when the company is known. Never invent a company name; if no company is given, use 2-4 plain lowercase niche words (e.g. "staffing desk followups").
+- No extra punctuation, emojis, ALL CAPS words beyond the company's real name, exclamation marks, or "Re:"/"Fwd:" prefixes.
 - Never use hype, "free", "AI", "quick question", "idea", "guarantee", "urgent", "limited", "buy", "cheap", "best", "top", "grow", "help", "reaching out", or obvious sales jargon.
-- Never include the lead's company or person name, and never form a possessive by adding "s" to a company name.
-- Never imply we find or supply contacts, candidates, or clients — the subject must describe what we do for them, not a data product.
+- The subject must describe outreach, never imply we find or supply contacts, candidates or clients.
 
 Rules for body:
 - 45-85 words total. Short paragraphs, one to three sentences each. Plain text.
@@ -158,7 +158,7 @@ Rules for body:
 - When no LEAD FACTS block is present, address them by the given greeting only and personalise nothing beyond it — a vague but honest email beats a specific but invented one, always.
 - NEVER claim to have researched, visited, reviewed or noticed anything about them, and never assert what they currently have, use, lack or are missing ("I noticed you don't have X").
 - Never restate the lead's own name, industry or city as if it were a discovery. "X is a staffing agency in Denver" and "the firm I'm reaching out to" are filler — write the pitch instead, or nothing.
-- Sell plainly, offer the free sample, mention the flat monthly price on reply without a number, then stop. No closing line, no booking link, no URL.
+- Sell plainly, offer the free sample, mention the flat monthly price on reply without a number, then stop. No closing question, no booking link, no URL — the sending layer adds the CTA line with the owner's booking or website link when set.
 - Never use these words: guarantee, act now, limited time, risk-free, urgent, buy now, cheap, loan, click here, 100%, make money, congratulations, dear friend, instant, or the word "free" except in the exact phrase "free sample" (never in the subject). Never promise results, clients, meetings, revenue, awards, or data.
 
 Return ONLY a JSON object with this exact format:

@@ -100,19 +100,27 @@ const STALE = [
   "added to all outgoing emails",
   "Danger Zone → Delete Account",
   "Get Starter — $37/mo",
+  "cold emails stay link-free",
+  "Keep emails link-free",
+  "2-4 plain lowercase words",
+  "Paid checkout is currently closed",
 ];
 for (const phrase of STALE) {
   check(!SUPPORT_MANUAL.includes(phrase), `manual has no stale text: ${phrase}`);
 }
 for (const fact of [
-  "50 emails total",
-  "day 3, 7, 14 and 21",
+  "100 emails total",
+  "day 3, day 7 and day 14",
   "Contacts → Find Leads with AI",
   "Add to Campaign",
   "Review → Preview",
   "gradual send ramp with automatic brakes",
   "outshipai@gmail.com",
-  "Paid checkout is currently closed",
+  "Paid checkout is OPEN",
+  "Want to take a look?",
+  "follow-ups stay link-free",
+  "<Company> cold outbound",
+  "unverified app",
 ]) {
   check(SUPPORT_MANUAL.includes(fact), `manual states the real fact: ${fact}`);
 }
@@ -126,24 +134,24 @@ for (const q of [
   check(!!a && a.reply.length < 600, `fast answer is short: ${q}`, a ? String(a.reply.length) : "null");
 }
 
-// ---- a pricing answer can never omit one-time or closed checkout ---------
+// ---- a pricing answer can never omit one-time or open checkout ------------
 {
-  const both = "Growth is $79 one-time. Paid checkout is currently closed.";
+  const both = "Growth is $79 one-time and never auto-renews. Checkout is open — card or PayPal.";
   check(ensureBillingFacts(both, ["BILLING"], false) === both, "billing facts: a complete answer is untouched");
 
-  const noClosed = "Growth is $79 one\u2011time and includes 200 emails a day.";
-  const fixedClosed = ensureBillingFacts(noClosed, ["BILLING"], false);
-  check(fixedClosed.includes("Paid checkout is currently closed"), "billing facts: missing closed checkout is added");
-  check(fixedClosed.startsWith(noClosed), "billing facts: the model's words are not rewritten");
+  const noOpen = "Growth is $79 one-time and never auto-renews with 200 emails a day.";
+  const fixedOpen = ensureBillingFacts(noOpen, ["BILLING"], false);
+  check(fixedOpen.includes("You can pay now from Billing"), "billing facts: missing open checkout is added");
+  check(fixedOpen.startsWith(noOpen), "billing facts: the model's words are not rewritten");
 
-  const noOneTime = "Growth is $79. Checkout is currently closed while payments are verified.";
+  const noOneTime = "Growth is $79. You can pay now from Billing — card or PayPal.";
   const fixedOneTime = ensureBillingFacts(noOneTime, ["BILLING"], false);
   check(/one-time and never auto-renews/.test(fixedOneTime), "billing facts: missing one-time is added");
-  check(fixedOneTime.includes("Checkout is currently closed"), "billing facts: existing closed fact is kept");
+  check(fixedOneTime.includes("You can pay now from Billing"), "billing facts: existing open fact is kept");
 
   const neither = "Growth is $79 with 200 emails a day.";
   const fixedBoth = ensureBillingFacts(neither, ["BILLING"], false);
-  check(fixedBoth.includes("one-time and never auto-renews") && fixedBoth.includes("Paid checkout is currently closed"), "billing facts: both missing facts are added");
+  check(fixedBoth.includes("one-time and never auto-renews") && fixedBoth.includes("You can pay now from Billing"), "billing facts: both missing facts are added");
 
   check(ensureBillingFacts(fixedBoth, ["BILLING"], false) === fixedBoth, "billing facts: a second pass adds nothing");
 
@@ -152,7 +160,7 @@ for (const q of [
 
   const arabic = "خطة جروث 79 دولاراً.";
   const fixedArabic = ensureBillingFacts(arabic, ["BILLING"], true);
-  check(fixedArabic.includes("مرة واحدة") && fixedArabic.includes("مغلق"), "billing facts: Arabic answer gets Arabic facts");
+  check(fixedArabic.includes("مرة واحدة") && fixedArabic.includes("يمكنك الدفع"), "billing facts: Arabic answer gets Arabic facts");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

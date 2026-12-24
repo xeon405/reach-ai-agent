@@ -286,6 +286,12 @@ function isPlainReplyAsk(sentence: string): boolean {
 const SIGN_OFF =
   /^(best|kind regards|regards|thanks|thank you|cheers|sincerely|warmly)\b/i;
 
+/** A model-written URL or bare domain is a link we did not choose. The
+ *  sending layer appends the owner's own CTA link once; model sentences with
+ *  any link are removed and reported instead of shipped. */
+const LINK_CLAIM =
+  /(?:https?:\/\/|www\.)|(?<![\w@.-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ai|app|me|dev|xyz|info)(?![\w-])/i;
+
 /** Numbers that need backing. Digits glued to letters (LS1, B2B) are part of
  *  a word, not a statistic. */
 function numbersIn(text: string): string[] {
@@ -443,6 +449,13 @@ export function enforceClaims(
   const blocked: Array<{ sentence: string; reason: string }> = [];
 
   for (const sentence of splitSentences(draft)) {
+    if (LINK_CLAIM.test(sentence)) {
+      blocked.push({
+        sentence,
+        reason: "contains a link or URL; the sending layer adds the owner's booking or website link",
+      });
+      continue;
+    }
     const signOff = SIGN_OFF.test(sentence) && sentence.length <= 80 && !/[.!?]\s*\S/.test(sentence) && !/\.\s*$/.test(sentence);
     if ((STRUCTURAL.test(sentence) && (!/\d/.test(sentence) || signOff)) || isGreetingLine(sentence, opts.anchors ?? [])) {
       kept.push(sentence);

@@ -42,7 +42,7 @@ const ANSWERS: Record<string, string> = {
   LEAD_FINDING:
     "Open Contacts → Find Leads with AI. Pick a niche and a country, then click Find Leads — results are real businesses from Google Maps plus whatever email each one publishes. Select the ones you want and click Add to Campaign. Cards marked 'shared inbox' (info@, hello@) are skipped at send time, so add a named person's address to use those.",
   GMAIL_SETUP:
-    "Go to Settings → Connect Gmail and sign in with Google. OutshipAi gets permission to send email and to read your inbox so it can find replies to your outreach — never your password. You can disconnect anytime in Settings.",
+    "Go to Settings → Connect Gmail and sign in with Google. OutshipAi gets permission to send email and to read your inbox so it can find replies to your outreach — never your password. If Google shows an \"unverified app\" warning, click Advanced → Go to OutshipAi (unsafe); that's Google's label for an app that hasn't finished Google's verification review, not a warning that your account is at risk. Disconnect anytime in Settings.",
   FOLLOWUPS:
     "By default, three follow-ups go out on day 3, day 7 and day 14 after the first email. They stop automatically when the lead replies or opts out. You can turn them off per campaign in Campaigns → Edit → Follow-ups.",
   PAUSE_CAMPAIGN:
@@ -52,7 +52,7 @@ const ANSWERS: Record<string, string> = {
   START:
     "Three steps: (1) Settings → Connect Gmail. (2) Contacts → Find Leads with AI → pick a niche and country → Find Leads → select businesses → Add to Campaign. (3) Campaigns → Review → Preview the AI-written email → Launch.",
   BOOKING_LINK:
-    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. It is saved to your profile for sharing with interested replies; cold emails themselves stay link-free.",
+    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. When set, it is added once to the \"Want to take a look?\" line in each first-touch email and six-month re-touch; if blank, your website URL is used when set. Follow-ups stay link-free.",
   WELCOME:
     "You're on the OutshipAi website. I'm the built-in Guide — ask me anything about finding leads, campaigns, follow-ups, Gmail setup, or your plan.",
 };

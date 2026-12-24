@@ -810,8 +810,9 @@ export function coldEmailProfile(
     target_customer: null,
     offer: coldEmailOffer(profile?.offer),
     selling_points: coldEmailPoints(profile?.selling_points).join("\n"),
-    // Cold emails are link-free. The writer is told that, but the saved URL
-    // has no business being in the prompt at all.
+    // The writer never writes links: the sending layer appends the owner's
+    // booking/website CTA deterministically, so the saved URL has no business
+    // being in the prompt at all.
     website_url: null,
     ...(niche?.source === "profile" ? {} : { autopilot_niche: null }),
   };
@@ -842,7 +843,7 @@ export function nichePromptBlock(niche: NicheGuidance | null | undefined): strin
   }
   if (niche.subjectIdeas.length) {
     lines.push(
-      `- Subject angles for this niche (inspiration only — write your own, EXACTLY 2-4 words, all lowercase, plain, never copy word for word, never use hype, "free", "AI", "quick question", or the company/person name, and never imply we find or supply contacts, candidates or clients): ${niche.subjectIdeas.join(" | ")}`,
+      `- Subject reference angles for this niche (context only — the sending layer sets the subject to "<Company> cold outbound" when the lead company is known; if no company is known, use 2-4 plain lowercase words like these in your own words and never the person's name. Never use hype, "free", "AI", "quick question", and never imply we find or supply contacts, candidates or clients): ${niche.subjectIdeas.join(" | ")}`,
     );
   }
   if (!niche.specific) {

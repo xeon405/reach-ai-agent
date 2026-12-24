@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { consumeGmailState } from "@/lib/gmail-oauth";
+import { consumeGmailReturnTo, consumeGmailState } from "@/lib/gmail-oauth";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -17,15 +17,16 @@ function GmailCallbackPage() {
     const code = params.get("code");
     const error = params.get("error");
     const state = params.get("state");
+    const returnTo = consumeGmailReturnTo();
 
     if (error) {
       toast.error("Gmail connection cancelled.");
-      navigate({ to: "/settings" });
+      navigate({ to: returnTo });
       return;
     }
     if (!code || !consumeGmailState(state)) {
       toast.error("Invalid Gmail callback. Please try connecting again.");
-      navigate({ to: "/settings" });
+      navigate({ to: returnTo });
       return;
     }
 
@@ -39,12 +40,12 @@ function GmailCallbackPage() {
 
       if (fnError || data?.error) {
         toast.error(data?.error ?? "Failed to connect Gmail. Please try again.");
-        navigate({ to: "/settings" });
+        navigate({ to: returnTo });
         return;
       }
 
       toast.success(`Gmail connected: ${data.email}`);
-      navigate({ to: "/settings" });
+      navigate({ to: returnTo });
     }
 
     void exchangeCode();
@@ -58,4 +59,4 @@ function GmailCallbackPage() {
       </div>
     </div>
   );
-} 
+}

@@ -302,6 +302,7 @@ serve(async (req) => {
           body: separateGreetingLine(outcome.content, false),
           signature: resolveColdEmailSignature(null, "the OutshipAi team"),
           senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+          ctaLink: SITE,
         });
       emails.push({
         angle: angle.label,

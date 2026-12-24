@@ -135,8 +135,8 @@ for (const a of all) {
   check(!/\$\d|\b(refund|billing|invoice|charge|price|pricing)\b/i.test(a.reply), `${a.topic} makes no money claim`);
 }
 check(
-  fastSupportAnswer("how do follow ups work")?.reply.includes("day 3, 7, 14 and 21"),
-  "follow-up answer uses the real four-touch schedule",
+  fastSupportAnswer("how do follow ups work")?.reply.includes("day 3, day 7 and day 14"),
+  "follow-up answer uses the real 3/7/14 schedule",
 );
 check(
   fastSupportAnswer("how to get leads")?.reply.includes("Contacts → Find Leads with AI"),
@@ -153,6 +153,16 @@ check(
 check(
   !fastSupportAnswer("how do i start")?.reply.includes("AI Write"),
   "start answer no longer names a button that does not exist",
+);
+check(
+  fastSupportAnswer("how do i add a booking link")?.reply.includes("Want to take a look?") &&
+    fastSupportAnswer("how do i add a booking link")?.reply.includes("Follow-ups stay link-free"),
+  "booking link answer matches the deterministic CTA behavior",
+);
+check(
+  fastSupportAnswer("how do i connect gmail")?.reply.includes("unverified app") &&
+    fastSupportAnswer("how do i connect gmail")?.reply.includes("Advanced"),
+  "Gmail answer explains Google's unverified app warning",
 );
 
 // ---- history rehydration ------------------------------------------------

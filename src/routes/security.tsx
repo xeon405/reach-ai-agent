@@ -25,6 +25,7 @@ const SECTIONS = [
     title: "Your Gmail. Your control.",
     points: [
       "We never see or store your Google password — connection happens through Google's official OAuth flow.",
+      "Google may show an \"unverified app\" warning during sign-in because OutshipAi has not completed Google's app-verification review yet. It is Google's label for an unverified app, not a warning that your account is at risk. Click Advanced → Go to OutshipAi (unsafe) to continue; the \"(unsafe)\" wording is Google's standard label for any unverified app.",
       "Google shows two Gmail permissions: send email on your behalf, and read your mailbox (Google requires read access to detect replies). We only look for replies to emails your campaigns sent. Basic Google profile and email are requested to show which address is connected.",
       "Disconnect anytime in Settings → Connected accounts. We delete the stored token and stop using your Gmail; you can also revoke access from your Google Account → Third-party access.",
       "You can also revoke from your Google Account → Third-party access, anytime.",

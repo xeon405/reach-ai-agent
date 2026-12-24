@@ -1,8 +1,9 @@
 // Live proof of the first-touch email path, without touching the owner's
 // account, leads, or mailbox.
 //
-// It creates a disposable user + lead that mirror a real Austin agency, calls
-// the DEPLOYED generate-email function (the same prompt the sender now uses),
+// It creates a disposable user + lead that mirror a real US healthcare
+// staffing agency, calls the DEPLOYED generate-email function (the same
+// prompt the sender now uses), checks the deterministic subject + CTA line,
 // prints what came back, then deletes the user and the lead. Nothing is sent.
 //
 //   node scripts/.ops/proof-generate-email.mjs
@@ -13,6 +14,11 @@ const KEY = getEnv("SUPABASE_SERVICE_ROLE_KEY");
 const stamp = Date.now();
 const email = `proof+${stamp}@out-ship.com`;
 const password = `Pf!${stamp}aZ9x`;
+const OFFER = "cold email written and sent from your own Gmail, with short follow-ups";
+const LEAD_COMPANY = "Ally Healthcare Staffing";
+const BOOKING_LINK = "https://cal.com/outshipai/15min";
+const EXPECTED_SUBJECT = `${LEAD_COMPANY} cold outbound`;
+const EXPECTED_CTA = `Want to take a look? ${BOOKING_LINK}`;
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
 
@@ -41,16 +47,18 @@ try {
   });
   const jwt = session.access_token;
 
-  // The profile is created by a trigger on signup; fill it with the owner's
-  // real sender identity so the draft is not written by a blank account.
+  // The profile is created by a trigger on signup; fill it with a real sender
+  // identity + CTA link so the draft is not written by a blank account.
   await call(`/rest/v1/profiles?id=eq.${userId}`, {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({
       name: "OutshipAi",
       company: "OutshipAi",
-      offer: "an AI sales agent that finds leads, writes the email from your Gmail, follows up and books meetings",
+      offer: OFFER,
       email_voice: "Short, plain, no hype. One specific thing about them, one sentence on what we do, one question.",
+      website_url: "https://out-ship.com",
+      booking_link: BOOKING_LINK,
     }),
   });
 
@@ -59,14 +67,14 @@ try {
     headers: { Prefer: "return=representation" },
     body: JSON.stringify({
       user_id: userId,
-      name: "Living Proof Creative",
-      company: "Living Proof Creative",
+      name: LEAD_COMPANY,
+      company: LEAD_COMPANY,
       email: "proof@example.com",
       city: "Austin",
       country: "USA",
-      category: "Creative agency",
-      address: "2501 E 11th St, Austin, TX 78702",
-      website: "https://livingproofcreative.com",
+      category: "Healthcare staffing agency",
+      address: "600 Congress Ave, Austin, TX 78701",
+      website: "https://allyhealthcarestaffing.com",
       status: "new",
     }),
   });
@@ -77,15 +85,22 @@ try {
     headers: { Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       leadId,
-      leadName: "Living Proof Creative",
-      leadCompany: "Living Proof Creative",
+      leadName: "",
+      leadCompany: LEAD_COMPANY,
       leadJobTitle: "",
       yourCompany: "OutshipAi",
-      yourOffer: "an AI sales agent that finds leads, writes the email from your Gmail, follows up and books meetings",
+      yourOffer: OFFER,
     }),
   });
   const data = await out.json();
   if (!out.ok || data.error) throw new Error(`generate-email -> HTTP ${out.status}: ${JSON.stringify(data).slice(0, 300)}`);
+
+  const body = String(data.content ?? "");
+  const checks = [
+    ["subject is deterministic <Company> cold outbound", data.subject === EXPECTED_SUBJECT, `got ${JSON.stringify(data.subject)}`],
+    ["CTA line has the booking link", body.includes(EXPECTED_CTA), "expected deterministic CTA line"],
+    ["opt-out line is the plain-text reply opt-out", body.includes('Reply "no" if you\'d rather not hear from me.'), "missing plain-text opt-out"],
+  ];
 
   console.log(`\nfallback_used: ${data.fallback_used}`);
   console.log(`subject: ${data.subject}`);
@@ -95,6 +110,10 @@ try {
   for (const b of data.blocked ?? []) console.log(`removed: ${JSON.stringify(b.sentence)} — ${b.reason}`);
   if (!(data.blocked ?? []).length) console.log("removed: nothing");
   console.log(`\nfacts: ${(data.facts ?? []).length} · claims: ${(data.claims ?? []).length}`);
+  for (const [label, ok, detail] of checks) {
+    console.log(`proof ${ok ? "ok  " : "FAIL"} — ${label}${ok ? "" : ` (${detail})`}`);
+  }
+  if (checks.some(([, ok]) => !ok)) throw new Error("live proof expectations failed");
 } finally {
   if (leadId) await call(`/rest/v1/leads?id=eq.${leadId}`, { method: "DELETE", headers: { Prefer: "return=minimal" } }).catch(() => {});
   if (userId) await call(`/auth/v1/admin/users/${userId}`, { method: "DELETE" }).catch(() => {});

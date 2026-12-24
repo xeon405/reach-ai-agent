@@ -90,9 +90,10 @@ export function ensureBillingFacts(reply: string, topics: readonly string[], ara
   const hasOneTime = arabic
     ? /مرة\s+واحدة|دفعة\s+واحدة/.test(reply)
     : /one[\s\u2010-\u2015-]*time|no auto[\s-]?renew|never auto[\s-]?renew/i.test(reply);
-  const hasOpen = arabic
+  const hasOpen = (arabic
     ? /مفتوح|متاح|يمكنك الدفع|اشتر/
-    : /checkout is (open|live)|you can (pay|buy|upgrade) (now|from)|buy buttons? (are|is) (visible|shown)|pay \$?\d|card or paypal/i.test(reply);
+    : /checkout is (open|live)|you can (pay|buy|upgrade) (now|from)|buy buttons? (are|is) (visible|shown)|pay \$?\d|card or paypal/i
+  ).test(reply);
   const missing: string[] = [];
   if (!hasOneTime) {
     missing.push(arabic
@@ -114,7 +115,7 @@ function supportTopicDirective(topic: string): string {
     SOCIAL: "## TOPIC: SOCIAL PLEASANTRY — The user just greeted, thanked, or complimented. Reply briefly and warmly (1-2 sentences). If it is a compliment about the product/website, thank them sincerely. Then invite or continue a real OutshipAi topic. NO off-topic boundary speech needed — this is fine as-is.",
     OVERVIEW: "## TOPIC: PRODUCT OVERVIEW — The user asked what OutshipAi is/does. Answer DIRECTLY with the full product pitch from the manual: AI-powered cold-email agent that uses Lead Finder from Google Maps (the email each business publishes) or your own contacts, writes personalized cold emails, sends them from the user's OWN Gmail within safe daily limits, runs three follow-ups by default on day 3, day 7 and day 14, and classifies incoming replies. Website is https://out-ship.com. Be concrete and confident; do not ask what they meant. Do not claim it finds named decision-makers — the finder returns businesses, and keeps a person's name only when the website publishes one.",
     IDENTITY: "## TOPIC: WEBSITE & IDENTITY — The user asked about the website, the company, your identity, or who built this. This is ON-TOPIC: answer directly and confidently. The site is https://out-ship.com, you are the OutshipAi Guide, and OutshipAi is built by a small team focused on making cold outreach simple for small businesses — point to outshipai@gmail.com for anything deeper about the team or company. Give a real name/story only if genuinely known; otherwise keep it warm and honest. Never invent anything beyond that.",
-    GMAIL: "## TOPIC: GMAIL SETUP — The user asked about connecting/disconnecting Gmail or OAuth. This is ON-TOPIC: answer DIRECTLY with the real steps (Settings → Connect Gmail via Google OAuth; tokens encrypted; revoke anytime from Google Account). Do not deflect.",
+    GMAIL: "## TOPIC: GMAIL SETUP — The user asked about connecting/disconnecting Gmail or OAuth. This is ON-TOPIC: answer DIRECTLY with the real steps (Settings → Connect Gmail via Google OAuth; tokens encrypted; revoke anytime from Google Account). If they mention an \"unverified app\" warning, explain it is Google's label for an app that has not completed Google's app-verification review yet — not a sign of account risk — and give the steps: Advanced → Go to OutshipAi (unsafe), then approve send email and read mailbox to find replies; never your password. Do not deflect.",
     LEAD_FINDING: "## TOPIC: LEAD FINDING — The user asked how to find/get/save leads. This is ON-TOPIC: answer DIRECTLY with the real steps (Contacts → Find Leads with AI → niche + country → Find Leads → select businesses → Add to Campaign; only email addresses marked verified). Be accurate about the limit: the finder returns businesses plus the address each business publishes on its own website. It is not a people database. Named addresses (sarah.chen@…) are used with the person's name; shared inboxes (info@, hello@, contact@, sales@) are marked and skipped at send time. If the user needs named decision-makers at scale, say plainly that this needs their own list, LinkedIn, or a people-data provider, which we do not bundle. Never deflect to generic advice.",
     PERSONAL_DATA: `## TOPIC: PERSONAL CONTACT DATA — THE USER IS ASKING FOR PRIVATE PEOPLE'S CONTACT DETAILS (parents, students, residents, patients, individuals, consumers). This is a HARD CAPABILITY BOUNDARY. Obey exactly:
 1. Answer NO in the first sentence. Never bury the refusal.

@@ -216,6 +216,33 @@ const byKind = (k) => facts.find((f) => f.kind === k);
   check(out.content.startsWith("Hi Bright Smile Dental team,"), "the canonical greeting is applied");
 }
 
+// ── links are owned by the sending layer, never the model ─────────────────
+{
+  const out = guardDraft(
+    JSON.stringify({
+      draft: [
+        "Hi Sam,",
+        "",
+        "Credentialing slows every placement.",
+        "",
+        "We write and send the cold email from your Gmail.",
+        "",
+        "Want to take a look? https://evil.example",
+      ].join("\n"),
+      claims: [],
+    }),
+    facts,
+    {
+      lenient: true,
+      anchors: ["Bright Smile Dental", "Leeds"],
+      greeting: "Hi Bright Smile Dental team,",
+    },
+  );
+  check(!/evil\.example/.test(out.content), "a model-written URL sentence is removed");
+  check(out.blocked.some((b) => /link or URL/i.test(b.reason)), "the link block is reported");
+  check(/Credentialing slows/.test(out.content), "the rest of the email survives");
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log("FAILURES:\n  - " + failures.join("\n  - "));

@@ -210,7 +210,7 @@ function SettingsPage() {
   }, []);
 
   function connectGmail() {
-    window.location.href = buildGmailAuthUrl();
+    window.location.href = buildGmailAuthUrl({ returnTo: "/settings" });
   }
 
   async function disconnectGmail() {
@@ -434,12 +434,15 @@ function SettingsPage() {
         </div>
         {!gmail && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Google will show an "unverified app" warning — that is normal for a new app and
-            does not affect your security. Click{" "}
+            Google shows an "unverified app" warning because OutshipAi has not completed Google's
+            app-verification review yet. It does not mean your account is at risk — you sign in on
+            Google's own page and OutshipAi never sees your password. To continue, click{" "}
             <span className="font-medium text-foreground">Advanced</span>, then{" "}
-            <span className="font-medium text-foreground">Go to OutshipAi (unsafe)</span> to
-            continue. We only ask for permission to send emails as you and to read replies to
-            those emails.
+            <span className="font-medium text-foreground">Go to OutshipAi (unsafe)</span> (Google
+            uses "(unsafe)" for every unverified app). Google asks for two permissions: send email
+            on your behalf, and read your mailbox to find replies to your outreach (Google requires
+            read access to detect replies). You can disconnect anytime here or revoke access in
+            your Google Account.
           </p>
         )}
       </Section>
@@ -463,7 +466,9 @@ function SettingsPage() {
             onChange={(e) => setBooking(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            When set, your booking link is saved to your profile for sharing with interested replies. Cold emails themselves stay link-free.
+            When set, this goes out as the plain-text link on the "Want to take a look?" line at
+            the end of each first-touch email and six-month re-touch. If blank, your website URL
+            is used there instead. Follow-ups stay link-free.
           </p>
           <Label htmlFor="websiteUrl">Your website or app (optional)</Label>
           <Input
@@ -473,8 +478,10 @@ function SettingsPage() {
             onChange={(e) => setWebsiteUrl(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            Used as background when drafting replies for you. With Autopilot replies switched on for
-            a campaign, the AI answers simple questions from it and points people to your site.
+            Used as background when the AI drafts replies for you to review. With Autopilot replies
+            switched on for a campaign, the AI answers simple questions from it and points people
+            to your site. If you don't set a booking link, this URL is also the plain-text CTA link
+            in first-touch and six-month re-touch emails.
           </p>
           <Label htmlFor="signature" className="pt-2">Email signature (optional)</Label>
           <textarea
@@ -486,7 +493,7 @@ function SettingsPage() {
             className="w-full rounded-md border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
           />
           <p className="text-xs text-muted-foreground">
-            Appended at the end of every first email your agent sends. Follow-ups keep their own short footer.
+            Appended at the end of every email your agent sends, including follow-ups.
           </p>
         </div>
         <div className="rounded-xl border border-border bg-background/40 p-4">

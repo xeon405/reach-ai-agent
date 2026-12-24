@@ -9,8 +9,52 @@
 export const DEFAULT_OFFER =
   "cold email written and sent from your own Gmail, with short follow-ups";
 
+// ---- CTA link -------------------------------------------------------------
+// The model never writes a link. The sending layer appends one deterministic
+// CTA line: a short question plus the owner's booking link (preferred) or
+// website URL. Follow-ups stay link-free.
+
+/** Validate and normalise a user-supplied booking/website URL. Accepts an
+ *  ordinary public http(s) address (adding https:// when the scheme is
+ *  omitted) and rejects anything else, including credentials or spaces. */
+export function normalizeCtaLink(raw: unknown): string {
+  let s = String(raw ?? "").trim();
+  if (!s) return "";
+  s = s.replace(/^[<("'“”‘’]+|[>)"'“”‘’]+$/g, "").replace(/[.,;]+$/g, "").trim();
+  if (!s || s.length > 300 || /\s/.test(s)) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) {
+    if (!/^[\w-]+(?:\.[\w-]+)+(?:[/?#]|$)/i.test(s)) return "";
+    s = `https://${s}`;
+  }
+  try {
+    const u = new URL(s);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    if (!u.hostname || !u.hostname.includes(".")) return "";
+    if (u.username || u.password) return "";
+    return s;
+  } catch {
+    return "";
+  }
+}
+
+/** Booking link takes priority over website URL; first valid one wins. */
+export function selectCtaLink(profile: Record<string, unknown> | null | undefined): string {
+  if (!profile) return "";
+  return normalizeCtaLink(profile.booking_link) || normalizeCtaLink(profile.website_url) || "";
+}
+
+/** The deterministic CTA line: plain question + link when one is set. */
+export function coldCtaLine(link: unknown, arabic = false): string {
+  const url = normalizeCtaLink(link);
+  const question = arabic ? "هل ترغب في إلقاء نظرة؟" : "Want to take a look?";
+  return url ? `${question} ${url}` : question;
+}
+
 export const COLD_SUBJECT_MIN_WORDS = 2;
 export const COLD_SUBJECT_MAX_WORDS = 4;
+export const COLD_SUBJECT_MAX_CHARS = 80;
+export const COLD_OUTBOUND_SUFFIX_EN = "cold outbound";
+export const COLD_OUTBOUND_SUFFIX_AR = "تواصل بارد";
 
 export const DEFAULT_EN_SUBJECT_IDEAS = [
   "cold email followups",
@@ -68,15 +112,168 @@ export function stripSubjectPrefix(subject: string): string {
     .trim();
 }
 
+/** Placeholder values that are not a real company name to personalise with. */
+const GENERIC_COMPANY = new Set([
+  "your company",
+  "your business",
+  "your service",
+  "your services",
+  "our company",
+  "our service",
+  "our services",
+  "the business",
+  "the company",
+  "the team",
+  "there",
+  "unknown",
+  "n/a",
+  "na",
+  "none",
+  "null",
+  "company",
+  "business",
+  "client",
+  "customer",
+  "prospect",
+  "lead",
+  "employer",
+]);
+
+/** Clean a lead company name for the deterministic subject prefix. Returns ""
+ *  for blank/placeholder values, URLs, emails or control characters, so a
+ *  bogus "your company cold outbound" subject can never be produced. */
+export function subjectCompanyName(company: unknown): string {
+  let s = String(company ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/[.,;:!?]+$/g, "")
+    .trim();
+  if (!s || s.length < 2) return "";
+  if (GENERIC_COMPANY.has(s.toLowerCase())) return "";
+  if (/[@<>]|https?:\/\/|www\./i.test(s)) return "";
+  if (/^(?:re|fwd|fw)\s*:/i.test(s)) return "";
+  if (!/^[\p{L}\p{M}\p{N}]/u.test(s)) return "";
+  if (!/^[\p{L}\p{M}\p{N}\s&'’.,()\-]+$/u.test(s)) return "";
+  // Keep a long legal name readable inside the 80-char subject limit.
+  if (s.length > 48) s = s.slice(0, 48).trimEnd().replace(/[.,;:!?&'’.\-()]+$/g, "").trim();
+  return /[\p{L}]{2,}/u.test(s) ? s : "";
+}
+
+function personalizedPrefix(raw: string, arabic: boolean): string | null {
+  if (arabic) {
+    const m = raw.match(new RegExp(`^(.+?)\\s+${escapeRe(COLD_OUTBOUND_SUFFIX_AR)}$`, "u"));
+    return m ? m[1].trim() : null;
+  }
+  const m = raw.match(/^(.+?)\s+cold outbound$/i);
+  return m ? m[1].trim() : null;
+}
+
+function isPersonalizedColdSubject(raw: string, arabic: boolean): boolean {
+  const prefix = personalizedPrefix(raw, arabic);
+  if (!prefix || raw.length > COLD_SUBJECT_MAX_CHARS) return false;
+  const suffix = arabic ? COLD_OUTBOUND_SUFFIX_AR : COLD_OUTBOUND_SUFFIX_EN;
+  if (!raw.endsWith(` ${suffix}`)) return false;
+  if (/(.)\1{3,}/.test(raw)) return false;
+  if (/[!?؟$%<>{}]/.test(raw)) return false;
+  // The prefix is the lead's real company name, so real names like "Best Care"
+  // or "Top Stack" stay allowed; only placeholders, URLs and punctuation spam
+  // are rejected. Hype words are banned only in model-written niche subjects.
+  if (GENERIC_COMPANY.has(prefix.toLowerCase())) return false;
+  if (/[@<>]|https?:\/\/|www\./i.test(prefix)) return false;
+  if (/^(?:re|fwd|fw)\s*:/i.test(prefix)) return false;
+  if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s&'’.,()\-]*$/u.test(prefix)) return false;
+  if (!/[\p{L}\p{M}]{2,}/u.test(prefix)) return false;
+  return true;
+}
+
+/** Deterministic personalised first-touch subject: "<Company> cold outbound"
+ *  (Arabic: "<Company> تواصل بارد"). Returns "" when the company is blank or a
+ *  placeholder, so callers fall back to a valid niche subject. */
+export function personalizedColdSubject(company: unknown, arabic = false): string {
+  const clean = subjectCompanyName(company);
+  if (!clean) return "";
+  const subject = arabic ? `${clean} ${COLD_OUTBOUND_SUFFIX_AR}` : `${clean} ${COLD_OUTBOUND_SUFFIX_EN}`;
+  return isColdSubject(subject, arabic) && isPersonalizedColdSubject(subject, arabic) ? subject : "";
+}
+
+/** First-touch subject shared by Preview, Send, fallback and re-touch: the
+ *  personalised "<Company> cold outbound" when the lead has a real company
+ *  name, otherwise a valid curated niche subject. */
+export function firstTouchSubject(
+  company: unknown,
+  opts: {
+    arabic?: boolean;
+    offer?: string;
+    nicheIdeas?: string[];
+    avoid?: string[];
+    seed?: string;
+  } = {},
+): string {
+  return resolveFirstTouchSubject({
+    company,
+    arabic: opts.arabic,
+    offer: opts.offer,
+    nicheIdeas: opts.nicheIdeas,
+    avoid: opts.avoid,
+    seed: opts.seed,
+  });
+}
+
+/** Resolve the subject every first-touch path sends. A real company name
+ *  always wins with the deterministic "<Company> cold outbound" (Arabic:
+ *  "<Company> تواصل بارد"); otherwise keep a valid model-written niche subject
+ *  or pick a curated one. A model-invented "<Company> cold outbound" is never
+ *  accepted when the lead has no real company name. */
+export function resolveFirstTouchSubject(args: {
+  company?: unknown;
+  aiSubject?: unknown;
+  offer?: string;
+  arabic?: boolean;
+  nicheIdeas?: string[];
+  avoid?: string[];
+  seed?: string;
+}): string {
+  const arabic = Boolean(args.arabic);
+  const companyText = String(args.company ?? "").trim();
+  const avoid = [companyText, ...(args.avoid ?? [])].filter(Boolean);
+  const personalized = personalizedColdSubject(companyText, arabic);
+  if (personalized) return personalized;
+  const raw = stripSubjectPrefix(String(args.aiSubject ?? ""))
+    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const candidate = arabic ? raw : raw.toLowerCase();
+  if (
+    candidate &&
+    isColdSubject(candidate, arabic) &&
+    !personalizedPrefix(candidate, arabic) &&
+    !mentionsAvoidName(candidate, avoid)
+  ) {
+    return candidate;
+  }
+  return normalizeColdSubject("", {
+    arabic,
+    nicheIdeas: args.nicheIdeas ?? [],
+    seed: args.seed ?? `${companyText}|${args.offer ?? ""}`,
+    avoid,
+  });
+}
+
 /** True when `subject` is a valid first-touch subject under the owner's rules:
- *  2-4 plain words, lowercase (Latin), no punctuation, no hype/free/AI. */
+ *  either the deterministic personalised "<Company> cold outbound" (Arabic
+ *  "<Company> تواصل بارد"), or the legacy 2-4 plain lowercase niche words.
+ *  Hype/free/AI/quick-question wording is banned in both forms. */
 export function isColdSubject(subject: unknown, arabic = false): boolean {
   const raw = stripSubjectPrefix(String(subject ?? ""))
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
+    .replace(/\s+/g, " ")
     .trim();
   if (!raw) return false;
-  if (raw.length > 50) return false;
+  if (raw.length > COLD_SUBJECT_MAX_CHARS) return false;
   if (/(.)\1{3,}/.test(raw)) return false;
+  if (isPersonalizedColdSubject(raw, arabic)) return true;
   if (arabic) {
     if (!/[\u0600-\u06FF]/.test(raw)) return false;
     if (ARABIC_SUBJECT_BANNED.test(raw)) return false;
@@ -131,9 +328,20 @@ export function normalizeColdSubject(
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  // Latin subjects are case-normalised before validation; the owner wants
-  // all lowercase, and "Staffing Desk Followups" is a casing slip, not a
-  // reason to discard a fine subject.
+  // Canonicalise the personalised suffix before validation. The company name
+  // keeps its real casing (it is a proper name); the suffix is lowercase Latin
+  // or exact Arabic.
+  const pEn = !arabic ? raw.match(/^(.+?)\s+cold\s+outbound$/i) : null;
+  const pAr = arabic ? raw.match(/^(.+?)\s+تواصل\s+بارد$/) : null;
+  if (pEn || pAr) {
+    const prefix = (pEn ? pEn[1] : pAr![1]).trim();
+    const candidate = arabic
+      ? `${prefix} ${COLD_OUTBOUND_SUFFIX_AR}`
+      : `${prefix} ${COLD_OUTBOUND_SUFFIX_EN}`;
+    if (isColdSubject(candidate, arabic)) return candidate;
+  }
+  // Legacy niche subjects are lowercased before validation; a casing slip
+  // like "Staffing Desk Followups" is not a reason to discard a fine subject.
   const candidate = arabic ? raw : raw.toLowerCase();
   if (isColdSubject(candidate, arabic) && !mentionsAvoidName(candidate, opts.avoid)) {
     return candidate;
@@ -322,12 +530,47 @@ function stripTrailingSignOff(body: string): string {
   return cut === -1 ? body.trim() : lines.slice(0, cut).join("\n").trim();
 }
 
+/** Any URL or bare domain a model might try to write. The sending layer owns
+ *  the single CTA link, so model-written link lines are dropped outright. */
+const LINK_IN_LINE =
+  /(?:https?:\/\/|www\.)|(?<![\w@.-])[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|ai|app|me|dev|xyz|info)(?![\w-])/i;
+
+/** Drop every line carrying a URL/bare domain. The deterministic CTA line is
+ *  added later, after this scrub, so Preview and Send can never show a second
+ *  link or a link the model invented. */
+function dropUrlLines(body: string): string {
+  return body
+    .split("\n")
+    .filter((line) => !LINK_IN_LINE.test(line))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** A model-written closing question ("Want to take a look?") is replaced by
+ *  the deterministic CTA line so the link can be attached in one place. */
+function stripTrailingQuestion(body: string): string {
+  const lines = body.split("\n");
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  if (!lines.length) return body;
+  let start = lines.length - 1;
+  while (start > 0 && lines[start - 1].trim()) start--;
+  const para = lines.slice(start).join("\n").trim();
+  if (!para || /\n/.test(para)) return body;
+  if (!/\?\s*$/.test(para) || para.length > 120) return body;
+  if (para.split(/\s+/).length > 14) return body;
+  return lines.slice(0, start).join("\n").trim();
+}
+
 export function finalizeColdEmailBody(args: {
   body: string;
   signature?: string;
   arabic?: boolean;
   senderAddress?: string;
   followUp?: boolean;
+  /** Owner's booking link or website URL; appended once as the CTA on
+   *  first-touch emails and re-touches. Ignored on follow-ups (link-free). */
+  ctaLink?: string;
 }): string {
   const arabic = Boolean(args.arabic);
   const optOut = arabic ? OPT_OUT_AR : OPT_OUT_EN;
@@ -341,10 +584,16 @@ export function finalizeColdEmailBody(args: {
     .filter((line) => !ownLines.has(line.trim().toLowerCase()))
     .join("\n")
     .trim();
+  body = dropUrlLines(body);
   body = stripTrailingSignOff(body);
+  if (!args.followUp) {
+    body = stripTrailingQuestion(body);
+    const cta = coldCtaLine(args.ctaLink, arabic);
+    if (cta) body = body ? `${body}\n\n${cta}` : cta;
+  }
   const signature = String(args.signature ?? "").trim();
   const address = String(args.senderAddress ?? "").trim();
-  const parts = [body];
+  const parts = body ? [body] : [];
   if (signature) parts.push(signature);
   const footerLines = [disclosure];
   if (address) footerLines.push(address);
@@ -353,10 +602,16 @@ export function finalizeColdEmailBody(args: {
   return `${parts.join("\n\n")}\n\n${footer}`.trim();
 }
 
-/** Human voice examples for the writer. Structure only, never copy. */
-export const COLD_EMAIL_EXAMPLES = `REFERENCE VOICE EXAMPLES — match the plain, specific tone and exact structure. Write your own words; never copy these. Square brackets are slots for LEAD FACTS; never invent a value. The greeting is replaced automatically with the real one, so keep it on its own line.
+/** Human voice examples for the writer. Structure only, never copy. The
+ *  subject is set by the sending layer to "<Lead company> cold outbound"; the
+ *  CTA line with the owner's link is appended by the sending layer too, so the
+ *  body stops after the pricing sentence. Square brackets are slots for LEAD
+ *  FACTS; never invent a value. The greeting is replaced automatically with
+ *  the real one, so keep it on its own line.
+ */
+export const COLD_EMAIL_EXAMPLES = `REFERENCE VOICE EXAMPLES — match the plain, specific tone and exact structure. Write your own words; never copy these. Square brackets are slots for LEAD FACTS; never invent a value. The greeting is replaced automatically with the real one, so keep it on its own line. The subject is set by the sending layer to "<Lead company> cold outbound"; the CTA line with the owner's link is appended by the sending layer too, so the body stops after the pricing sentence.
 --- Example A
-Subject: staffing desk followups
+Subject: [Lead company] cold outbound
 Body: "Hi [first name],
 [The specific niche pain in one sentence, e.g. Recruiters spend more time chasing clinics than placing nurses.]
 
@@ -364,7 +619,7 @@ We write and send the cold email from your own Gmail and handle the follow-ups. 
 
 If it's useful, I'll send the flat monthly price; no long contract, and no hard feelings either way."
 --- Example B
-Subject: agency new business
+Subject: [Lead company] cold outbound
 Body: "Hi [first name],
 [Agency owners end up doing new business at night because the day belongs to clients.]
 
@@ -372,7 +627,7 @@ We write and send the cold email from your own Gmail and handle the follow-ups. 
 
 If it's useful, I'll send the flat monthly price; no long contract, and no hard feelings either way."
 --- Example C
-Subject: clinic inquiry followups
+Subject: [Lead company] cold outbound
 Body: "Hi [first name],
 [Clinic front desks lose patient inquiries in the gap between the first message and the appointment.]
 

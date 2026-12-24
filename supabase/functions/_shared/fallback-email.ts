@@ -3,11 +3,12 @@
 // output cannot be sent: no verified facts, no parseable draft, or a draft
 // that survived enforcement as a fragment.
 //
-// It follows the same plain, honest structure as the writer prompt: short
-// lowercase subject, greeting, one niche pain sentence, what we do plus the
-// finished free sample, flat monthly price on reply with no number.
-// The plain-text signature/disclosure/opt-out are appended by
-// finalizeColdEmailBody, exactly as they are for an AI-written email.
+// It follows the same plain, honest structure as the writer prompt:
+// personalised subject "<Company> cold outbound" (or a niche subject when the
+// company is missing), greeting, one niche pain sentence, what we do plus the
+// finished free sample, flat monthly price on reply with no number, then stop.
+// finalizeColdEmailBody appends the CTA line with the owner's booking/website
+// link, then the signature/disclosure/opt-out — exactly as for an AI email.
 //
 // Pure TS. No network, no LLM, no ledger.
 // ============================================================
@@ -19,39 +20,41 @@ import {
   FREE_SAMPLE_AR,
   FREE_SAMPLE_EN,
   coldEmailOffer,
-  normalizeColdSubject,
+  firstTouchSubject,
+  resolveFirstTouchSubject,
 } from "./cold-email-style.ts";
 
-/** Deterministic, plain 2-4 word lowercase subject from the niche angles (or a
- *  safe generic set). Never hypes, never includes "free"/"AI"/"quick question",
- *  and never names the company or person. */
+/** Deterministic first-touch subject: personalised "<Company> cold outbound"
+ *  when the lead company is real, otherwise a plain niche subject. Never
+ *  hypes, never includes "free"/"AI"/"quick question". */
 export function pickFallbackSubject(
   offer: string,
   company: string,
   nicheIdeas: string[] = [],
   arabic = false,
 ): string {
-  return normalizeColdSubject("", {
+  return firstTouchSubject(company, {
     arabic,
+    offer,
     nicheIdeas,
     seed: `${company || ""}|${offer || ""}`,
-    avoid: [company],
   });
 }
 
-/** Arabic-curated fallback subject — always Arabic, 2-4 plain words. */
+/** Arabic-curated fallback subject — Arabic personalised when the company is
+ *  known, otherwise 2-4 plain Arabic words. */
 export function arabicFallbackSubject(company: string, nicheIdeas: string[] = []): string {
-  return normalizeColdSubject("", {
+  return firstTouchSubject(company, {
     arabic: true,
     nicheIdeas,
     seed: company || "subject",
-    avoid: [company],
   });
 }
 
-/** Makes any AI-produced subject fit the owner's rules: 2-4 plain lowercase
- *  words, no hype/free/AI/quick-question, no company name; falls back to a
- *  curated niche subject when it can't be salvaged. */
+/** Makes any subject fit the owner's rules: a real lead company always gets
+ *  the deterministic "<Company> cold outbound" (Arabic: "<Company> تواصل
+ *  بارد"); without a company, a valid 2-4 word niche subject is kept or a
+ *  curated one is picked. Hype/free/AI/quick-question wording never survives. */
 export function sanitizeSubject(
   subject: string,
   offer = "our services",
@@ -60,11 +63,14 @@ export function sanitizeSubject(
   nicheIdeas: string[] = [],
   avoidNames: string[] = [],
 ): string {
-  return normalizeColdSubject(subject, {
+  return resolveFirstTouchSubject({
+    company,
+    aiSubject: subject,
+    offer,
     arabic,
     nicheIdeas,
+    avoid: avoidNames,
     seed: `${company || ""}|${offer || ""}`,
-    avoid: [company, ...avoidNames].filter(Boolean),
   });
 }
 
@@ -120,13 +126,17 @@ export function fallbackEmail(args: {
   /** When known, opens with one honest pain angle for the lead's niche. */
   niche?: NicheGuidance | null;
 }): { subject: string; body: string; openerKey: null } {
-  const company = sanitizeForPrompt(args.lead.company ?? args.lead.category ?? "", 120);
+  const rawCompany = String(args.lead.company ?? "").trim();
   const greeting = recipientGreeting(args.lead.name, args.lead.company, Boolean(args.arabic));
   const offer = sanitizeForPrompt(coldEmailOffer(args.offer), 220).replace(/[.\s]+$/, "");
   const ideas = args.niche?.subjectIdeas ?? [];
-  const subject = args.arabic
-    ? arabicFallbackSubject(company, ideas)
-    : pickFallbackSubject(offer, company, ideas);
+  const subject = firstTouchSubject(rawCompany, {
+    arabic: Boolean(args.arabic),
+    offer,
+    nicheIdeas: ideas,
+    seed: `${rawCompany}|${offer}`,
+    avoid: [String(args.lead.name ?? "")].filter(Boolean),
+  });
   const pain = args.arabic
     ? arabicPain(args.niche)
     : sanitizeForPrompt(args.niche?.pains?.[0] ?? "", 240) ||

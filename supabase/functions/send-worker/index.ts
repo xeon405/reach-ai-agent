@@ -38,12 +38,17 @@ import {
 import { fallbackEmail, sanitizeSubject } from "../_shared/fallback-email.ts";
 import { buildColdEmailPrompt, scrubVoiceClaims, toneInstruction } from "../_shared/cold-email-prompt.ts";
 import {
+  COLD_SUBJECT_MAX_CHARS,
   FREE_SAMPLE_AR,
   FREE_SAMPLE_EN,
   coldEmailOffer,
   coldEmailPoints,
   finalizeColdEmailBody,
+  isColdSubject,
+  normalizeColdSubject,
+  personalizedColdSubject,
   resolveColdEmailSignature,
+  selectCtaLink,
   separateGreetingLine,
   shortFollowUpArc,
 } from "../_shared/cold-email-style.ts";
@@ -294,7 +299,7 @@ async function generateEmail(
   senderName: string,
   lead: Record<string, any>,
   userOffer: string,
-  bookingLink = "",
+  _bookingLink = "",
   biContext = "",
   arabic = false,
   avoidHint = "",
@@ -318,6 +323,7 @@ async function generateEmail(
     };
   }
   const leadName = prettifyName(sanitizeForPrompt(lead.name, 80));
+  const realCompany = sanitizeForPrompt(lead.company ?? "", 120);
   const leadCompany = sanitizeForPrompt(lead.company ?? lead.category ?? "your company", 120);
   const leadJobTitle = sanitizeForPrompt(lead.job_title, 80);
   // The angle is normally chosen by hash. Campaign learning can overrule it once
@@ -385,7 +391,7 @@ async function generateEmail(
     const subj = sanitizeSubject(
       parsed.subject || "",
       offerText,
-      leadCompany,
+      realCompany,
       arabic,
       niche?.subjectIdeas ?? [],
       [leadName],
@@ -422,28 +428,23 @@ function localSpamScore(
   const subjLower = subj.toLowerCase();
   const bodyLower = String(body ?? "").toLowerCase();
   if (!opts.followUp) {
-    const words = subj.split(/\s+/).filter(Boolean).length;
-    if (words < 2 || words > 4) {
-      s -= 10;
-      hints.push("Subject must be 2-4 plain lowercase words.");
-    }
-    if (/[A-Z]/.test(subj) && !opts.arabic) {
-      s -= 6;
-      hints.push("Keep the subject all lowercase.");
-    }
     if (/^(?:re|fwd):/i.test(subj)) {
       s -= 15;
       hints.push("Never start a first-touch subject with \"Re:\" or \"Fwd:\".");
     }
-    if (/\b(?:free|ai|quick|question|idea|guarantee|urgent|limited|buy|cheap|best|top|grow|help|reaching)\b/i.test(subj)) {
-      s -= 12;
-      hints.push("Keep hype, free, AI and quick-question wording out of the subject.");
+    if (!isColdSubject(subj, Boolean(opts.arabic))) {
+      s -= 10;
+      hints.push(
+        'Subject must be "<Company> cold outbound" (or Arabic "<Company> تواصل بارد") when the company is known, otherwise 2-4 plain lowercase niche words; no hype, free, AI or quick-question wording.',
+      );
     }
   }
-  const capsWords = subj.match(/\b[A-Z]{4,}\b/g) ?? [];
+  const personalizedSubject = isColdSubject(subj, Boolean(opts.arabic))
+    && (/(?:^|\s)cold outbound$/i.test(subj) || /\sتواصل بارد$/u.test(subj));
+  const capsWords = personalizedSubject ? [] : (subj.match(/\b[A-Z]{4,}\b/g) ?? []);
   if (capsWords.length > 0) { s -= Math.min(20, capsWords.length * 8); hints.push("Do not use ANY all-caps words in the subject."); }
-  if (/!{2,}|\$/.test(subj)) { s -= 12; hints.push("Remove \"!!!\" or \"$\" from the subject."); }
-  if (subj.length > (opts.followUp ? 58 : 50)) { s -= 8; hints.push("Subject must be 2-4 words and under 50 characters."); }
+  if (!personalizedSubject && /!{2,}|\$/.test(subj)) { s -= 12; hints.push("Remove \"!!!\" or \"$\" from the subject."); }
+  if (subj.length > COLD_SUBJECT_MAX_CHARS) { s -= 8; hints.push(`Keep the subject under ${COLD_SUBJECT_MAX_CHARS} characters.`); }
   // The honest free-sample phrase is allowed in the body; every other "free"
   // and the classic spam triggers still count.
   const bodyForTriggers = bodyLower.replace(/free\s+sample(?:\s+sequence)?/g, "sample");
@@ -960,7 +961,7 @@ Deno.serve(async (req) => {
     let variant: string | null = job.variant;
     let attribution: Record<string, string> = (meta.attribution ?? {}) as Record<string, string>;
     let openerSource = String(meta.opener_source ?? "hash");
-    let destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
+    let destLink2 = selectCtaLink(ctx.profile);
     let bodyText: string;
     let toneText = "";
     let voiceText = "";
@@ -1036,20 +1037,27 @@ Deno.serve(async (req) => {
       userId: job.user_id, campaignId: job.campaign_id, leadId: lead.id,
       kind: "gen_email", plan: effectivePlan(ctx.profile), fn: "send-worker", groqChat,
     }, 700);
+    const hasPersonalizedSubject = Boolean(personalizedColdSubject(lead.company, leadLang === "ar"));
     if (variant === "B") {
-      const subs = aiGate.mode === "ai"
-        ? await getAltSubjects(
-            job.campaign_id,
-            String(ctx.profile.offer ?? "our services"),
-            biCtx,
-            aiGate,
-            niche?.subjectIdeas ?? [],
-        )
-        : [];
-      if (subs.length === 0) variant = null;
+      if (hasPersonalizedSubject) {
+        // The deterministic "<Company> cold outbound" subject is never replaced
+        // by a generic A/B subject.
+        variant = null;
+      } else {
+        const subs = aiGate.mode === "ai"
+          ? await getAltSubjects(
+              job.campaign_id,
+              String(ctx.profile.offer ?? "our services"),
+              biCtx,
+              aiGate,
+              niche?.subjectIdeas ?? [],
+          )
+          : [];
+        if (subs.length === 0) variant = null;
+      }
     }
 
-    const destLink = String(ctx.profile.website_url || ctx.profile.booking_link || "");
+    const destLink = selectCtaLink(ctx.profile);
     gen = aiGate.mode === "ai"
       ? await generateEmail(
           String(ctx.profile.name ?? "Best regards"),
@@ -1080,7 +1088,7 @@ Deno.serve(async (req) => {
           blocked: [{ sentence: "", reason: "AI budget is paused, so the fixed template was used" }],
           template: true,
         };
-    if (variant === "B") {
+    if (variant === "B" && !hasPersonalizedSubject) {
       const subs = aiGate.mode === "ai" ? (abCache.get(job.campaign_id)?.subs ?? []) : [];
       if (subs.length > 0) gen.subject = subs[Math.floor(Math.random() * subs.length)];
     }
@@ -1121,7 +1129,7 @@ Deno.serve(async (req) => {
       } catch { /* keep original */ }
     }
 
-    destLink2 = String(ctx.profile.website_url || ctx.profile.booking_link || "");
+    destLink2 = selectCtaLink(ctx.profile);
     const signature = resolveColdEmailSignature(
       ctx.profile.signature,
       ctx.profile.name ?? "OutshipAi",
@@ -1132,6 +1140,7 @@ Deno.serve(async (req) => {
       signature,
       arabic,
       senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+      ctaLink: destLink2,
     });
 
     // Review mode: hold the finished draft instead of sending it. The text is
@@ -1653,7 +1662,7 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           : Math.round(loopDays / 30);
 
         // ── AI GENERATE FOLLOW-UP ──
-        const destLink = String(profile.website_url || profile.booking_link || "");
+        const destLink = selectCtaLink(profile);
         const leadLang = detectLeadLanguage(lead, profile);
         const fuOpenerAngle = pickOpener(`${String(lead.name ?? "there")}-${String(lead.company ?? "")}-step${nextStep}`, {
           hasLeadFacts: Boolean(lead.category && lead.city),
@@ -1760,17 +1769,23 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           arabic,
           senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
           followUp: !isRetouch,
+          ctaLink: isRetouch ? destLink : undefined,
         });
         const offerForSubject = coldEmailOffer(profile.offer);
         const originalSubject = (prevEmails ?? []).find((e) => e.sequence === 1)?.subject;
-        const avoidNames = [String(lead.name ?? ""), String(lead.company ?? "")].filter(Boolean);
-        const followBase = sanitizeSubject(
+        const realCompany = String(lead.company ?? "").trim();
+        // Follow-ups stay in the existing thread: keep the original subject
+        // (including a personalized "<Company> cold outbound") and only add
+        // "Re:". Never let the old company-name avoid rule strip a
+        // personalized subject that the first email legitimately carried.
+        const followBase = normalizeColdSubject(
           originalSubject || gen.subject,
-          offerForSubject,
-          lead.company ?? "your company",
-          arabic,
-          fuNiche?.subjectIdeas ?? [],
-          avoidNames,
+          {
+            arabic,
+            nicheIdeas: fuNiche?.subjectIdeas ?? [],
+            seed: `${realCompany || ""}|${offerForSubject || ""}`,
+            avoid: [String(lead.name ?? "")].filter(Boolean),
+          },
         );
         // A re-touch must not inherit "Re:" — that would thread it onto the
         // email the recipient already ignored. It gets a fresh valid subject.
@@ -1778,10 +1793,10 @@ The body must use \\n between paragraphs.${arabic ? "\n\nLANGUAGE REQUIREMENT �
           ? sanitizeSubject(
               gen.subject,
               offerForSubject,
-              lead.company ?? "your company",
+              realCompany,
               arabic,
               fuNiche?.subjectIdeas ?? [],
-              avoidNames,
+              [String(lead.name ?? "")].filter(Boolean),
             )
           : (/^re:/i.test(followBase.trim()) ? followBase : `Re: ${followBase}`);
         const unsubToken = await signToken(lead.id);

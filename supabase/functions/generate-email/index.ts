@@ -18,6 +18,7 @@ import {
   coldEmailPoints,
   finalizeColdEmailBody,
   resolveColdEmailSignature,
+  selectCtaLink,
   separateGreetingLine,
 } from "../_shared/cold-email-style.ts";
 
@@ -93,7 +94,7 @@ serve(async (req) => {
       .single();
     const senderName = sanitizeForPrompt(prof?.name ?? "", 60);
     const senderSig = sanitizeForPrompt(prof?.signature ?? "", 200);
-    const bookingLink = sanitizeForPrompt(prof?.booking_link ?? "", 300);
+    const ctaLink = selectCtaLink(prof as Record<string, unknown> | null);
 
     // Real, verified lead facts so the writer personalises from data instead of
     // inventing it. Scoped to the caller's own leads: leadId is client-supplied,
@@ -239,14 +240,18 @@ serve(async (req) => {
       signature,
       arabic,
       senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
+      ctaLink,
     });
+    // The subject is set deterministically: a real lead company gets
+    // "<Company> cold outbound" (Arabic: "<Company> تواصل بارد"), otherwise a
+    // valid niche subject. A person's name is never used as the company.
     const subject = sanitizeSubject(
       fallback ? fallback.subject : (parseWriterJson(raw)?.subject ?? ""),
       offerText,
-      leadCompanyForPrompt,
+      leadCompany,
       arabic,
       niche.subjectIdeas,
-      [leadName, leadCompanyForPrompt].filter(Boolean),
+      [leadName, leadCompany].filter(Boolean),
     );
 
     return json({

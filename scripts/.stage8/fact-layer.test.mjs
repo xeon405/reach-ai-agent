@@ -203,6 +203,12 @@ const NOW = "2026-11-08T00:00:00.000Z";
   check(ctaNamed.kept.length === 1 && ctaNamed.blocked.length === 0, "a reply-ask naming the lead survives without a citation");
   const ctaPromise = enforceClaims('Reply "sample" and I\'ll send 5 clinics hiring nurses.', [], []);
   check(ctaPromise.blocked.length === 1, "a reply-ask with a number or promise is blocked");
+
+  const withLink = enforceClaims("See https://evil.example for details.", [], []);
+  check(withLink.kept.length === 0, "a model-written URL is blocked, not sent");
+  check(withLink.blocked.some((b) => /link or URL/i.test(b.reason)), "the link block is reported");
+  const withBareDomain = enforceClaims("Visit www.evil.com for more.", [], []);
+  check(withBareDomain.kept.length === 0, "a model-written bare domain is blocked too");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);
