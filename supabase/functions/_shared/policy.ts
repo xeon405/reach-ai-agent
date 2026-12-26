@@ -46,6 +46,12 @@ export function decide(c: Classification, ctx: PolicyContext): PolicyAction {
     return { action: "SUPPRESS", reason: "unsubscribe_requested" };
   }
 
+  // 1b. Automatic out-of-office / vacation replies are not human replies.
+  // Never burn a turn, hand off, alert for booking or auto-answer them.
+  if (c.intent === "autoresponder") {
+    return { action: "DO_NOTHING", reason: "autoresponder" };
+  }
+
   // 2. Terminal states are immutable.
   if (ctx.unsubscribed || ["unsubscribed", "suppressed"].includes(ctx.lead_status)) {
     return { action: "DO_NOTHING", reason: "lead_suppressed" };
@@ -164,7 +170,7 @@ export function classificationSystemPrompt(): string {
     "- question: asks about product, service, or process\n" +
     "- objection: pushback on price, timing, relevance, or value but NOT a rejection. ALSO treat as objection: annoyed or dismissive messages, repeated questions, pushback against something previously suggested by the sender (e.g. 'why do I need booking when everything is on your website?', 'how is this any different', 'I already told you', 'stop asking me about calls'). These are OBJECTIONS — not plain questions, and not human-only.\n" +
     "- unclear: message is too short or ambiguous to determine intent\n" +
-    "- autoresponder: automated out-of-office or vacation reply\n" +
+    "- autoresponder: automated out-of-office or vacation reply (NOT a human reply; requires_human=false, interested=false, suggested_action=do_nothing)\n" +
     "- other: none of the above\n\n" +
     "=== AI HANDLES EVERYTHING (requires_human=false) ===\n" +
     "You are a competent, warm assistant. The human owner is BUSY and will not read routine email. " +
@@ -199,7 +205,7 @@ const CLASSIFICATION_FEWSHOTS = [
   { reply: "please remove me from your list", thread: "", verdict: { intent: "unsubscribe", confidence: 0.98, interested: false, booking_intent: false, unsubscribe: true, sentiment: "NOT_INTERESTED", requires_human: false, reason: "explicit opt-out request", suggested_action: "suppress" } },
   { reply: "not for us, thanks", thread: "", verdict: { intent: "not_interested", confidence: 0.92, interested: false, booking_intent: false, unsubscribe: false, sentiment: "NOT_INTERESTED", requires_human: false, reason: "polite but clear rejection", suggested_action: "do_nothing" } },
   { reply: "how much does this cost?", thread: "", verdict: { intent: "question", confidence: 0.9, interested: true, booking_intent: false, unsubscribe: false, sentiment: "INTERESTED", requires_human: false, reason: "direct pricing question — answerable", suggested_action: "auto_reply" } },
-  { reply: "I'm out of the office until Monday", thread: "", verdict: { intent: "autoresponder", confidence: 0.95, interested: false, booking_intent: false, unsubscribe: false, sentiment: "NOT_INTERESTED", requires_human: true, reason: "automatic out-of-office reply", suggested_action: "handoff" } },
+  { reply: "I'm out of the office until Monday", thread: "", verdict: { intent: "autoresponder", confidence: 0.95, interested: false, booking_intent: false, unsubscribe: false, sentiment: "MAYBE", requires_human: false, reason: "automatic out-of-office reply", suggested_action: "do_nothing" } },
   { reply: "we already have a tool for this and it's not worth switching", thread: "", verdict: { intent: "objection", confidence: 0.88, interested: false, booking_intent: false, unsubscribe: false, sentiment: "NOT_INTERESTED", requires_human: false, reason: "claims an existing solution — pushback, not a rejection", suggested_action: "auto_reply" } },
   { reply: "ITS COOL REALLY HERE IS CONVERSATION ?", thread: "", verdict: { intent: "unclear", confidence: 0.6, interested: true, booking_intent: false, unsubscribe: false, sentiment: "INTERESTED", requires_human: false, reason: "short, positive and appreciative — engagement, not a risk", suggested_action: "auto_reply" } },
   { reply: "wow this is exactly what I needed", thread: "", verdict: { intent: "interested", confidence: 0.9, interested: true, booking_intent: false, unsubscribe: false, sentiment: "INTERESTED", requires_human: false, reason: "explicit enthusiasm", suggested_action: "auto_reply" } },
@@ -232,21 +238,27 @@ export function parseClassification(rawText: string, fallbackSnippet: string): C
     suggested_action: "continue_conversation",
   };
   if (fallback.unsubscribe) fallback.reason = "explicit opt-out request";
-  // Detect autoresponder from snippet
-  if (/auto.?reply|out of office|away from|on vacation|automatic response/i.test(fallbackSnippet)) {
+  // Detect autoresponder from snippet — automated replies are never a human
+  // handoff. An explicit opt-out still wins (rule 1).
+  if (!fallback.unsubscribe && /auto.?reply|automatic\s+(?:reply|response)|out\s+of\s+(?:the\s+)?office|away\s+from\s+(?:the\s+)?office|on\s+vacation|automatic response|رد\s*(?:تلقائي|آلي)|خارج\s*المكتب/i.test(fallbackSnippet)) {
     fallback.intent = "autoresponder";
     fallback.confidence = 0.95;
-    fallback.requires_human = true;
+    fallback.interested = false;
+    fallback.booking_intent = false;
+    fallback.unsubscribe = false;
+    fallback.sentiment = "MAYBE";
+    fallback.requires_human = false;
+    fallback.suggested_action = "do_nothing";
     fallback.reason = "automatic out-of-office reply";
   }
   // Detect objection from snippet (pushback on the sender's pitch, annoyance, repetitions)
-  if (/not (the )?right time|too expensive|budget|already (have|using)|not (a )?priority|not convinced|skeptical|why should i|why (do|would|should) i (need|want)|how is this (different|better|any different)|already (saw|read|told|seen|offered|asked)|stop (emailing|pitching|asking)|are you (real|serious|human)|this is (annoying|ridiculous|a scam|too much)|i don'?t (need|want) another|why does everyone/i.test(fallbackSnippet)) {
+  if (fallback.intent !== "autoresponder" && /not (the )?right time|too expensive|budget|already (have|using)|not (a )?priority|not convinced|skeptical|why should i|why (do|would|should) i (need|want)|how is this (different|better|any different)|already (saw|read|told|seen|offered|asked)|stop (emailing|pitching|asking)|are you (real|serious|human)|this is (annoying|ridiculous|a scam|too much)|i don'?t (need|want) another|why does everyone/i.test(fallbackSnippet)) {
     fallback.intent = "objection";
     fallback.sentiment = "MAYBE";
     fallback.reason = "pushback on the pitch, not a rejection";
   }
   // Detect unclear (very short messages)
-  if (fallbackSnippet.trim().length < 20 && !fallback.booking_intent && !fallback.unsubscribe) {
+  if (fallback.intent !== "autoresponder" && fallbackSnippet.trim().length < 20 && !fallback.booking_intent && !fallback.unsubscribe) {
     fallback.intent = "unclear";
     fallback.confidence = 0.25;
     fallback.requires_human = true;
@@ -273,10 +285,26 @@ export function parseClassification(rawText: string, fallbackSnippet: string): C
     // Reconciliation: deterministic objection/opt-out signals beat a flaky LLM
     // verdict, so pushback (or "why would I need this") is never misfiled as
     // 'unclear' or 'requires_human'. Human-only topics still force a handoff.
-    if (parsed.unsubscribe || /unsubscribe|opt.?out|remove me|stop emailing/i.test(fallbackSnippet)) {
+    const explicitOptOut =
+      parsed.unsubscribe ||
+      parsed.intent === "unsubscribe" ||
+      /unsubscribe|opt.?out|remove me|stop emailing/i.test(fallbackSnippet);
+    if (explicitOptOut) {
       parsed.intent = "other";
+      parsed.unsubscribe = true;
       parsed.requires_human = false;
       parsed.reason = "explicit opt-out request";
+    } else if (parsed.intent === "autoresponder") {
+      // Automatic out-of-office / vacation replies are not human replies: never
+      // a handoff, never interested, never worth an auto-reply turn.
+      parsed.confidence = Math.max(parsed.confidence, 0.95);
+      parsed.interested = false;
+      parsed.booking_intent = false;
+      parsed.unsubscribe = false;
+      parsed.sentiment = "MAYBE";
+      parsed.requires_human = false;
+      parsed.suggested_action = "do_nothing";
+      parsed.reason = "automatic out-of-office reply";
     } else if (/not (the )?right time|too expensive|budget|already (have|using)|not (a )?priority|not convinced|skeptical|why should i|why (do|would|should) i (need|want)|how is this (different|better|any different)|already (saw|read|told|seen|offered|asked)|stop (emailing|pitching|asking)|are you (real|serious|human)|this is (annoying|ridiculous|a scam|too much)|i don'?t (need|want) another|why does everyone/i.test(fallbackSnippet)) {
       parsed.intent = "objection";
       // Only an explicit demand for MONEY (refund/credit/discount/chargeback) is a

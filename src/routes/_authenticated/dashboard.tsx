@@ -39,6 +39,12 @@ import {
 import { toast } from "sonner";
 import { ReplyTrendChart, TREND_COLORS } from "@/components/dashboard-charts";
 import { buildReplyTrend, trendTotals, type ReplyTrendPoint } from "@/lib/trend";
+import {
+  countContactedLeads,
+  countInterestedLeads,
+  countRepliedLeads,
+  leadReplyRate,
+} from "@/lib/reply-metrics";
 import { SendGate } from "@/components/send-gate";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -79,6 +85,7 @@ type EmailRow = {
   reply_sentiment: string | null;
   follow_up_sent: boolean;
   gmail_message_id: string | null;
+  last_lead_msg_at: string | null;
 };
 
 type CampaignRow = {
@@ -234,7 +241,7 @@ function Dashboard() {
           supabase
             .from("emails_sent")
             .select(
-              "id, user_id, lead_id, campaign_id, sent_at, opened, replied, autoreplied, ai_paused, ai_turns, reply_sentiment, follow_up_sent, gmail_message_id",
+              "id, user_id, lead_id, campaign_id, sent_at, opened, replied, autoreplied, ai_paused, ai_turns, reply_sentiment, follow_up_sent, gmail_message_id, last_lead_msg_at",
             )
             .order("sent_at", { ascending: false })
             .limit(1000),
@@ -355,15 +362,16 @@ function Dashboard() {
     }
     const opens = openedEmails.size;
     const clicks = fTracking.filter((t) => t.event === "click").length;
-    const replies = fEmails.filter((e) => e.replied).length;
-    // One definition of "interested" across the whole page: an email whose
-    // first reply was classified interested. The old count used raw
+    // Replies are distinct LEADS: one human reply is one reply, regardless of
+    // how many follow-ups the sequence sent to that lead. Auto-replies are
+    // never marked replied by the inbox agents.
+    const replies = countRepliedLeads(fEmails);
+    // One definition of "interested" across the whole page: a distinct lead
+    // whose real reply was classified interested. The old count used raw
     // classification rows, which grow with every conversation turn (11 rows for
     // 2 emails), so the KPI and the graph disagreed and the funnel showed more
     // interested replies than emails sent.
-    const positiveReplies = fEmails.filter(
-      (e) => (e.reply_sentiment ?? "").toUpperCase() === "INTERESTED",
-    ).length;
+    const positiveReplies = countInterestedLeads(fEmails);
     const bookingIntents = fCls.filter((c) => c.booking_intent).length;
     const confirmedBookings = fMeetings.filter((m) => m.status === "scheduled").length;
     const bounces = fAudit.filter((a) => a.event === "email.bounced").length;
@@ -395,12 +403,7 @@ function Dashboard() {
     const takeovers = fAudit.filter((a) => a.event === "human.takeover").length;
     const bookingConfirmed = fMeetings.filter((m) => m.status === "scheduled").length;
     const totalHumanActions = handoffs + takeovers + bookingConfirmed;
-    const repliedLeads = new Set(
-      fEmails
-        .filter((e) => e.replied)
-        .map((e) => e.lead_id)
-        .filter(Boolean),
-    ).size;
+    const repliedLeads = countRepliedLeads(fEmails);
     const humanManagedLeads = new Set(
       fAudit
         .filter(
@@ -434,6 +437,7 @@ function Dashboard() {
     ).length;
     const inCampaign = fLeads.filter((l) => !!l.campaign_id).length;
     const sent = fEmails.length;
+    const contactedLeads = countContactedLeads(fEmails);
     const opened = kpis.opens;
     const replied = kpis.replies;
     const interested = kpis.positiveReplies;
@@ -445,8 +449,9 @@ function Dashboard() {
       { label: "In Campaigns", value: inCampaign, pct: pct(inCampaign, found) },
       { label: "Emails Sent", value: sent, pct: pct(sent, found) },
       { label: "Opens", value: opened, pct: pct(opened, sent) },
-      { label: "Replies", value: replied, pct: pct(replied, sent) },
-      { label: "Interested", value: interested, pct: pct(interested, sent) },
+      // Reply/interested stages are per contacted lead (distinct leads emailed).
+      { label: "Replies", value: replied, pct: pct(replied, contactedLeads) },
+      { label: "Interested", value: interested, pct: pct(interested, contactedLeads) },
       { label: "Bookings", value: booking, pct: pct(booking, sent) },
       {
         label: "Human Conversion",
@@ -458,22 +463,24 @@ function Dashboard() {
 
   const emailPerf = useMemo(() => {
     const sent = fEmails.length;
+    const contacted = countContactedLeads(fEmails);
     const opened = fEmails.filter((e) => e.opened).length;
     const clicked = fTracking.filter((t) => t.event === "click").length;
-    const replied = fEmails.filter((e) => e.replied).length;
+    const replied = countRepliedLeads(fEmails);
     const bounced = kpis.bounces;
-    const positive = fEmails.filter(
-      (e) => (e.reply_sentiment ?? "").toUpperCase() === "INTERESTED",
-    ).length;
+    const positive = countInterestedLeads(fEmails);
     const booking = kpis.confirmedBookings;
+    // Per-email rates use emails sent; reply/interested rates use contacted
+    // leads so sequence follow-ups never inflate or dilute a lead's outcome.
     const r = (n: number) => (sent > 0 ? ((n / sent) * 100).toFixed(1) : "0.0");
+    const rl = (n: number) => (contacted > 0 ? ((n / contacted) * 100).toFixed(1) : "0.0");
     return {
       sent,
       openRate: r(opened),
       clickRate: r(clicked),
-      replyRate: r(replied),
+      replyRate: rl(replied),
       bounceRate: r(bounced),
-      positiveRate: r(positive),
+      positiveRate: rl(positive),
       bookingRate: r(booking),
     };
   }, [fEmails, kpis, fTracking]);
@@ -483,18 +490,17 @@ function Dashboard() {
       const cLeads = fLeads.filter((l) => l.campaign_id === c.id).length;
       const cEmails = fEmails.filter((e) => e.campaign_id === c.id);
       const sent = cEmails.length;
+      const contacted = countContactedLeads(cEmails);
       const opens = cEmails.filter((e) => e.opened).length;
-      const replies = cEmails.filter((e) => e.replied).length;
-      const positives = cEmails.filter(
-        (e) => (e.reply_sentiment ?? "").toUpperCase() === "INTERESTED",
-      ).length;
+      const replies = countRepliedLeads(cEmails);
+      const positives = countInterestedLeads(cEmails);
       const bounces = fAudit.filter(
         (a) => a.campaign_id === c.id && a.event === "email.bounced",
       ).length;
       const bookings = fMeetings.filter(
         (m) => m.campaign_id === c.id && m.status === "scheduled",
       ).length;
-      const rr = sent > 0 ? ((replies / sent) * 100).toFixed(1) : "0.0";
+      const rr = contacted > 0 ? ((replies / contacted) * 100).toFixed(1) : "0.0";
       const br = sent > 0 ? ((bookings / sent) * 100).toFixed(1) : "0.0";
       return {
         ...c,
@@ -559,8 +565,7 @@ function Dashboard() {
           ).toLowerCase()}`;
 
   const replyStats = useMemo(() => {
-    const rate = (list: EmailRow[]) =>
-      list.length ? list.filter((e) => e.replied).length / list.length : 0;
+    const rate = (list: EmailRow[]) => leadReplyRate(list);
     const current = rate(fEmails);
     let delta: number | null = null;
     if (dateRange < 3650) {
@@ -780,13 +785,13 @@ function Dashboard() {
           <TrendTotal
             label="Replied"
             value={trendTotalsData.replies}
-            hint={`${share(trendTotalsData.replies, trendTotalsData.sends)}% of sent`}
+            hint={`${share(trendTotalsData.replies, countContactedLeads(fEmails))}% of leads emailed`}
             color={TREND_COLORS.replies}
           />
           <TrendTotal
             label="Interested"
             value={trendTotalsData.interested}
-            hint={`${share(trendTotalsData.interested, trendTotalsData.sends)}% of sent`}
+            hint={`${share(trendTotalsData.interested, countContactedLeads(fEmails))}% of leads emailed`}
             color={TREND_COLORS.interested}
           />
         </div>
@@ -825,9 +830,11 @@ function Dashboard() {
               {replyTrendData.filter((p) => p.sends > 0).length === 1
                 ? "Only one period has sends so far, so there is a single peak. "
                 : ""}
-              Each point counts emails by the day they were sent. Interested means the first reply
-              was classified as interested. Sent is the shaded area, Replied is the dashed blue
-              line, Interested is the solid green line; when the numbers are equal they overlap.
+              Each point counts distinct leads: sends by the day each email went out, replies and
+              interested by the day the human reply actually arrived. Interested means the reply
+              was classified as interested. Auto-replies never count as replies. Sent is the shaded
+              area, Replied is the dashed blue line, Interested is the solid green line; when the
+              numbers are equal they overlap.
             </p>
           </div>
         )}
@@ -934,7 +941,7 @@ function Dashboard() {
                     <div className="space-y-2">
                       {[
                         {
-                          label: "AI-Handled (auto-reply)",
+                          label: "AI Autopilot reply",
                           count: humanConversion.repliedLeads - humanConversion.humanManagedLeads,
                           color: "bg-purple-500",
                         },

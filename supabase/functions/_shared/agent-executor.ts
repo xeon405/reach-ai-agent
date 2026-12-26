@@ -15,6 +15,12 @@ import {
   suggestCampaignNameFromLeads,
   uniqueCampaignName,
 } from "./campaign-name.ts";
+import {
+  countContactedLeads,
+  countInterestedLeads,
+  countRepliedLeads,
+  fetchReplyRows,
+} from "./reply-metrics.ts";
 
 type Db = { from: (t: string) => any };
 
@@ -166,36 +172,43 @@ async function listCampaigns(db: Db, userId: string): Promise<AgentOutcome> {
 async function campaignStats(db: Db, userId: string): Promise<AgentOutcome> {
   // Each count is scoped by user_id; none of these may fall back to global.
   //
-  // "Replies received" counts emails_sent.replied, NOT ai_classifications. The
-  // classifications table only holds rows for sends the AI actually triaged,
-  // so counting it reported a fraction of real replies and looked like data
-  // loss. "Interested" comes from reply_sentiment, the same INTERESTED value
-  // daily-digest treats as hot.
-  const [sent, replies, interested, contacts, active] = await Promise.all([
+  // "Replies received" is a count of distinct LEADS with a real human reply
+  // (emails_sent.replied on the canonical row), NOT ai_classifications and NOT
+  // raw replied rows: follow-ups never multiply one reply. Automatic
+  // out-of-office replies are never marked replied. Reply rate is replied
+  // leads ÷ distinct leads emailed. "Interested" is the same distinct-lead,
+  // INTERESTED definition the dashboard uses.
+  const [sent, replyRows, contacts, active] = await Promise.all([
     db.from("emails_sent").select("id", { count: "exact", head: true }).eq("user_id", userId),
-    db.from("emails_sent").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("replied", true),
-    db.from("emails_sent").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("reply_sentiment", "INTERESTED"),
+    fetchReplyRows(db, { userId }).catch(() => null),
     db.from("leads").select("id", { count: "exact", head: true }).eq("user_id", userId),
     db.from("campaigns").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "active"),
   ]);
+  if (replyRows === null) {
+    return { text: "I could not read your reply totals just now. Try again in a moment." };
+  }
 
   const n = (r: any) => Number(r.count ?? 0);
-  const sentN = n(sent), repliedN = n(replies), interestedN = n(interested);
+  const sentN = n(sent);
+  const contactedN = countContactedLeads(replyRows);
+  const repliedN = countRepliedLeads(replyRows);
+  const interestedN = countInterestedLeads(replyRows);
 
   // The numbers belong in the sentence too. Rows are a summary panel, but the
   // chat itself is what people read, and "Here is where you are:" on its own
   // says nothing at all.
-  const rate = sentN > 0 ? ` (${Math.round((repliedN / sentN) * 100)}%)` : "";
+  const rate = contactedN > 0 ? ` (${Math.round((repliedN / contactedN) * 100)}% of leads emailed)` : "";
   const text = sentN === 0
     ? "Nothing has been sent yet, so there are no numbers to report. Want me to find contacts or draft a campaign first?"
-    : `You have sent ${sentN} email${sentN === 1 ? "" : "s"}, got ${repliedN} repl${repliedN === 1 ? "y" : "ies"}${rate}`
-      + `, and ${interestedN} of those replied interested.`
+    : `You have sent ${sentN} email${sentN === 1 ? "" : "s"} to ${contactedN} lead${contactedN === 1 ? "" : "s"}, got ${repliedN} repl${repliedN === 1 ? "y" : "ies"}${rate}`
+      + `, and ${interestedN} replied interested.`
       + ` ${n(contacts)} contact${n(contacts) === 1 ? "" : "s"} saved, ${n(active)} campaign${n(active) === 1 ? "" : "s"} sending.`;
 
   return {
     text,
     rows: [
       { label: "Emails sent", value: String(sentN) },
+      { label: "Leads emailed", value: String(contactedN) },
       { label: "Replies received", value: String(repliedN) },
       { label: "Interested", value: String(interestedN) },
       { label: "Contacts saved", value: String(n(contacts)) },
@@ -730,15 +743,21 @@ async function suggestTargeting(db: Db, userId: string, req: AgentRequest): Prom
   const titles = tally((r) => r.job_title);
 
   // Which segments actually get replies? Only meaningful if we have sent.
-  const { data: sent } = await db
-    .from("emails_sent")
-    .select("lead_id, replied")
-    .eq("user_id", userId)
-    .eq("replied", true)
-    .limit(1000);
-  const repliedLeadIds = new Set((sent ?? []).map((r: any) => r.lead_id).filter(Boolean));
+  // Distinct leads with a real human reply; auto-replies never count.
+  let repliedLeadIds = new Set<string>();
+  try {
+    const repliedRows = await fetchReplyRows(db, { userId, repliedOnly: true });
+    repliedLeadIds = new Set(
+      repliedRows
+        .map((r) => r.lead_id)
+        .filter((id) => id != null && String(id).length > 0)
+        .map((id) => String(id)),
+    );
+  } catch {
+    repliedLeadIds = new Set();
+  }
   const hotCategories = tally(
-    (r) => (repliedLeadIds.has(r.id) ? r.category : null),
+    (r) => (r.id != null && repliedLeadIds.has(String(r.id)) ? r.category : null),
   ).filter(([, n]) => n > 0);
 
   // Prefer a segment that has produced replies; fall back to raw volume.

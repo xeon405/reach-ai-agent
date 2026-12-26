@@ -38,6 +38,14 @@ import {
 } from "../_shared/intelligence-reads.ts";
 import { pickReplyStyle, replyStyleByKey, type ReplyStyle } from "../_shared/reply-styles.ts";
 import { isPlainOptOutReply } from "../_shared/opt-out.ts";
+import {
+  autoresponderClassification,
+  classificationColumns,
+  detectAutoresponder,
+  isDuplicateKeyError,
+  normalizeClassification,
+  pickAttributionRow,
+} from "../_shared/reply-attribution.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -498,6 +506,7 @@ Deno.serve(async (req) => {
   } catch { /* marker is best-effort; the inbox scan is authoritative */ }
 
   let repliesFound = 0;
+  let autoresponders = 0;
   let unsubscribes = 0;
   let bookings = 0;
   let aiRepliesSent = 0;
@@ -511,7 +520,7 @@ Deno.serve(async (req) => {
     try {
       const { data: openEmails } = await supabase
         .from("emails_sent")
-        .select("id, user_id, campaign_id, sent_at, replied, ai_turns, lead:leads(id, email, unsubscribed, status, conv_mode, lifecycle, name, company, job_title, country)")
+        .select("id, lead_id, user_id, campaign_id, sent_at, replied, ai_turns, lead:leads(id, email, unsubscribed, status, conv_mode, lifecycle, name, company, job_title, country)")
         .eq("replied", false)
         .order("sent_at", { ascending: false })
         .limit(60);
@@ -571,13 +580,20 @@ Deno.serve(async (req) => {
       }
 
       // ---- First-reply processing ---------------------------------------
+      const scannedLeads = new Set<string>();
       for (const email of openEmails ?? []) {
         try {
           const profile = profileMap[email.user_id];
           const lead = Array.isArray(email.lead) ? email.lead[0] : email.lead;
           const rt = scanTokens[email.user_id];
+          const leadKey = email.lead_id ?? lead?.id ?? "";
+          if (leadKey && scannedLeads.has(leadKey)) continue;
+          if (leadKey) scannedLeads.add(leadKey);
           if (!profile || !rt || !lead?.email || lead.unsubscribed || ["UNSUBSCRIBED", "BOUNCED", "SUPPRESSED"].includes(lead.status ?? "")) continue;
           if ((lead.lifecycle ?? "") && ["UNSUBSCRIBED", "BOUNCED", "SUPPRESSED", "HUMAN_TAKEOVER"].includes(lead.lifecycle)) continue;
+          // First reply already handled on the canonical row; later turns
+          // belong to the conversation-mode phase.
+          if (lead.status === "replied" || ["REPLIED", "INTERESTED", "BOOKING", "CUSTOMER"].includes(lead.lifecycle ?? "")) continue;
 
           const tok = await getAccessToken(supabase, email.user_id);
           if (!tok) continue;
@@ -593,96 +609,169 @@ Deno.serve(async (req) => {
           if (!searchRes.ok) continue;
           const hits = ((await searchRes.json()).messages ?? []) as Array<{ id: string; threadId?: string }>;
           if (hits.length === 0) continue;
+          const gmailMessageId = hits[0].id;
 
-          repliesFound++;
-          await supabase.from("emails_sent").update({ replied: true }).eq("id", email.id);
-          const newLifecycle = nextLifecycle(lead.lifecycle ?? "CONTACTED", "email.replied");
-          await supabase.from("leads").update({ status: "replied", lifecycle: newLifecycle }).eq("id", lead.id);
-          await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "email.replied", payload: { email_row: email.id } });
+          // Global dedupe: one Gmail message_id = one classification/reply event.
+          // Never mark, alert or audit a message that was already processed.
+          const { data: alreadyClassified } = await supabase
+            .from("ai_classifications")
+            .select("id")
+            .eq("user_id", email.user_id)
+            .eq("message_id", gmailMessageId)
+            .maybeSingle();
+          if (alreadyClassified) continue;
 
-          // Pull full message
+          // Pull the full message first: attribution needs internalDate and
+          // OOO detection needs headers + subject + body before any write.
           let replySubject = "";
           let fullReplyText = "";
           let snippet = "";
           let threadId: string | null = null;
+          let msgHeaders: Array<{ name?: string; value?: string }> = [];
+          let msgDateMs = Date.now();
           try {
             const fullRes = await fetch(
-              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${hits[0].id}?format=full`,
+              `https://gmail.googleapis.com/gmail/v1/users/me/messages/${gmailMessageId}?format=full`,
               { headers: { Authorization: `Bearer ${tok.accessToken}` } }
             );
-            if (fullRes.ok) {
-              const fullData = await fullRes.json();
-              threadId = fullData?.threadId ?? null;
-              replySubject = (fullData?.payload?.headers ?? []).find((h: { name: string }) => h.name === "Subject")?.value ?? "";
-              snippet = fullData?.snippet ?? "";
-              fullReplyText = stripQuoted(extractGmailBody(fullData?.payload)).slice(0, 900);
-            }
-          } catch (_e) { /* fall back to empty */ }
+            if (!fullRes.ok) continue;
+            const fullData = await fullRes.json();
+            threadId = (fullData as { threadId?: string } | null)?.threadId ?? null;
+            msgHeaders = (fullData?.payload?.headers ?? []) as Array<{ name?: string; value?: string }>;
+            replySubject = msgHeaders.find((h) => String(h.name ?? "").toLowerCase() === "subject")?.value ?? "";
+            snippet = (fullData as { snippet?: string } | null)?.snippet ?? "";
+            fullReplyText = stripQuoted(extractGmailBody(fullData?.payload)).slice(0, 900);
+            const parsedDate = Number((fullData as { internalDate?: string } | null)?.internalDate ?? 0);
+            if (Number.isFinite(parsedDate) && parsedDate > 0) msgDateMs = parsedDate;
+          } catch (_e) { continue; }
 
           // The language of their message drives the reply language (Arabic
           // script, not country) — cold email uses country, replies mirror the
           // person actually writing to us.
           const replyArabic = hasArabicText(fullReplyText, snippet, replySubject);
 
-          // ---- STRUCTURED AI CLASSIFICATION (advice only) ---------------
-          let cls: Classification = parseClassification("", `${replySubject}\n${snippet || fullReplyText}`);
-          if (groqKeys().length > 0 && (replySubject || fullReplyText || snippet)) {
-            try {
-              const threadWindow = await fetchThreadHistory(tok, threadId, lead.email, profile.gmail_email || profile.email, 3);
-              const threadCtx = threadWindow
-                ? `\n\nEarlier in this thread (read this before classifying — a short reply like "yes" or "no" usually answers a question asked earlier):\n${sanitizeForPrompt(threadWindow, 1300)}`
-                : "";
-              const memCtx = await memoryContextFor(supabase, lead.id);
-              const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
-              const raw = await gatedChat(supabase, {
-                userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id,
-                kind: "classify", plan: profile?.plan ?? null, fn: "inbox-agent",
-              }, [
-                { role: "system", content: classificationSystemPrompt() },
-                { role: "user", content: `Subject: ${sanitizeForPrompt(replySubject, 150)}\nMessage: ${sanitizeForPrompt(fullReplyText || snippet, 800)}${threadCtx}${memCtxBlock}` },
-              ], { maxTokens: 320, temperature: 0 });
-              if (raw) cls = parseClassification(raw, `${replySubject}\n${fullReplyText || snippet}`);
-            } catch (ce) {
-              groqFail = String(ce).slice(0, 160);
-            }
-          }
-          // Arabic opt-out and a plain "no" are deterministic stops, not
-          // dependent on model mood. The plain "no" matches only a short
-          // explicit reply (never "No, I'm interested").
-          if (
+          const deterministicOptOut =
             isPlainOptOutReply(fullReplyText || snippet) ||
-            looksLikeArabicOptOut(replySubject, fullReplyText, snippet)
-          ) {
-            cls.unsubscribe = true;
-          }
-          // CONFIDENCE FLOOR: an unreadable reply is NOT automatically a human
-          // problem. The AI is competent enough to answer routine, warm, angry,
-          // pricing, security/privacy and legal-information messages on its own;
-          // low confidence only matters when the reply is SAFE to answer but we
-          // are unsure. Only escalate when the model itself flagged a real
-          // commitment (refund/contract/human-request) — never on ambiguity
-          // alone, otherwise hot leads with short replies go silent for hours.
-          if (!cls.confidence || cls.confidence < cfg.confidence_floor) {
-            if (!cls.requires_human) {
-              // Unsure, but not a real risk: stay on autopilot. Soften a harsh
-              // verdict so the reply writer keeps the tone warm and non-committal
-              // and asks a gentle question instead of asserting facts.
-              if (cls.sentiment === "NOT_INTERESTED") {
-                cls.sentiment = "MAYBE";
-                cls.interested = true;
+            looksLikeArabicOptOut(replySubject, fullReplyText, snippet);
+          const isAutoresponder =
+            !deterministicOptOut &&
+            detectAutoresponder({ headers: msgHeaders, subject: replySubject, body: fullReplyText || snippet });
+
+          // ---- STRUCTURED AI CLASSIFICATION (advice only) ---------------
+          let cls: Classification;
+          if (isAutoresponder) {
+            // Deterministic out-of-office detection: no model call, never a
+            // human reply/handoff.
+            cls = autoresponderClassification();
+          } else {
+            cls = parseClassification("", `${replySubject}\n${snippet || fullReplyText}`);
+            if (groqKeys().length > 0 && (replySubject || fullReplyText || snippet)) {
+              try {
+                const threadWindow = await fetchThreadHistory(tok, threadId, lead.email, profile.gmail_email || profile.email, 3);
+                const threadCtx = threadWindow
+                  ? `\n\nEarlier in this thread (read this before classifying — a short reply like "yes" or "no" usually answers a question asked earlier):\n${sanitizeForPrompt(threadWindow, 1300)}`
+                  : "";
+                const memCtx = await memoryContextFor(supabase, lead.id);
+                const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
+                const raw = await gatedChat(supabase, {
+                  userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id,
+                  kind: "classify", plan: profile?.plan ?? null, fn: "inbox-agent",
+                }, [
+                  { role: "system", content: classificationSystemPrompt() },
+                  { role: "user", content: `Subject: ${sanitizeForPrompt(replySubject, 150)}\nMessage: ${sanitizeForPrompt(fullReplyText || snippet, 800)}${threadCtx}${memCtxBlock}` },
+                ], { maxTokens: 320, temperature: 0 });
+                if (raw) cls = parseClassification(raw, `${replySubject}\n${fullReplyText || snippet}`);
+              } catch (ce) {
+                groqFail = String(ce).slice(0, 160);
+              }
+            }
+            // Arabic opt-out and a plain "no" are deterministic stops, not
+            // dependent on model mood. The plain "no" matches only a short
+            // explicit reply (never "No, I'm interested").
+            if (deterministicOptOut) cls.unsubscribe = true;
+            cls = normalizeClassification(cls, false);
+            // CONFIDENCE FLOOR: an unreadable reply is NOT automatically a human
+            // problem. The AI is competent enough to answer routine, warm, angry,
+            // pricing, security/privacy and legal-information messages on its own;
+            // low confidence only matters when the reply is SAFE to answer but we
+            // are unsure. Only escalate when the model itself flagged a real
+            // commitment (refund/contract/human-request) — never on ambiguity
+            // alone, otherwise hot leads with short replies go silent for hours.
+            if (cls.intent !== "autoresponder" && (!cls.confidence || cls.confidence < cfg.confidence_floor)) {
+              if (!cls.requires_human) {
+                // Unsure, but not a real risk: stay on autopilot. Soften a harsh
+                // verdict so the reply writer keeps the tone warm and non-committal
+                // and asks a gentle question instead of asserting facts.
+                if (cls.sentiment === "NOT_INTERESTED") {
+                  cls.sentiment = "MAYBE";
+                  cls.interested = true;
+                }
               }
             }
           }
+
+          // Insert the classification FIRST (global unique index on
+          // user_id+message_id). Duplicate or failed insert => no writes.
           const { error: clsErr } = await supabase.from("ai_classifications").insert({
-            user_id: email.user_id, lead_id: lead.id, message_id: hits[0].id,
-            intent: cls.intent, confidence: cls.confidence ?? 0.5, interested: cls.interested,
-            booking_intent: cls.booking_intent, unsubscribe: cls.unsubscribe,
-            sentiment: cls.sentiment, requires_human: cls.requires_human,
-            suggested_action: cls.suggested_action, reason: cls.reason, raw: { subject: replySubject.slice(0, 150) },
+            user_id: email.user_id, lead_id: lead.id, message_id: gmailMessageId,
+            ...classificationColumns(cls),
+            raw: { subject: replySubject.slice(0, 150), source: "first_reply" },
           });
-          if (clsErr && String(clsErr.message ?? "").includes("duplicate key")) continue;
-          await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "ai.classified", payload: { intent: cls.intent, sentiment: cls.sentiment, confidence: cls.confidence, source: "first_reply", cfg: cfgAudit(cfg) } });
-          await supabase.from("emails_sent").update({ reply_sentiment: cls.sentiment }).eq("id", email.id);
+          if (clsErr) {
+            if (!isDuplicateKeyError(clsErr)) {
+              console.error("[inbox] first-reply classification failed:", clsErr.message);
+              groqFail = groqFail || String(clsErr.message ?? "").slice(0, 160);
+            }
+            continue;
+          }
+
+          // Canonical outbound row: latest emails_sent row sent at/before the
+          // reply (small clock-skew tolerance), fallback to the scanned row.
+          const { data: leadOutboundRows } = await supabase
+            .from("emails_sent")
+            .select("id, sent_at")
+            .eq("lead_id", lead.id)
+            .order("sent_at", { ascending: false });
+          const target = pickAttributionRow(
+            (leadOutboundRows ?? []) as Array<{ id: string; sent_at: string }>,
+            msgDateMs,
+            { id: email.id, sent_at: email.sent_at },
+          ) ?? { id: email.id, sent_at: email.sent_at };
+          const msgIso = new Date(msgDateMs).toISOString();
+
+          // Out-of-office / vacation: NOT a human reply. Never mark the row
+          // replied, never advance lifecycle, never cancel follow-ups, never
+          // hand off. At most one informational alert, gated on insert success.
+          if (cls.intent === "autoresponder" && !cls.unsubscribe) {
+            autoresponders++;
+            await supabase.from("emails_sent").update({ last_lead_msg_at: msgIso }).eq("id", target.id);
+            await insertAudit(supabase, {
+              user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id,
+              event: "ai.classified",
+              payload: { intent: cls.intent, sentiment: cls.sentiment, confidence: cls.confidence, source: "first_reply_autoresponder", gmail_message_id: gmailMessageId, cfg: cfgAudit(cfg) },
+            });
+            if (profile.notify_replies !== false) {
+              await supabase.from("owner_alerts").insert({
+                user_id: email.user_id, lead_id: lead.id, kind: "review",
+                title: `🤖 Autoresponder detected: ${lead.name ?? lead.email}`,
+                body: (replySubject || fullReplyText || snippet).slice(0, 200),
+                priority: "normal",
+              });
+            }
+            continue;
+          }
+
+          // ---- HUMAN REPLY: canonical row + lead + audits -----------------
+          repliesFound++;
+          await supabase.from("emails_sent").update({
+            replied: true,
+            last_lead_msg_at: msgIso,
+            reply_sentiment: cls.sentiment,
+          }).eq("id", target.id);
+          const newLifecycle = nextLifecycle(lead.lifecycle ?? "CONTACTED", "email.replied");
+          await supabase.from("leads").update({ status: "replied", lifecycle: newLifecycle }).eq("id", lead.id);
+          await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "email.replied", payload: { email_row: target.id, gmail_message_id: gmailMessageId } });
+          await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "ai.classified", payload: { intent: cls.intent, sentiment: cls.sentiment, confidence: cls.confidence, source: "first_reply", gmail_message_id: gmailMessageId, cfg: cfgAudit(cfg) } });
 
           // ---- DURABLE MEMORY: summarize this reply into thread_memory ----
           // Runs before the policy engine so downstream prompt reads of memory
@@ -723,14 +812,14 @@ Deno.serve(async (req) => {
             await supabase.from("leads").update({ lifecycle: nextLifecycle(newLifecycle, "booking.detected") }).eq("id", lead.id);
             await supabase.from("email_threads").upsert({
               user_id: email.user_id, lead_id: lead.id, gmail_thread_id: null,
-              last_message_id: hits[0].id, high_priority: true, updated_at: new Date().toISOString(),
+              last_message_id: gmailMessageId, high_priority: true, updated_at: new Date().toISOString(),
             }, { onConflict: "user_id,lead_id" });
             await supabase.from("owner_alerts").insert({ user_id: email.user_id, lead_id: lead.id, kind: "booking", title: `🔥 HOT: ${lead.name ?? lead.email} wants to book!`, body: `They said: "${(fullReplyText || snippet).slice(0, 150)}"\n${profile.website_url ? "AI answered with your site link — thread stays on autopilot." : "AI stepped back — reply from your Gmail to close."}`, priority: "high" });
             await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "booking.detected", payload: {} });
 
             if (!profile.website_url) {
               // No self-serve destination — park the thread; the human must close.
-              await supabase.from("emails_sent").update({ ai_paused: true }).eq("id", email.id);
+              await supabase.from("emails_sent").update({ ai_paused: true }).eq("id", target.id);
               await supabase.from("leads").update({ conv_mode: "AI_OVERRIDDEN" }).eq("id", lead.id);
             } else {
               // Self-serve funnel: AI answers and points to the owner's site; thread stays alive.
@@ -771,7 +860,7 @@ Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profil
                       last_lead_msg_at: new Date().toISOString(),
                       ai_turns: newTurns,
                       ...(newTurns >= cfg.turn_budget ? { ai_paused: true } : {}),
-                    }).eq("id", email.id);
+                    }).eq("id", target.id);
                     if (newTurns >= cfg.turn_budget) {
                       await supabase.from("leads").update({ conv_mode: "PAUSED" }).eq("id", lead.id);
                       await supabase.from("owner_alerts").insert({ user_id: email.user_id, lead_id: lead.id, kind: "handoff", title: "AI turn budget reached", body: `${cfg.turn_budget} AI turns used — thread paused for human review.`, priority: "high" });
@@ -817,7 +906,7 @@ Write a 3-4 sentence human reply on behalf of ${sanitizeForPrompt(profile.name ?
 Rules: respond to something SPECIFIC they actually said (quote or reference it). If they asked a question, ANSWER it directly using the company knowledge base above when possible — when they ask what we do or how it works, briefly state 1-2 concrete capabilities from the knowledge base in your own words before pointing them onward; never invent pricing or facts. If they ask about PRICE/PRICING/COST: answer with the amount when the knowledge base contains one; if none${hasSite ? ", say the price is on the site / happy to confirm" : ", say you're happy to confirm it with them directly"} — never invent an amount and never leave the question unanswered or defer to a human. If the answer lives on your website${profile.website_url ? ` (${sanitizeForPrompt(profile.website_url, 120)})` : ""}, point them there — but only once, and never repeat a link you already put in your original email above. ${hasSite ? "Do NOT ask them to book a call or meeting — answer fully and stop; if you ask anything, make it a genuine information question, not about booking." : "Politely leave the door open — you may invite one quick call to discuss further only if it's genuinely useful, and never mention booking links."} Never use placeholders like [name]. Sign off as "Best regards". Return only the reply text.${REPLY_CONTINUITY_RULES}${replyArabic ? ARABIC_REPLY_RULE : ""}`,
 }], { maxTokens: 600, temperature: 0.9 });
               draft = rawDraft ?? "";
-              await supabase.from("emails_sent").update({ ai_draft: draft }).eq("id", email.id);
+              await supabase.from("emails_sent").update({ ai_draft: draft }).eq("id", target.id);
               await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "ai.reply_generated", payload: { kind: "first_reply_draft" } });
             } catch (de) {
               groqFail = groqFail || String(de).slice(0, 160);
@@ -834,7 +923,7 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
                   )).catch(() => null);
             if (ids) {
               aiRepliesSent++;
-              await supabase.from("emails_sent").update({ autoreplied: true, ai_draft: draft, gmail_thread_id: ids.threadId, reply_style: replyStyle.key }).eq("id", email.id);
+              await supabase.from("emails_sent").update({ autoreplied: true, ai_draft: draft, gmail_thread_id: ids.threadId, reply_style: replyStyle.key }).eq("id", target.id);
               await supabase.from("leads").update({ lifecycle: nextLifecycle(newLifecycle, "classified.interested") }).eq("id", lead.id);
               await insertAudit(supabase, { user_id: email.user_id, campaign_id: email.campaign_id, lead_id: lead.id, event: "ai.reply_sent", payload: { gmail_message_id: ids.id, ...(styleHint ? { style_hint: styleHint.hint.slice(0, 180) } : {}) }, ...(styleHint ? { decision_id: crypto.randomUUID(), model_version: `campaign_learning/v${styleHint.version}`, strategy_ref: strategyRef(email.campaign_id, styleHint.version) } : {}) });
             }
@@ -921,15 +1010,23 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
     // CONVERSATION MODE — multi-turn threads under policy control
     // =====================================================================
     try {
-      const { data: threads } = await supabase
+      // One row per lead: only the latest outbound row is the canonical thread
+      // state. Older rows must never trigger duplicate alerts, drafts or sends.
+      const { data: threadRows } = await supabase
         .from("emails_sent")
-        .select("id, user_id, campaign_id, subject, sent_at, ai_draft, ai_turns, last_lead_msg_at, last_ai_msg_at, ai_paused, replied, reply_sentiment, lead:leads(id, email, name, company, job_title, country, unsubscribed, status, conv_mode, lifecycle)")
-        .eq("ai_paused", false)
-        .lt("ai_turns", MAX_TURN_BUDGET_CEILING)
+        .select("id, lead_id, user_id, campaign_id, subject, sent_at, ai_draft, ai_turns, last_lead_msg_at, last_ai_msg_at, ai_paused, replied, reply_sentiment, lead:leads(id, email, name, company, job_title, country, unsubscribed, status, conv_mode, lifecycle)")
+        .not("lead_id", "is", null)
         .order("sent_at", { ascending: false })
-        .limit(40);
+        .limit(120);
+      const seenThreadLeads = new Set<string>();
+      const threads = (threadRows ?? []).filter((t) => {
+        const lid = String(t.lead_id ?? (Array.isArray(t.lead) ? t.lead[0]?.id : (t.lead as { id?: string } | null)?.id) ?? "");
+        if (!lid || seenThreadLeads.has(lid)) return false;
+        seenThreadLeads.add(lid);
+        return true;
+      });
 
-      const convUserIds = [...new Set((threads ?? []).map((t) => t.user_id))];
+      const convUserIds = [...new Set(threads.map((t) => t.user_id))];
       const { data: convProfiles } = convUserIds.length
         ? await supabase.from("profiles").select("*").in("id", convUserIds)
         : { data: [] };
@@ -949,6 +1046,9 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           const rt = convTokenMap[t.user_id];
           if (!lead?.email || lead.unsubscribed || !profile || !rt) continue;
           if (["UNSUBSCRIBED", "BOUNCED", "SUPPRESSED", "HUMAN_TAKEOVER"].includes(lead.lifecycle ?? "") || lead.status === "unsubscribed") continue;
+          // Latest row for the lead is paused or already at the hard scan
+          // ceiling → leave this conversation untouched.
+          if (t.ai_paused || (t.ai_turns ?? 0) >= MAX_TURN_BUDGET_CEILING) continue;
 
           const cfg = await configFor(supabase, t.user_id, t.campaign_id ?? null);
           // Turn budget already spent → this thread is deliberately left untouched
@@ -966,6 +1066,17 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           if (!sRes.ok) continue;
           const hits = ((await sRes.json()).messages ?? []) as Array<{ id: string; threadId?: string }>;
           if (hits.length === 0) continue;
+
+          // Global message-id dedupe: a message already classified (or an
+          // earlier turn's canonical event) is never repriced, re-alerted or
+          // re-audited.
+          const { data: alreadyTurnCls } = await supabase
+            .from("ai_classifications")
+            .select("id")
+            .eq("user_id", t.user_id)
+            .eq("message_id", hits[0].id)
+            .maybeSingle();
+          if (alreadyTurnCls) continue;
 
           // Owner manually answered after our last AI turn? Human takes over for good.
           // A takeover may only be triggered by a sent message that is TRULY the
@@ -1018,33 +1129,21 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           if (handledMsgs.has(`${lead.email}:${hits[0].id}`)) continue;
           handledMsgs.add(`${lead.email}:${hits[0].id}`);
 
+          const msgIso = new Date(msgDateMs).toISOString();
           const theirWords = stripQuoted(extractGmailBody(msg.payload)).slice(0, 900);
           if (!theirWords.trim()) {
-            await supabase.from("emails_sent").update({ last_lead_msg_at: new Date(msgDateMs).toISOString() }).eq("id", t.id);
+            await supabase.from("emails_sent").update({ last_lead_msg_at: msgIso }).eq("id", t.id);
             continue;
           }
-          const subj = (msg.payload?.headers ?? []).find((h: { name: string }) => h.name === "Subject")?.value ?? "";
+          const msgHeaders = (msg.payload?.headers ?? []) as Array<{ name?: string; value?: string }>;
+          const subj = msgHeaders.find((h) => String(h.name ?? "").toLowerCase() === "subject")?.value ?? "";
           const replyArabic = hasArabicText(theirWords, subj);
-
-          // ---- LOOP GUARD 1: vacation/autoresponder bots — never spend a turn ----
-          const AUTO_RE = /^(auto(:|matic)?\s*reply|automatic response|out of office|away from (the )?office)/i;
-          if (AUTO_RE.test(subj) || /i am (currently )?(out of (the )?office|on vacation|unavailable until)|this is an auto(matic)?[- ]repl/i.test(theirWords.slice(0, 300))) {
-            await supabase.from("emails_sent").update({ last_lead_msg_at: new Date(msgDateMs).toISOString() }).eq("id", t.id);
-            // Persist autoresponder classification
-            const autoClsInsert = await supabase.from("ai_classifications").insert({
-              user_id: t.user_id, lead_id: lead.id, message_id: hits[0].id,
-              intent: "autoresponder", confidence: 0.95, interested: false,
-              booking_intent: false, unsubscribe: false,
-              sentiment: "NOT_INTERESTED", requires_human: false,
-              reason: "automatic out-of-office / vacation reply",
-              suggested_action: "do_nothing", raw: { subject: subj.slice(0, 150) },
-            });
-            if (!autoClsInsert.error) {
-              await insertAudit(supabase, { user_id: t.user_id, campaign_id: t.campaign_id, lead_id: lead.id, event: "ai.classified", payload: { intent: "autoresponder", source: "loop_guard" } });
-            }
-            await supabase.from("owner_alerts").insert({ user_id: t.user_id, lead_id: lead.id, kind: "review", title: `🤖 Autoresponder detected: ${lead.name ?? lead.email}`, body: subj.slice(0, 120) || theirWords.slice(0, 120), priority: "normal" });
-            continue;
-          }
+          const deterministicOptOut =
+            isPlainOptOutReply(theirWords) ||
+            looksLikeArabicOptOut(subj, theirWords);
+          const isAutoresponder =
+            !deterministicOptOut &&
+            detectAutoresponder({ headers: msgHeaders, subject: subj, body: theirWords });
 
           // ---- LOOP GUARD 2: rolling AI-reply budget per lead (24h) ----
           const { count: aiLast24 } = await supabase.from("audit_events").select("id", { count: "exact", head: true })
@@ -1066,7 +1165,9 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           }
 
           // ---- DURABLE MEMORY (Stage 8): summarize the new window ----
-          if ((hits[0].threadId ?? msg.threadId) && groqKeys().length > 0) {
+          // Auto-replies are not conversation turns: never spend a model call
+          // or store them as thread memory.
+          if (!isAutoresponder && (hits[0].threadId ?? msg.threadId) && groqKeys().length > 0) {
             await summarizeThreadMemory(
               supabase,
               { userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id, plan: profile?.plan ?? null },
@@ -1076,54 +1177,76 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           }
 
           // Structured classification of THIS turn
-          let cls: Classification = parseClassification("", `${subj}\n${theirWords}`);
-          if (groqKeys().length > 0) {
-            try {
-              const threadWindow = await fetchThreadHistory(tok, hits[0].threadId ?? msg.threadId ?? null, lead.email, profile.gmail_email || profile.email, 3);
-              const threadCtx = threadWindow
-                ? `\n\nEarlier in this thread (read this before classifying — a short reply like "yes" or "no" usually answers a question asked earlier):\n${sanitizeForPrompt(threadWindow, 1300)}`
-                : "";
-              const memCtx = await memoryContextFor(supabase, lead.id);
-              const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
-              const raw = await gatedChat(supabase, {
+          let cls: Classification;
+          if (isAutoresponder) {
+            // Deterministic out-of-office detection: never spend an AI turn.
+            cls = autoresponderClassification();
+          } else {
+            cls = parseClassification("", `${subj}\n${theirWords}`);
+            if (groqKeys().length > 0) {
+              try {
+                const threadWindow = await fetchThreadHistory(tok, hits[0].threadId ?? msg.threadId ?? null, lead.email, profile.gmail_email || profile.email, 3);
+                const threadCtx = threadWindow
+                  ? `\n\nEarlier in this thread (read this before classifying — a short reply like "yes" or "no" usually answers a question asked earlier):\n${sanitizeForPrompt(threadWindow, 1300)}`
+                  : "";
+                const memCtx = await memoryContextFor(supabase, lead.id);
+                const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
+                const raw = await gatedChat(supabase, {
                   userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id,
                   kind: "classify", plan: profile?.plan ?? null, fn: "inbox-agent",
                 }, [
                   { role: "system", content: classificationSystemPrompt() },
                   { role: "user", content: `Subject: ${sanitizeForPrompt(subj, 150)}\nMessage: ${sanitizeForPrompt(theirWords, 800)}${threadCtx}${memCtxBlock}` },
                 ], { maxTokens: 320, temperature: 0 });
-              if (raw) cls = parseClassification(raw, `${subj}\n${theirWords}`);
-            } catch (ce) { groqFail = groqFail || String(ce).slice(0, 160); }
-          }
-          // Arabic opt-out and a plain "no" are deterministic stops, not
-          // dependent on model mood.
-          if (
-            isPlainOptOutReply(theirWords) ||
-            looksLikeArabicOptOut(subj, theirWords)
-          ) {
-            cls.unsubscribe = true;
-          }
-          // CONFIDENCE FLOOR: same rule as the first-reply path — an ambiguous
-          // or low-confidence reply is still the AI's job unless the model itself
-          // flagged a genuine commitment. Ambiguity must never park a live thread.
-          if (!cls.confidence || cls.confidence < cfg.confidence_floor) {
-            if (!cls.requires_human) {
-              if (cls.sentiment === "NOT_INTERESTED") {
-                cls.sentiment = "MAYBE";
-                cls.interested = true;
+                if (raw) cls = parseClassification(raw, `${subj}\n${theirWords}`);
+              } catch (ce) { groqFail = groqFail || String(ce).slice(0, 160); }
+            }
+            // Arabic opt-out and a plain "no" are deterministic stops, not
+            // dependent on model mood.
+            if (deterministicOptOut) cls.unsubscribe = true;
+            cls = normalizeClassification(cls, false);
+            // CONFIDENCE FLOOR: same rule as the first-reply path — an ambiguous
+            // or low-confidence reply is still the AI's job unless the model itself
+            // flagged a genuine commitment. Ambiguity must never park a live thread.
+            if (cls.intent !== "autoresponder" && (!cls.confidence || cls.confidence < cfg.confidence_floor)) {
+              if (!cls.requires_human) {
+                if (cls.sentiment === "NOT_INTERESTED") {
+                  cls.sentiment = "MAYBE";
+                  cls.interested = true;
+                }
               }
             }
           }
+
+          // Insert the classification FIRST. Duplicate or failed insert means no
+          // state writes (no pointer advance, alert, audit or AI turn).
           const { error: clsErr } = await supabase.from("ai_classifications").insert({
             user_id: t.user_id, lead_id: lead.id, message_id: hits[0].id,
-            intent: cls.intent, confidence: cls.confidence ?? 0.5, interested: cls.interested,
-            booking_intent: cls.booking_intent, unsubscribe: cls.unsubscribe,
-            sentiment: cls.sentiment, requires_human: cls.requires_human,
-            suggested_action: cls.suggested_action, reason: cls.reason, raw: { subject: subj.slice(0, 150), snip: theirWords.slice(0, 150) },
+            ...classificationColumns(cls),
+            raw: { subject: subj.slice(0, 150), snip: theirWords.slice(0, 150) },
           });
           if (clsErr) {
-            // Duplicate message id → already processed by a previous run; just advance the pointer.
-            await supabase.from("emails_sent").update({ last_lead_msg_at: new Date(msgDateMs).toISOString() }).eq("id", t.id);
+            if (!isDuplicateKeyError(clsErr)) {
+              console.error("[inbox] conversation classification failed:", clsErr.message);
+              groqFail = groqFail || String(clsErr.message ?? "").slice(0, 160);
+            }
+            continue;
+          }
+
+          // Automatic out-of-office reply inside an ongoing thread: non-human.
+          // Never mark replied, advance lifecycle, burn a turn or hand off.
+          // Pointer + one informational alert + one audit, gated on insert.
+          if (cls.intent === "autoresponder" && !cls.unsubscribe) {
+            autoresponders++;
+            await supabase.from("emails_sent").update({ last_lead_msg_at: msgIso }).eq("id", t.id);
+            await insertAudit(supabase, { user_id: t.user_id, campaign_id: t.campaign_id, lead_id: lead.id, event: "ai.classified", payload: { intent: cls.intent, sentiment: cls.sentiment, confidence: cls.confidence, source: "conversation_autoresponder", cfg: cfgAudit(cfg) } });
+            if (profile.notify_replies !== false) {
+              await supabase.from("owner_alerts").insert({
+                user_id: t.user_id, lead_id: lead.id, kind: "review",
+                title: `🤖 Autoresponder detected: ${lead.name ?? lead.email}`,
+                body: (subj || theirWords).slice(0, 200), priority: "normal",
+              });
+            }
             continue;
           }
           await insertAudit(supabase, { user_id: t.user_id, campaign_id: t.campaign_id, lead_id: lead.id, event: "ai.classified", payload: { intent: cls.intent, sentiment: cls.sentiment, source: "conversation_turn", cfg: cfgAudit(cfg) } });
@@ -1352,7 +1475,7 @@ Write a short (2-4 sentence) human reply on behalf of ${sanitizeForPrompt(profil
       console.error("[inbox] conversation mode failed:", cmErr instanceof Error ? cmErr.message : cmErr);
     }
 
-    return json({ ok: true, repliesFound, unsubscribes, bookings, aiRepliesSent, handoffs, groqFail: groqFail || undefined });
+    return json({ ok: true, repliesFound, autoresponders, unsubscribes, bookings, aiRepliesSent, handoffs, groqFail: groqFail || undefined });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 500);
   }

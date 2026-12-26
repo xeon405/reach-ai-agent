@@ -79,6 +79,34 @@ check(buildReplyTrend([], { fromIso: iso(daysAgo(30)), nowIso: iso(now) }).lengt
   check(totals.interested === 1, "one interested, case-insensitive", String(totals.interested));
 }
 
+// ── replies bucket on reply time, once per distinct lead ─────────────────
+{
+  const emailA = {
+    id: "a1", lead_id: "lead-a",
+    sent_at: iso(new Date(2026, 10, 1, 9, 0, 0)),
+    replied: true, reply_sentiment: "INTERESTED",
+    last_lead_msg_at: iso(new Date(2026, 10, 4, 12, 0, 0)),
+  };
+  const emailA2 = { ...emailA, id: "a2", sent_at: iso(new Date(2026, 10, 2, 9, 0, 0)), reply_sentiment: "INTERESTED" };
+  const emailB = {
+    id: "b1", lead_id: "lead-b",
+    sent_at: iso(new Date(2026, 10, 1, 10, 0, 0)),
+    replied: false, reply_sentiment: null,
+  };
+  const points = buildReplyTrend([emailA, emailA2, emailB], {
+    fromIso: iso(new Date(2026, 10, 1, 0, 0, 0)),
+    nowIso: iso(now),
+  });
+  const totals = trendTotals(points);
+  check(totals.sends === 3, "distinct-lead trend still counts all sends", String(totals.sends));
+  check(totals.replies === 1, "one lead's repeated replied rows count one reply", String(totals.replies));
+  check(totals.interested === 1, "one interested lead counts once", String(totals.interested));
+  const nov1 = points.find((p) => p.label === new Date(2026, 10, 1).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  const nov4 = points.find((p) => p.label === new Date(2026, 10, 4).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  check(nov1?.replies === 0 && nov1?.sends === 2, "send day has sends but not the later reply", JSON.stringify(nov1));
+  check(nov4?.replies === 1 && nov4?.interested === 1, "reply is plotted on the day it arrived", JSON.stringify(nov4));
+}
+
 console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   console.log("FAILURES:\n  - " + failures.join("\n  - "));

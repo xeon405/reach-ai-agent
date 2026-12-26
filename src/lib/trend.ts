@@ -8,6 +8,8 @@
 // included. A zero day is a real zero, not a guess.
 // ============================================================
 
+import { replyTimeline } from "./reply-metrics.ts";
+
 export type ReplyTrendPoint = {
   label: string;
   sends: number;
@@ -18,9 +20,12 @@ export type ReplyTrendPoint = {
 export type TrendMode = "day" | "week" | "month";
 
 type TrendEmail = {
+  id?: string | null;
+  lead_id?: string | null;
   sent_at: string;
   replied?: boolean | null;
   reply_sentiment?: string | null;
+  last_lead_msg_at?: string | null;
 };
 
 /** Bucket size follows real history, not just the selected range: a ten-day-old
@@ -81,14 +86,28 @@ export function buildReplyTrend(
     else cursor.setMonth(cursor.getMonth() + 1);
   }
 
+  // Sends are bucketed by when each email went out.
+  const bucketFor = (iso: string) => {
+    const b = bucketOf(iso);
+    let row = buckets.get(b.key);
+    if (!row) {
+      row = { ts: b.ts, label: b.label, sends: 0, replies: 0, interested: 0 };
+      buckets.set(b.key, row);
+    }
+    return row;
+  };
+
   for (const email of emails) {
-    const b = bucketOf(email.sent_at);
-    const row = buckets.get(b.key) ??
-      { ts: b.ts, label: b.label, sends: 0, replies: 0, interested: 0 };
-    row.sends++;
-    if (email.replied) row.replies++;
-    if ((email.reply_sentiment ?? "").toUpperCase() === "INTERESTED") row.interested++;
-    buckets.set(b.key, row);
+    bucketFor(email.sent_at).sends++;
+  }
+
+  // Replies/interested are counted once per distinct lead and bucketed by the
+  // time the human reply arrived (last_lead_msg_at, fallback sent_at), not by
+  // the day the original cold email was sent.
+  for (const reply of replyTimeline(emails)) {
+    const row = bucketFor(reply.replyAt);
+    row.replies++;
+    if (reply.interested) row.interested++;
   }
 
   return [...buckets.values()]

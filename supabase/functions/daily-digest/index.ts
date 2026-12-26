@@ -2,6 +2,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getAccessToken, sendGmailRaw, buildRawEmail } from "../_shared/gmail.ts";
 import { insertAudit } from "../_shared/audit.ts";
 import { APP_BASE_URL } from "../_shared/app-base-url.ts";
+import {
+  countInterestedLeads,
+  countRepliedLeads,
+  fetchReplyRows,
+  isInterestedReply,
+  type ReplyMetricRow,
+} from "../_shared/reply-metrics.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -40,12 +47,7 @@ Deno.serve(async (req) => {
 
     for (const dp of digestProfiles ?? []) {
       try {
-        const { data: sentRows } = await supabase
-          .from("emails_sent")
-          .select("id, lead_id, replied, opened, reply_sentiment, autoreplied, campaign_id")
-          .eq("user_id", dp.id)
-          .gte("sent_at", since)
-          .limit(500);
+        const sentRows = await fetchReplyRows(supabase, { userId: dp.id, sinceIso: since }).catch(() => null);
         if (!sentRows || sentRows.length === 0) continue;
 
         const { count: failed24 } = await supabase.from("send_queue").select("id", { count: "exact", head: true })
@@ -61,37 +63,41 @@ Deno.serve(async (req) => {
         const { count: takeovers24 } = await supabase.from("audit_events").select("id", { count: "exact", head: true })
           .eq("user_id", dp.id).eq("event", "human.takeover").gte("created_at", since);
 
-        const opens = sentRows.filter((r: { opened?: boolean }) => r.opened).length;
-        const replies = sentRows.filter((r: { replied: boolean }) => r.replied);
-        const hot = replies.filter((r: { reply_sentiment?: string }) => r.reply_sentiment === "INTERESTED").length;
-        const hotLead = replies.find((r: { reply_sentiment?: string; lead_id?: string }) => r.reply_sentiment === "INTERESTED" && !!r.lead_id);
+        const opens = sentRows.filter((r) => r.opened).length;
+        // Distinct leads with a real human reply; auto-replies are never
+        // marked replied, so they cannot appear here or as "hot".
+        const replyCount = countRepliedLeads(sentRows);
+        const hot = countInterestedLeads(sentRows);
+        const hotLead = sentRows.find((r) => isInterestedReply(r) && !!r.lead_id);
         const hotLeadEditUrl = hotLead?.lead_id
           ? `${APP_BASE_URL}/lead-edit/${hotLead.lead_id}`
           : `${APP_BASE_URL}/leads`;
-        const aiSent = sentRows.filter((r: { autoreplied?: boolean }) => r.autoreplied).length;
+        const aiSent = sentRows.filter((r) => r.autoreplied).length;
 
-        const perCamp = new Map<string, { s: number; r: number }>();
+        const perCamp = new Map<string, ReplyMetricRow[]>();
         for (const r of sentRows) {
           const k = r.campaign_id ?? "none";
-          const cur = perCamp.get(k) ?? { s: 0, r: 0 };
-          cur.s++; if (r.replied) cur.r++;
-          perCamp.set(k, cur);
+          const list = perCamp.get(k) ?? [];
+          list.push(r);
+          perCamp.set(k, list);
         }
-        const campLines = [...perCamp.entries()].map(([cid, v]) => `   • ${cid.slice(0, 8)}…: ${v.s} sent · ${v.r} replies`).join("\n");
+        const campLines = [...perCamp.entries()]
+          .map(([cid, rows]) => `   • ${cid.slice(0, 8)}…: ${rows.length} sent · ${countRepliedLeads(rows)} replies`)
+          .join("\n");
 
         const self = dp.gmail_email || dp.email;
         if (!self) continue;
         const tok = await getAccessToken(supabase, dp.id);
         if (!tok) continue;
         await sendGmailRaw(tok.accessToken, buildRawEmail(self,
-          `☀️ Your agent's last 24h: ${sentRows.length} sent · ${replies.length} replies · ${hot} hot 🔥`,
+          `☀️ Your agent's last 24h: ${sentRows.length} sent · ${replyCount} replies · ${hot} hot 🔥`,
           `Morning report from your OutshipAi agent:
 
 • Emails sent: ${sentRows.length}
 • Failed/dead queue jobs: ${failed24 ?? 0}
 • Bounces: ${bounced24 ?? 0}
 • Opens: ${opens}
-• Replies: ${replies.length}
+• Replies (distinct leads): ${replyCount}
 • 🔥 Interested: ${hot}
 • Open them now: ${hotLeadEditUrl}
 • 📅 Booking-intent conversations: ${bookings24 ?? 0}
@@ -108,7 +114,7 @@ ${hot > 0 || (bookings24 ?? 0) > 0 || (meetings24 ?? 0) > 0 ? "You have HOT lead
 — OutshipAi Agent`,
           self));
         await supabase.from("profiles").update({ last_digest_date: today }).eq("id", dp.id);
-        await insertAudit(supabase, { user_id: dp.id, event: "digest.sent", payload: { sent: sentRows.length, replies: replies.length, hot, meetings_booked: meetings24 } });
+        await insertAudit(supabase, { user_id: dp.id, event: "digest.sent", payload: { sent: sentRows.length, replies: replyCount, hot, meetings_booked: meetings24 } });
         digestsSent++;
       } catch (digestErr) {
         console.error("[daily-digest] profile failed:", digestErr instanceof Error ? digestErr.message : digestErr);

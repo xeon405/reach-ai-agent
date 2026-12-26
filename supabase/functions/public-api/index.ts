@@ -11,6 +11,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateApiKey } from "../_shared/developer.ts";
+import {
+  countContactedLeads,
+  countInterestedLeads,
+  countRepliedLeads,
+  fetchReplyRows,
+  type ReplyMetricRow,
+} from "../_shared/reply-metrics.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -97,25 +104,26 @@ serve(async (req) => {
         .limit(100);
       if (error) return json({ error: error.message }, 500);
 
-      const withCounts = await Promise.all(
-        (campaigns ?? []).map(async (campaign) => {
-          const [sent, replied, interested] = await Promise.all([
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", campaign.id),
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", campaign.id).eq("replied", true),
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", campaign.id)
-              .ilike("reply_sentiment", "INTERESTED"),
-          ]);
-          return {
-            ...campaign,
-            sent: sent.count ?? 0,
-            replied: replied.count ?? 0,
-            interested: interested.count ?? 0,
-          };
-        }),
-      );
+      // Replies/interested are distinct leads (canonical human replies only);
+      // sent is outbound rows and leads_emailed is distinct leads contacted.
+      const rows = await fetchReplyRows(admin, { userId });
+      const byCampaign = new Map<string, ReplyMetricRow[]>();
+      for (const row of rows) {
+        if (!row.campaign_id) continue;
+        const list = byCampaign.get(row.campaign_id) ?? [];
+        list.push(row);
+        byCampaign.set(row.campaign_id, list);
+      }
+      const withCounts = (campaigns ?? []).map((campaign) => {
+        const campRows = byCampaign.get(campaign.id) ?? [];
+        return {
+          ...campaign,
+          sent: campRows.length,
+          leads_emailed: countContactedLeads(campRows),
+          replied: countRepliedLeads(campRows),
+          interested: countInterestedLeads(campRows),
+        };
+      });
       return json({ data: withCounts });
     }
 
@@ -143,32 +151,35 @@ serve(async (req) => {
       const days = Math.min(3650, Math.max(1, Number(url.searchParams.get("days") ?? 30)));
       const from = new Date(Date.now() - days * 86_400_000).toISOString();
 
-      const base = () =>
-        admin.from("emails_sent").select("id", { count: "exact", head: true })
-          .eq("user_id", userId).gte("sent_at", from);
-
-      const [sent, replied, interested, held, bounced] = await Promise.all([
-        base(),
-        base().eq("replied", true),
-        base().ilike("reply_sentiment", "INTERESTED"),
+      // Distinct leads: one human reply counts once however many follow-ups
+      // were sent; automatic out-of-office replies never count. Rates use
+      // distinct leads emailed as the denominator.
+      const rows = await fetchReplyRows(admin, { userId, sinceIso: from });
+      const sentCount = rows.length;
+      const leadsEmailed = countContactedLeads(rows);
+      const repliedCount = countRepliedLeads(rows);
+      const interestedCount = countInterestedLeads(rows);
+      const [held, bounced] = await Promise.all([
         admin.from("audit_events").select("id", { count: "exact", head: true })
           .eq("user_id", userId).eq("event", "email.held_for_review").gte("created_at", from),
         admin.from("audit_events").select("id", { count: "exact", head: true })
           .eq("user_id", userId).eq("event", "email.bounced").gte("created_at", from),
       ]);
 
-      const sentCount = sent.count ?? 0;
       return json({
         data: {
           days,
           sent: sentCount,
-          replied: replied.count ?? 0,
-          interested: interested.count ?? 0,
+          leads_emailed: leadsEmailed,
+          replied: repliedCount,
+          interested: interestedCount,
           held_for_review: held.count ?? 0,
           bounced: bounced.count ?? 0,
-          reply_rate: sentCount ? Number((((replied.count ?? 0) / sentCount) * 100).toFixed(1)) : 0,
-          interested_rate: sentCount
-            ? Number((((interested.count ?? 0) / sentCount) * 100).toFixed(1))
+          reply_rate: leadsEmailed
+            ? Number(((repliedCount / leadsEmailed) * 100).toFixed(1))
+            : 0,
+          interested_rate: leadsEmailed
+            ? Number(((interestedCount / leadsEmailed) * 100).toFixed(1))
             : 0,
         },
       });
@@ -177,19 +188,31 @@ serve(async (req) => {
     if (req.method === "GET" && route === "replies") {
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") ?? 25)));
       const bucket = url.searchParams.get("bucket") ?? "";
+      // Fetch extra rows then keep one canonical card per lead (defensive for
+      // legacy duplicate replied flags and multi-reply leads).
       let query = admin
         .from("emails_sent")
-        .select("id, lead_id, campaign_id, subject, reply_sentiment, replied, sent_at, leads(name, company, email)")
+        .select("id, lead_id, campaign_id, subject, reply_sentiment, replied, sent_at, last_lead_msg_at, leads(name, company, email)")
         .eq("user_id", userId)
         .eq("replied", true)
+        .order("last_lead_msg_at", { ascending: false, nullsFirst: false })
         .order("sent_at", { ascending: false })
-        .limit(limit);
+        .limit(Math.min(500, Math.max(limit * 4, limit)));
       if (SENTIMENT_BUCKETS[bucket]) {
         query = query.in("reply_sentiment", SENTIMENT_BUCKETS[bucket]);
       }
       const { data, error } = await query;
       if (error) return json({ error: error.message }, 500);
-      return json({ data });
+      const seen = new Set<string>();
+      const unique: typeof data = [];
+      for (const row of data ?? []) {
+        const key = row.lead_id ? `lead:${row.lead_id}` : `email:${row.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(row);
+        if (unique.length >= limit) break;
+      }
+      return json({ data: unique });
     }
 
     if (req.method === "GET" && route === "activity") {

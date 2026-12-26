@@ -120,7 +120,9 @@ export async function foldLeadScores(db: any): Promise<number> {
   const rows = new Map<string, any>();
   for (const e of emails ?? []) {
     const cur = rows.get(e.lead_id) ?? { lead_id: e.lead_id, replies: 0, opens: 0, ai_turns: 0, activity: new Date(e.sent_at).getTime() };
-    if (e.replied) cur.replies++;
+    // One real reply per lead: repeated replied rows (legacy duplicate flags)
+    // never multiply this feature.
+    if (e.replied) cur.replies = 1;
     if (e.opened) cur.opens++;
     cur.ai_turns = Math.max(cur.ai_turns, Number(e.ai_turns) || 0);
     const recent = e.last_lead_msg_at ? new Date(e.last_lead_msg_at).getTime() : new Date(e.sent_at).getTime();
@@ -166,9 +168,17 @@ export function foldCampaigns(campaigns: Map<string, any>, meetings: Map<string,
     const variants = new Map<string, any>();
     for (const e of emails) {
       const key = e.variant ? `v:${e.variant}` : e.subject ? `s:${e.subject}` : "default";
-      const v = variants.get(key) ?? { key, sent: 0, replied: 0, opened: 0 };
+      const v = variants.get(key) ?? { key, sent: 0, replied: 0, opened: 0, _replyLeads: new Set<string>() };
       v.sent++;
-      if (e.replied) v.replied++;
+      // Distinct replied leads: one lead counts once per variant no matter
+      // how many sequence rows carried a duplicate replied flag.
+      if (e.replied) {
+        const lk = e.lead_id ? `lead:${e.lead_id}` : `row:${v.sent}`;
+        if (!v._replyLeads.has(lk)) {
+          v._replyLeads.add(lk);
+          v.replied++;
+        }
+      }
       if (e.opened) v.opened++;
       variants.set(key, v);
     }
@@ -179,7 +189,8 @@ export function foldCampaigns(campaigns: Map<string, any>, meetings: Map<string,
       v.bounces = bounces.get(cid) ?? 0;
     }
 
-    const list = [...variants.values()];
+    // Strip internal dedupe sets before the variant snapshot is stored.
+    const list = [...variants.values()].map(({ _replyLeads: _s, ...v }) => v);
     const gateMet = list.length >= 2 && list.every((v) => v.sent >= MIN_SAMPLE);
     let winner: any = null;
     if (gateMet) {
@@ -205,20 +216,27 @@ export function foldCampaigns(campaigns: Map<string, any>, meetings: Map<string,
     //     by the audience, the offer, and the season).
     // Below either gate we publish the counts but NO hint, so production keeps
     // the unchanged hash-selected baseline.
-    const openerRows = new Map<string, { key: string; sent: number; replied: number }>();
+    const openerRows = new Map<string, { key: string; sent: number; replied: number; _replyLeads: Set<string> }>();
     let openerSent = 0;
     let openerReplied = 0;
     for (const e of emails) {
       const k = typeof e.opener_key === "string" ? e.opener_key.trim() : "";
       if (!k) continue;
-      const o = openerRows.get(k) ?? { key: k, sent: 0, replied: 0 };
+      const o = openerRows.get(k) ?? { key: k, sent: 0, replied: 0, _replyLeads: new Set<string>() };
       o.sent++;
       openerSent++;
-      if (e.replied) { o.replied++; openerReplied++; }
+      if (e.replied) {
+        const lk = e.lead_id ? `lead:${e.lead_id}` : `row:${o.sent}`;
+        if (!o._replyLeads.has(lk)) {
+          o._replyLeads.add(lk);
+          o.replied++;
+          openerReplied++;
+        }
+      }
       openerRows.set(k, o);
     }
     const openerList = [...openerRows.values()]
-      .map((o) => ({
+      .map(({ _replyLeads: _s, ...o }) => ({
         ...o,
         reply_rate: o.sent ? Math.round((o.replied / o.sent) * 10000) / 10000 : 0,
       }))
@@ -243,16 +261,24 @@ export function foldCampaigns(campaigns: Map<string, any>, meetings: Map<string,
     // real volume and produced literally nothing. Advisory, never automatic:
     // the step plan belongs to the user, and silently deleting their follow-ups
     // is destructive. This tells them what the data says; it does not decide.
-    const steps = new Map<number, { step: number; sent: number; replied: number }>();
+    const steps = new Map<number, { step: number; sent: number; replied: number; _replyLeads: Set<string> }>();
     for (const e of emails) {
       const n = Number(e.sequence);
       if (!Number.isFinite(n) || n <= 0) continue;
-      const s = steps.get(n) ?? { step: n, sent: 0, replied: 0 };
+      const s = steps.get(n) ?? { step: n, sent: 0, replied: 0, _replyLeads: new Set<string>() };
       s.sent++;
-      if (e.replied) s.replied++;
+      if (e.replied) {
+        const lk = e.lead_id ? `lead:${e.lead_id}` : `row:${s.sent}`;
+        if (!s._replyLeads.has(lk)) {
+          s._replyLeads.add(lk);
+          s.replied++;
+        }
+      }
       steps.set(n, s);
     }
-    const stepList = [...steps.values()].sort((a, b) => a.step - b.step);
+    const stepList = [...steps.values()]
+      .map(({ _replyLeads: _s, ...s }) => s)
+      .sort((a, b) => a.step - b.step);
     const lastReplyStep = stepList.filter((s) => s.replied > 0).reduce((mx, s) => Math.max(mx, s.step), 0);
     const deadTail = stepList.filter(
       (s) => s.step > lastReplyStep && s.sent >= SEQ_DEAD_MIN_SENT && s.replied === 0,
@@ -413,7 +439,7 @@ export async function foldStrategyState(db: any): Promise<{ buckets: number; exc
   const met = new Set((meetings ?? []).map((m: any) => m.lead_id));
 
   let excluded = 0;
-  const buckets = new Map<string, { sent: number; replied: number; meets: number }>();
+  const buckets = new Map<string, { sent: number; replied: number; meets: number; _replyLeads: Set<string> }>();
   let overallSent = 0;
   let overallReplied = 0;
   let overallMeets = 0;
@@ -427,12 +453,20 @@ export async function foldStrategyState(db: any): Promise<{ buckets: number; exc
       continue;
     }
     const bucket = lead.category ? `c:${String(lead.category).split(":")[0].trim().toLowerCase()}` : "c:unknown";
-    const b = buckets.get(bucket) ?? { sent: 0, replied: 0, meets: 0 };
+    const b = buckets.get(bucket) ?? { sent: 0, replied: 0, meets: 0, _replyLeads: new Set<string>() };
     b.sent++;
-    if (e.replied) b.replied++;
+    if (e.replied) {
+      // Distinct replied leads within the bucket; duplicate replied rows for
+      // the same lead count once.
+      const lk = e.lead_id ? `lead:${e.lead_id}` : `row:${overallSent}`;
+      if (!b._replyLeads.has(lk)) {
+        b._replyLeads.add(lk);
+        b.replied++;
+        overallReplied++;
+      }
+    }
     buckets.set(bucket, b);
     overallSent++;
-    if (e.replied) overallReplied++;
   }
   for (const lid of met) {
     const lead = leadById.get(lid);

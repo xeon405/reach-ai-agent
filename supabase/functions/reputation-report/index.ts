@@ -24,6 +24,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { insertAudit } from "../_shared/audit.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
 import { warmCap, computeHealthUpdate, measureRates, BRAKES } from "../_shared/sender-health.ts";
+import { countRepliedLeads, fetchReplyRows } from "../_shared/reply-metrics.ts";
 
 const PLAN_LIMITS: Record<string, { dailyEmails: number }> = {
   free: { dailyEmails: 15 },
@@ -92,14 +93,18 @@ serve(async (req) => {
         const { count: unsubs7 } = await db.from("audit_events")
           .select("id", { count: "exact", head: true })
           .eq("user_id", uid).eq("event", "lead.unsubscribed").gte("created_at", since);
-        const { count: replies7 } = await db.from("emails_sent")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", uid).eq("replied", true).gte("sent_at", since);
+        // Replies are distinct leads with a real human reply (auto-replies and
+        // duplicate follow-up rows never inflate the 7-day reply metric).
+        const replyRows7 = await fetchReplyRows(db, {
+          userId: uid,
+          sinceIso: since,
+          repliedOnly: true,
+        }).catch(() => []);
 
         const sends = Number(sends7 ?? 0);
         const bounces = Number(bounces7 ?? 0);
         const unsubs = Number(unsubs7 ?? 0);
-        const replies = Number(replies7 ?? 0);
+        const replies = countRepliedLeads(replyRows7);
 
         const prev = await db.from("sender_health")
           .select("current_cap, phase, clean_days")

@@ -42,6 +42,7 @@ function makeDb(overrides = {}) {
       is: (col, v) => { rec.filters[`is:${col}`] = v; return api; },
       limit: () => api,
       order: () => api,
+      range: () => api,
       // resolveCampaign deletes nothing, but it does chain after a select, so
       // the mock needs these terminals to exist and to await the same `then`.
       delete: () => api,
@@ -159,24 +160,39 @@ for (const intent of ["list_campaigns", "campaign_stats", "compliance_check", "s
 
 // ---- campaign_stats must count replies from where replies actually live ---
 // Regression: "Replies received" was counted from ai_classifications, which
-// only holds rows the AI triaged. Real replies live on emails_sent.replied, so
-// the old count reported a fraction of the truth and looked like data loss.
+// only holds rows the AI triaged, and later from raw replied rows, which one
+// lead's reply multiplied across follow-ups. Real replies live on
+// emails_sent.replied and are counted once per distinct lead.
 {
-  const { calls, out } = await run("campaign_stats");
-  const reads = calls.filter((c) => c.op === "select" && c.headMode);
+  const { calls, out } = await run("campaign_stats", {}, {
+    counts: { emails_sent: 4, leads: 4, campaigns: 2 },
+    rows: {
+      emails_sent: [
+        { id: "e1", lead_id: "l1", replied: true, reply_sentiment: "INTERESTED" },
+        { id: "e2", lead_id: "l1", replied: true, reply_sentiment: "NOT_INTERESTED" },
+        { id: "e3", lead_id: "l2", replied: true, reply_sentiment: "INTERESTED" },
+        { id: "e4", lead_id: "l3", replied: false, reply_sentiment: null },
+      ],
+    },
+  });
+  const reads = calls.filter((c) => c.op === "select");
   check(
     !calls.some((c) => c.table === "ai_classifications"),
     "stats never counts ai_classifications as replies",
     calls.some((c) => c.table === "ai_classifications") ? "still querying it" : "",
   );
-  check(
-    reads.some((c) => c.table === "emails_sent" && "replied" in c.filters),
-    "replies come from emails_sent.replied",
+  const replyRead = reads.find(
+    (c) => c.table === "emails_sent" && String(c.cols ?? "").includes("reply_sentiment"),
   );
+  check(!!replyRead, "replies come from emails_sent.replied", replyRead?.cols);
   check(
-    reads.some((c) => c.table === "emails_sent" && c.filters.reply_sentiment === "INTERESTED"),
+    String(replyRead?.cols ?? "").includes("reply_sentiment"),
     "interested comes from emails_sent.reply_sentiment",
   );
+  const rowValue = (label) => out.rows?.find((r) => r.label === label)?.value;
+  check(rowValue("Leads emailed") === "3", "leads emailed counts distinct leads", rowValue("Leads emailed"));
+  check(rowValue("Replies received") === "2", "one reply per distinct lead, never per follow-up row", rowValue("Replies received"));
+  check(rowValue("Interested") === "2", "interested counts distinct leads", rowValue("Interested"));
   // The numbers have to be in the sentence, not only in the rows panel.
   // "Here is where you are:" on its own tells the reader nothing.
   check(

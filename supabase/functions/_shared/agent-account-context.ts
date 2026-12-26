@@ -9,8 +9,9 @@
 // Everything here is read from `profiles` / counts that Settings already
 // maintains, so no user is ever asked to repeat themselves.
 //
-// Cost note: these are 5 cheap indexed counts, not table scans. They run once
-// per turn, before the model is called.
+// Cost note: cheap head counts plus one paged read of replied rows (usually
+// tiny), not table scans of every send. They run once per turn, before the
+// model is called.
 // ---------------------------------------------------------------------------
 
 import {
@@ -19,6 +20,11 @@ import {
   type AgentAccountSnapshot,
 } from "./business-context.ts";
 import { effectivePlan } from "./effective-plan.ts";
+import {
+  countInterestedLeads,
+  countRepliedLeads,
+  fetchReplyRows,
+} from "./reply-metrics.ts";
 
 type Db = { from: (t: string) => any };
 
@@ -62,8 +68,9 @@ export async function loadAgentAccountContext(
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
 
     // Fire the independent reads together - serial awaits would add a full
-    // round trip each and this runs on every single turn.
-    const [todayRes, monthRes, leadRes, campRes, activeRes, replyRes, interestedRes] =
+    // round trip each and this runs on every single turn. Replies/interested
+    // are distinct leads with a real human reply (auto-replies never count).
+    const [todayRes, monthRes, leadRes, campRes, activeRes, replyRows] =
       await Promise.all([
         db
           .from("usage_limits")
@@ -83,16 +90,7 @@ export async function loadAgentAccountContext(
           .select("*", { count: "exact", head: true })
           .eq("user_id", userId)
           .eq("status", "active"),
-        db
-          .from("emails_sent")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .eq("replied", true),
-        db
-          .from("emails_sent")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", userId)
-          .eq("reply_sentiment", "INTERESTED"),
+        fetchReplyRows(db, { userId, repliedOnly: true }).catch(() => []),
       ]);
 
     const todayStr = new Date().toISOString().slice(0, 10);
@@ -120,8 +118,8 @@ export async function loadAgentAccountContext(
       leads: leadRes.count ?? 0,
       campaigns: campRes.count ?? 0,
       activeCampaigns: activeRes.count ?? 0,
-      replies: replyRes.count ?? 0,
-      interested: interestedRes.count ?? 0,
+      replies: countRepliedLeads(replyRows),
+      interested: countInterestedLeads(replyRows),
       businessIncomplete,
     };
 

@@ -9,6 +9,7 @@ import { Pause, Play, Plus, Trash2, Sparkles, Loader2, Send, Pencil, Eye, Clock,
 import { toast } from "sonner";
 import { TEMPLATES } from "@/lib/templates";
 import { invokeJson } from "@/lib/invoke";
+import { countContactedLeads, countRepliedLeads } from "@/lib/reply-metrics";
 import { SendGate } from "@/components/send-gate";
 import {
   suggestCampaignName,
@@ -28,6 +29,28 @@ export const Route = createFileRoute("/_authenticated/campaigns")({
 
 type Campaign = { id: string; name: string; status: string; created_at: string; ab_test?: boolean; autopilot?: boolean; delivery?: string };
 
+type CampaignSendRow = { lead_id: string | null; replied: boolean | null };
+
+// Reply metrics are per LEAD: one card counts once no matter how many sequence
+// emails were sent to that lead. Fetch all sends for the campaign in pages so
+// counts stay exact beyond the default 1000-row response cap.
+async function fetchCampaignSendRows(campaignId: string): Promise<CampaignSendRow[]> {
+  const out: CampaignSendRow[] = [];
+  const pageSize = 1000;
+  for (let from = 0; from < 100000; from += pageSize) {
+    const { data, error } = await supabase
+      .from("emails_sent")
+      .select("lead_id, replied")
+      .eq("campaign_id", campaignId)
+      .range(from, from + pageSize - 1);
+    if (error) break;
+    const rows = (data as CampaignSendRow[] | null) ?? [];
+    out.push(...rows);
+    if (rows.length < pageSize) break;
+  }
+  return out;
+}
+
 // Substitutes the owner's real booking link when set; otherwise drops the
 // booking line entirely — never emits a placeholder/fake scheduling URL.
 function finalizeTemplateBody(body: string, bookingLink: string | null): string {
@@ -41,7 +64,7 @@ function finalizeTemplateBody(body: string, bookingLink: string | null): string 
 function CampaignsPage() {
   const navigate = useNavigate();
   const [items, setItems] = useState<Campaign[]>([]);
-  const [stats, setStats] = useState<Record<string, { leads: number; emails: number; replies: number }>>({});
+  const [stats, setStats] = useState<Record<string, { leads: number; emails: number; replies: number; contacted: number }>>({});
   const [abStats, setAbStats] = useState<Record<string, { a: number; aOpen: number; b: number; bOpen: number }> | null>(null);
   const [open, setOpen] = useState(false);
   const [autoName, setAutoName] = useState("");
@@ -86,12 +109,18 @@ function CampaignsPage() {
       const s: typeof stats = {};
       const ab: Record<string, { a: number; aOpen: number; b: number; bOpen: number }> = {};
       for (const c of data) {
-        const [l, e, r] = await Promise.all([
+        const [l, e, sendRows] = await Promise.all([
           supabase.from("leads").select("id", { count: "exact", head: true }).eq("campaign_id", c.id),
           supabase.from("emails_sent").select("id", { count: "exact", head: true }).eq("campaign_id", c.id),
-          supabase.from("emails_sent").select("id", { count: "exact", head: true }).eq("campaign_id", c.id).eq("replied", true),
+          fetchCampaignSendRows(c.id),
         ]);
-        s[c.id] = { leads: l.count ?? 0, emails: e.count ?? 0, replies: r.count ?? 0 };
+        const rows = sendRows as CampaignSendRow[];
+        s[c.id] = {
+          leads: l.count ?? 0,
+          emails: e.count ?? 0,
+          replies: countRepliedLeads(rows),
+          contacted: countContactedLeads(rows),
+        };
         const [va, vb] = await Promise.all([
           supabase.from("emails_sent").select("opened").eq("campaign_id", c.id).eq("variant", "A"),
           supabase.from("emails_sent").select("opened").eq("campaign_id", c.id).eq("variant", "B"),
@@ -399,9 +428,10 @@ function CampaignsPage() {
           </div>
         )}
         {items.map((c) => {
-          const s = stats[c.id] ?? { leads: 0, emails: 0, replies: 0 };
+          const s = stats[c.id] ?? { leads: 0, emails: 0, replies: 0, contacted: 0 };
           const ab = abStats?.[c.id];
-          const replyRate = s.emails ? Math.round((s.replies / s.emails) * 100) : 0;
+          // Replied leads ÷ leads emailed (distinct leads), never rows.
+          const replyRate = s.contacted ? Math.round((s.replies / s.contacted) * 100) : 0;
           return (
             <div key={c.id} className="rounded-lg border border-border bg-card p-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -435,7 +465,7 @@ function CampaignsPage() {
                   <div className="mt-3 grid grid-cols-3 gap-3 text-sm sm:gap-6">
                     <Stat label="Leads targeted" value={s.leads} />
                     <Stat label="Emails sent" value={s.emails} />
-                    <Stat label="Reply rate" value={`${replyRate}%`} />
+                    <Stat label="Reply rate" value={`${replyRate}%`} title="Replied leads ÷ leads emailed" />
                   </div>
                   {ab && (ab.a > 0 || ab.b > 0) ? (
                     <div className="mt-2 text-xs text-muted-foreground">
@@ -507,9 +537,9 @@ function CampaignsPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+function Stat({ label, value, title }: { label: string; value: number | string; title?: string }) {
   return (
-    <div>
+    <div title={title}>
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
     </div>

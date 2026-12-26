@@ -10,6 +10,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { authenticateApiKey } from "../_shared/developer.ts";
+import {
+  countContactedLeads,
+  countInterestedLeads,
+  countRepliedLeads,
+  fetchReplyRows,
+  type ReplyMetricRow,
+} from "../_shared/reply-metrics.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,13 +30,13 @@ const TOOLS = [
   {
     name: "list_campaigns",
     description:
-      "List this account's campaigns with sent, replied and interested counts. Read-only.",
+      "List this account's campaigns with sent, replied and interested counts. Replied and interested count distinct leads (automatic out-of-office replies never count). Read-only.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "get_stats",
     description:
-      "Outreach totals for the last N days: sent, replied, interested, held for review, bounced, and rates. Read-only.",
+      "Outreach totals for the last N days: sent, leads emailed, replied and interested distinct leads, held for review, bounced, and rates (replied leads ÷ leads emailed). Automatic out-of-office replies never count. Read-only.",
     inputSchema: {
       type: "object",
       properties: {
@@ -215,65 +222,89 @@ serve(async (req) => {
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(100);
-      const rows = await Promise.all(
-        (campaigns ?? []).map(async (c) => {
-          const [sent, replied, interested] = await Promise.all([
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", c.id),
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", c.id).eq("replied", true),
-            admin.from("emails_sent").select("id", { count: "exact", head: true })
-              .eq("user_id", userId).eq("campaign_id", c.id)
-              .ilike("reply_sentiment", "INTERESTED"),
-          ]);
-          return { ...c, sent: sent.count ?? 0, replied: replied.count ?? 0, interested: interested.count ?? 0 };
-        }),
-      );
-      return rpcResult(id, toolText(rows));
+      // Replies/interested are distinct leads (canonical human replies only);
+      // sent is outbound rows and leads_emailed is distinct leads contacted.
+      const rows = await fetchReplyRows(admin, { userId });
+      const byCampaign = new Map<string, ReplyMetricRow[]>();
+      for (const row of rows) {
+        if (!row.campaign_id) continue;
+        const list = byCampaign.get(row.campaign_id) ?? [];
+        list.push(row);
+        byCampaign.set(row.campaign_id, list);
+      }
+      const result = (campaigns ?? []).map((c) => {
+        const campRows = byCampaign.get(c.id) ?? [];
+        return {
+          ...c,
+          sent: campRows.length,
+          leads_emailed: countContactedLeads(campRows),
+          replied: countRepliedLeads(campRows),
+          interested: countInterestedLeads(campRows),
+        };
+      });
+      return rpcResult(id, toolText(result));
     }
 
     if (name === "get_stats") {
       const days = Math.min(3650, Math.max(1, Number(args.days ?? 30) || 30));
       const from = new Date(Date.now() - days * 86_400_000).toISOString();
-      const base = () =>
-        admin.from("emails_sent").select("id", { count: "exact", head: true })
-          .eq("user_id", userId).gte("sent_at", from);
-      const [sent, replied, interested, held, bounced] = await Promise.all([
-        base(),
-        base().eq("replied", true),
-        base().ilike("reply_sentiment", "INTERESTED"),
+      // Distinct leads: one human reply counts once however many follow-ups
+      // were sent; automatic out-of-office replies never count. Rates use
+      // distinct leads emailed as the denominator.
+      const rows = await fetchReplyRows(admin, { userId, sinceIso: from });
+      const sentCount = rows.length;
+      const leadsEmailed = countContactedLeads(rows);
+      const repliedCount = countRepliedLeads(rows);
+      const interestedCount = countInterestedLeads(rows);
+      const [held, bounced] = await Promise.all([
         admin.from("audit_events").select("id", { count: "exact", head: true })
           .eq("user_id", userId).eq("event", "email.held_for_review").gte("created_at", from),
         admin.from("audit_events").select("id", { count: "exact", head: true })
           .eq("user_id", userId).eq("event", "email.bounced").gte("created_at", from),
       ]);
-      const sentCount = sent.count ?? 0;
       return rpcResult(id, toolText({
         days,
         sent: sentCount,
-        replied: replied.count ?? 0,
-        interested: interested.count ?? 0,
+        leads_emailed: leadsEmailed,
+        replied: repliedCount,
+        interested: interestedCount,
         held_for_review: held.count ?? 0,
         bounced: bounced.count ?? 0,
-        reply_rate: sentCount ? Number((((replied.count ?? 0) / sentCount) * 100).toFixed(1)) : 0,
-        interested_rate: sentCount ? Number((((interested.count ?? 0) / sentCount) * 100).toFixed(1)) : 0,
+        reply_rate: leadsEmailed
+          ? Number(((repliedCount / leadsEmailed) * 100).toFixed(1))
+          : 0,
+        interested_rate: leadsEmailed
+          ? Number(((interestedCount / leadsEmailed) * 100).toFixed(1))
+          : 0,
       }));
     }
 
     if (name === "list_replies") {
       const limit = Math.min(100, Math.max(1, Number(args.limit ?? 25) || 25));
+      // Fetch extra rows then keep one canonical card per lead (defensive for
+      // legacy duplicate replied flags and multi-reply leads).
       let query = admin
         .from("emails_sent")
-        .select("id, lead_id, campaign_id, subject, reply_sentiment, replied, sent_at, leads(name, company, email)")
+        .select("id, lead_id, campaign_id, subject, reply_sentiment, replied, sent_at, last_lead_msg_at, leads(name, company, email)")
         .eq("user_id", userId)
         .eq("replied", true)
+        .order("last_lead_msg_at", { ascending: false, nullsFirst: false })
         .order("sent_at", { ascending: false })
-        .limit(limit);
+        .limit(Math.min(500, Math.max(limit * 4, limit)));
       if (SENTIMENT_BUCKETS[String(args.bucket ?? "")]) {
         query = query.in("reply_sentiment", SENTIMENT_BUCKETS[String(args.bucket)]);
       }
       const { data } = await query;
-      return rpcResult(id, toolText(data ?? []));
+      const seen = new Set<string>();
+      const unique: Array<Record<string, unknown>> = [];
+      for (const row of data ?? []) {
+        const key = row.lead_id ? `lead:${row.lead_id}` : `email:${row.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(row);
+        if (unique.length >= limit) break;
+      }
+      return rpcResult(id, toolText(unique));
     }
 
     if (name === "list_activity") {

@@ -100,6 +100,9 @@ function bucketOf(email: EmailRow, cls?: Classification): Bucket {
   ) {
     return "stop";
   }
+  // Automatic out-of-office replies are not a human "not now" verdict: they
+  // stay neutral and surface as the purple Auto-reply label, never Not now.
+  if (cls?.intent === "autoresponder") return "other";
   if (
     cls?.interested === true ||
     cls?.booking_intent === true ||
@@ -110,6 +113,14 @@ function bucketOf(email: EmailRow, cls?: Classification): Bucket {
   if (cls?.intent === "not_interested" || cls?.interested === false) return "not_now";
   return "other";
 }
+
+/** One conversation card per lead/canonical thread, not one per emails_sent row. */
+type Conversation = {
+  id: string; // canonical (latest) emails_sent row id
+  leadId: string | null;
+  latest: EmailRow;
+  rows: EmailRow[];
+};
 
 function EmailsPage() {
   const { lead: leadParam, thread: threadParam } = Route.useSearch();
@@ -158,54 +169,99 @@ function EmailsPage() {
     }
   }
 
-  const selectedEmail = useMemo(() => emails.find((e) => e.id === selected), [emails, selected]);
+  const conversations = useMemo<Conversation[]>(() => {
+    // Group every outbound row by lead (rows arrive newest first). The latest
+    // sent row is the canonical thread state; older follow-up rows never get
+    // their own card, reply flag or alert.
+    const map = new Map<string, Conversation>();
+    for (const e of emails) {
+      const key = e.lead_id ? `lead:${e.lead_id}` : `email:${e.id}`;
+      const prev = map.get(key);
+      if (!prev) {
+        map.set(key, { id: e.id, leadId: e.lead_id, latest: e, rows: [e] });
+      } else {
+        prev.rows.push(e);
+        if (new Date(e.sent_at).getTime() > new Date(prev.latest.sent_at).getTime()) {
+          prev.latest = e;
+          prev.id = e.id;
+        }
+      }
+    }
+    return [...map.values()];
+  }, [emails]);
+
+  const conversationByRowId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const c of conversations) for (const r of c.rows) map.set(r.id, c.id);
+    return map;
+  }, [conversations]);
+
+  const selectedEmail = useMemo(
+    () => conversations.find((c) => c.id === selected)?.latest,
+    [conversations, selected],
+  );
 
   const latestClsFor = (e: EmailRow) =>
-    classifications.find((c) => c.lead_id === e.lead_id) ?? undefined;
+    e.lead_id ? classifications.find((c) => c.lead_id === e.lead_id) : undefined;
 
   const buckets = useMemo(() => {
     const map = new Map<string, Bucket>();
-    for (const e of emails) map.set(e.id, bucketOf(e, latestClsFor(e)));
+    for (const c of conversations) map.set(c.id, bucketOf(c.latest, latestClsFor(c.latest)));
     return map;
     // latestClsFor only reads classifications; listing it keeps the memo honest.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [emails, classifications]);
+  }, [conversations, classifications]);
 
   const counts = useMemo(() => {
-    const c: Record<Bucket | "all", number> = { all: emails.length, interested: 0, not_now: 0, stop: 0, other: 0 };
-    for (const e of emails) c[buckets.get(e.id) ?? "other"] += 1;
+    const c: Record<Bucket | "all", number> = { all: conversations.length, interested: 0, not_now: 0, stop: 0, other: 0 };
+    for (const conv of conversations) c[buckets.get(conv.id) ?? "other"] += 1;
     return c;
-  }, [emails, buckets]);
+  }, [conversations, buckets]);
 
-  const visibleEmails = useMemo(() => {
-    const time = (e: EmailRow) => new Date(e.last_lead_msg_at ?? e.sent_at).getTime();
-    return emails
-      .filter((e) => bucket === "all" || buckets.get(e.id) === bucket)
+  const visibleConversations = useMemo(() => {
+    const time = (c: Conversation) => new Date(c.latest.last_lead_msg_at ?? c.latest.sent_at).getTime();
+    return conversations
+      .filter((c) => bucket === "all" || buckets.get(c.id) === bucket)
       .sort((a, b) => {
         const ra = BUCKET_RANK[buckets.get(a.id) ?? "other"];
         const rb = BUCKET_RANK[buckets.get(b.id) ?? "other"];
         return ra - rb || time(b) - time(a);
       });
-  }, [emails, bucket, buckets]);
+  }, [conversations, bucket, buckets]);
 
   // Deep-link from a notification: once the inbox has loaded, open the thread
-  // the owner actually clicked on. Cleared afterwards so choosing another
-  // thread by hand is not immediately overridden on the next render.
+  // the owner actually clicked on. ?thread=<any sequence row id> resolves to
+  // its grouped lead conversation; ?lead= opens the same canonical card.
+  // Cleared afterwards so choosing another thread by hand is not overridden.
   const deepLinkHandled = useRef(false);
   useEffect(() => {
-    if (deepLinkHandled.current || loading || emails.length === 0) return;
+    if (deepLinkHandled.current || loading || conversations.length === 0) return;
     if (!threadParam && !leadParam) return;
     deepLinkHandled.current = true;
     const target = threadParam
-      ? emails.find((e) => e.id === threadParam)
-      : emails.find((e) => e.lead_id === leadParam);
+      ? (() => {
+          const convId = conversationByRowId.get(threadParam);
+          return convId ? conversations.find((c) => c.id === convId) : undefined;
+        })()
+      : conversations.find((c) => c.leadId === leadParam);
     if (target) setSelected(target.id);
-  }, [loading, emails, leadParam, threadParam]);
+  }, [loading, conversations, conversationByRowId, leadParam, threadParam]);
 
   const selectedClassifications = useMemo(() => {
     if (!selectedEmail?.lead_id) return [];
     return classifications.filter((c) => c.lead_id === selectedEmail.lead_id);
   }, [classifications, selectedEmail]);
+
+  // Out-of-office replies are not human replies: show them in their own
+  // neutral timeline event, never inside the "Lead replied" event.
+  const selectedHumanClassifications = useMemo(
+    () => selectedClassifications.filter((c) => c.intent !== "autoresponder"),
+    [selectedClassifications],
+  );
+  const selectedAutoClassifications = useMemo(
+    () => selectedClassifications.filter((c) => c.intent === "autoresponder"),
+    [selectedClassifications],
+  );
 
   const selectedAlerts = useMemo(() => {
     if (!selectedEmail?.lead_id) return [];
@@ -276,7 +332,7 @@ function EmailsPage() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Conversations</h1>
           <p className="text-xs text-muted-foreground">
-            {emails.length} threads · {emails.filter((e) => e.replied).length} replied · {emails.filter((e) => e.ai_draft).length} drafts ready · {emails.filter((e) => e.ai_paused).length} paused
+            {conversations.length} threads · {conversations.filter((c) => c.rows.some((r) => r.replied)).length} replied · {conversations.filter((c) => c.rows.some((r) => r.ai_draft)).length} drafts ready · {conversations.filter((c) => c.latest.ai_paused).length} paused
           </p>
         </div>
         <div className="flex gap-2">
@@ -358,22 +414,24 @@ function EmailsPage() {
       <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
         {/* Email list */}
         <div className="space-y-2">
-          {visibleEmails.length === 0 ? (
+          {visibleConversations.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-              {emails.length === 0 ? "No emails sent yet." : "No threads in this bucket."}
+              {conversations.length === 0 ? "No emails sent yet." : "No threads in this bucket."}
             </div>
-          ) : visibleEmails.map((e) => {
+          ) : visibleConversations.map((conv) => {
+            const e = conv.latest;
             const lead = e.lead;
             const latestCls = latestClsFor(e);
-            const rowBucket = buckets.get(e.id) ?? "other";
+            const rowBucket = buckets.get(conv.id) ?? "other";
             const hasDraft = !!e.ai_draft;
-            const isActive = e.replied || e.ai_turns;
+            const hasReplied = conv.rows.some((r) => r.replied);
+            const isActive = hasReplied || !!e.ai_turns;
             return (
               <button
-                key={e.id}
-                onClick={() => { setSelected(e.id); setShowAlerts(false); }}
+                key={conv.id}
+                onClick={() => { setSelected(conv.id); setShowAlerts(false); }}
                 className={`w-full text-left rounded-lg border p-4 transition-all hover:border-primary/40 ${
-                  selected === e.id ? "border-primary bg-primary/5" : "border-border bg-card"
+                  selected === conv.id ? "border-primary bg-primary/5" : "border-border bg-card"
                 } ${hasDraft ? "ring-2 ring-emerald-500/30" : ""}`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -403,7 +461,7 @@ function EmailsPage() {
                 </div>
                 <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>{lead?.email}</span>
-                  {e.replied && <span className="text-emerald-600">· Replied</span>}
+                  {hasReplied && <span className="text-emerald-600">· Replied</span>}
                   {latestCls && (
                     <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${INTENT_STYLE[latestCls.intent ?? "other"]?.cls ?? ""}`}>
                       {INTENT_STYLE[latestCls.intent ?? "other"]?.icon}
@@ -493,9 +551,9 @@ function EmailsPage() {
                       time={selectedEmail.last_lead_msg_at}
                       color="text-orange-500"
                     >
-                      {selectedClassifications.length > 0 && (
+                      {selectedHumanClassifications.length > 0 && (
                         <div className="space-y-1">
-                          {selectedClassifications.slice(0, 5).map((c) => (
+                          {selectedHumanClassifications.slice(0, 5).map((c) => (
                             <div key={c.id} className="flex items-center gap-2 flex-wrap">
                               <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${INTENT_STYLE[c.intent ?? "other"]?.cls ?? ""}`}>
                                 {INTENT_STYLE[c.intent ?? "other"]?.icon}
@@ -512,6 +570,32 @@ function EmailsPage() {
                           ))}
                         </div>
                       )}
+                    </TimelineEvent>
+                  )}
+
+                  {/* Automatic out-of-office reply: informational only, never
+                      counted as a reply, never advances the lead. */}
+                  {selectedAutoClassifications.length > 0 && (
+                    <TimelineEvent
+                      icon={<Bot className="h-3.5 w-3.5" />}
+                      label="Auto-reply (not counted as a reply)"
+                      time={selectedAutoClassifications[0]?.created_at}
+                      color="text-purple-500"
+                    >
+                      <div className="space-y-1">
+                        {selectedAutoClassifications.slice(0, 3).map((c) => (
+                          <div key={c.id} className="flex items-center gap-2 flex-wrap">
+                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${INTENT_STYLE.autoresponder.cls}`}>
+                              {INTENT_STYLE.autoresponder.icon}
+                              Auto-reply
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              Out of office — follow-ups continue as scheduled.
+                            </span>
+                            <span className="text-xs text-muted-foreground/60">{new Date(c.created_at).toLocaleString()}</span>
+                          </div>
+                        ))}
+                      </div>
                     </TimelineEvent>
                   )}
 
