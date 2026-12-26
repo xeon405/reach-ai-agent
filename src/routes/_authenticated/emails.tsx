@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { countBotAutoReplies } from "@/lib/reply-metrics";
 import {
   Loader2, Send, RefreshCw, ShieldCheck, ShieldAlert, ShieldX, Shield,
   MessageSquare, User, Bot, AlertTriangle, Bell, CheckCircle, XCircle,
@@ -65,7 +66,7 @@ const INTENT_STYLE: Record<string, { label: string; icon: React.ReactNode; cls: 
   not_interested: { label: "Not Interested", icon: <XCircle className="h-3.5 w-3.5" />, cls: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
   unsubscribe: { label: "Unsubscribe", icon: <XCircle className="h-3.5 w-3.5" />, cls: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400" },
   unclear: { label: "Unclear", icon: <Eye className="h-3.5 w-3.5" />, cls: "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400" },
-  autoresponder: { label: "Auto-reply", icon: <Bot className="h-3.5 w-3.5" />, cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400" },
+  autoresponder: { label: "Bot reply", icon: <Bot className="h-3.5 w-3.5" />, cls: "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400" },
   other: { label: "Other", icon: <Shield className="h-3.5 w-3.5" />, cls: "bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-400" },
 };
 
@@ -263,6 +264,10 @@ function EmailsPage() {
     [selectedClassifications],
   );
 
+  // Bot replies are counted separately from human replies: an out-of-office
+  // autoresponder is an automatic bot message, never a real human reply.
+  const botReplyCount = useMemo(() => countBotAutoReplies(classifications), [classifications]);
+
   const selectedAlerts = useMemo(() => {
     if (!selectedEmail?.lead_id) return [];
     return alerts.filter((a) => a.lead_id === selectedEmail.lead_id);
@@ -332,7 +337,7 @@ function EmailsPage() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight">Conversations</h1>
           <p className="text-xs text-muted-foreground">
-            {conversations.length} threads · {conversations.filter((c) => c.rows.some((r) => r.replied)).length} replied · {conversations.filter((c) => c.rows.some((r) => r.ai_draft)).length} drafts ready · {conversations.filter((c) => c.latest.ai_paused).length} paused
+            {conversations.length} threads · {conversations.filter((c) => c.rows.some((r) => r.replied)).length} human replies · {botReplyCount} bot replies · {conversations.filter((c) => c.rows.some((r) => r.ai_draft)).length} drafts ready · {conversations.filter((c) => c.latest.ai_paused).length} paused
           </p>
         </div>
         <div className="flex gap-2">
@@ -574,11 +579,11 @@ function EmailsPage() {
                   )}
 
                   {/* Automatic out-of-office reply: informational only, never
-                      counted as a reply, never advances the lead. */}
+                      counted as a human reply, never advances the lead. */}
                   {selectedAutoClassifications.length > 0 && (
                     <TimelineEvent
                       icon={<Bot className="h-3.5 w-3.5" />}
-                      label="Auto-reply (not counted as a reply)"
+                      label="Bot reply (auto-reply — not a human reply)"
                       time={selectedAutoClassifications[0]?.created_at}
                       color="text-purple-500"
                     >
@@ -587,10 +592,10 @@ function EmailsPage() {
                           <div key={c.id} className="flex items-center gap-2 flex-wrap">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${INTENT_STYLE.autoresponder.cls}`}>
                               {INTENT_STYLE.autoresponder.icon}
-                              Auto-reply
+                              Bot reply
                             </span>
                             <span className="text-xs text-muted-foreground">
-                              Out of office — follow-ups continue as scheduled.
+                              Automatic out-of-office reply from a bot — follow-ups continue as scheduled.
                             </span>
                             <span className="text-xs text-muted-foreground/60">{new Date(c.created_at).toLocaleString()}</span>
                           </div>

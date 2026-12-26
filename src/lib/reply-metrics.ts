@@ -22,6 +22,14 @@ export type ReplyMetricRow = {
   last_lead_msg_at?: string | null;
 };
 
+/** A classification row that represents an automatic bot reply (OOO/vacation). */
+export type AutoReplyMetricRow = {
+  id?: string | number | null;
+  lead_id?: string | null;
+  message_id?: string | null;
+  intent?: string | null;
+};
+
 /** Stable identity for counting a lead; falls back to row id when unlinked. */
 export function leadKey(row: Pick<ReplyMetricRow, "id" | "lead_id">): string {
   if (row.lead_id) return `lead:${row.lead_id}`;
@@ -51,6 +59,38 @@ export function repliedLeadKeys(rows: ReadonlyArray<ReplyMetricRow>): Set<string
 
 export function countRepliedLeads(rows: ReadonlyArray<ReplyMetricRow>): number {
   return repliedLeadKeys(rows).size;
+}
+
+/**
+ * Automatic bot replies (out-of-office / vacation autoresponders) are counted
+ * separately from real human replies. One Gmail message_id is one bot reply;
+ * rows without a message_id fall back to their own id/index.
+ */
+export function botAutoReplyKeys(rows: ReadonlyArray<AutoReplyMetricRow>): Set<string> {
+  const keys = new Set<string>();
+  rows.forEach((row, index) => {
+    if (row.intent !== "autoresponder") return;
+    if (row.message_id) keys.add(`msg:${row.message_id}`);
+    else if (row.id != null) keys.add(`cls:${row.id}`);
+    else keys.add(`row:${index}`);
+  });
+  return keys;
+}
+
+export function countBotAutoReplies(rows: ReadonlyArray<AutoReplyMetricRow>): number {
+  return botAutoReplyKeys(rows).size;
+}
+
+/** Distinct leads that sent at least one automatic bot reply. */
+export function countBotAutoReplyLeads(rows: ReadonlyArray<AutoReplyMetricRow>): number {
+  const leads = new Set<string>();
+  rows.forEach((row, index) => {
+    if (row.intent !== "autoresponder") return;
+    if (row.lead_id) leads.add(`lead:${row.lead_id}`);
+    else if (row.message_id) leads.add(`msg:${row.message_id}`);
+    else leads.add(`row:${row.id ?? index}`);
+  });
+  return leads.size;
 }
 
 /** Distinct leads whose real reply was classified INTERESTED. */

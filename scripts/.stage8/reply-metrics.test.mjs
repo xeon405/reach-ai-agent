@@ -4,6 +4,8 @@
 //
 // Run: node scripts/.stage8/reply-metrics.test.mjs
 import {
+  countBotAutoReplies,
+  countBotAutoReplyLeads,
   countContactedLeads,
   countInterestedLeads,
   countRepliedLeads,
@@ -65,6 +67,22 @@ function check(ok, label, detail) {
   check(countRepliedLeads(rows) === 0, "OOO row with replied=false is not a reply", String(countRepliedLeads(rows)));
   check(countInterestedLeads(rows) === 0, "OOO row is not interested", String(countInterestedLeads(rows)));
   check(replyTimeline(rows).length === 0, "OOO row never appears in reply timeline");
+}
+
+// Bot replies (automatic out-of-office autoresponders) are counted separately
+// from real human replies so the UI can show the count and call it a bot reply.
+{
+  const cls = [
+    { id: 1, lead_id: "claire", message_id: "auto-1", intent: "autoresponder" },
+    { id: 2, lead_id: "claire", message_id: "auto-1", intent: "autoresponder" }, // duplicate message ignored
+    { id: 3, lead_id: "claire", message_id: "auto-2", intent: "autoresponder" },
+    { id: 4, lead_id: "other", message_id: "human-1", intent: "interested" },
+    { id: 5, lead_id: "third", message_id: null, intent: "autoresponder" },
+  ];
+  check(countBotAutoReplies(cls) === 3, "bot replies count distinct auto-reply messages", String(countBotAutoReplies(cls)));
+  check(countBotAutoReplyLeads(cls) === 2, "bot reply leads count distinct leads with a bot reply", String(countBotAutoReplyLeads(cls)));
+  check(countBotAutoReplies([{ id: 9, lead_id: "x", message_id: "m", intent: "question" }]) === 0,
+    "human reply classifications do not count as bot replies");
 }
 
 // Legacy unlinked rows fall back to row id so they still count once each.

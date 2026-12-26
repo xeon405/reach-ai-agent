@@ -40,6 +40,8 @@ import { toast } from "sonner";
 import { ReplyTrendChart, TREND_COLORS } from "@/components/dashboard-charts";
 import { buildReplyTrend, trendTotals, type ReplyTrendPoint } from "@/lib/trend";
 import {
+  countBotAutoReplies,
+  countBotAutoReplyLeads,
   countContactedLeads,
   countInterestedLeads,
   countRepliedLeads,
@@ -99,6 +101,7 @@ type CampaignRow = {
 type ClsRow = {
   id: number;
   lead_id: string | null;
+  message_id: string | null;
   intent: string | null;
   confidence: number | null;
   sentiment: string | null;
@@ -196,7 +199,7 @@ const INTENT_META: Record<string, { label: string; icon: React.ReactNode; color:
     color: "text-gray-500 dark:text-gray-400",
   },
   autoresponder: {
-    label: "Auto-reply",
+    label: "Bot reply",
     icon: <Bot className="h-3.5 w-3.5" />,
     color: "text-purple-600 dark:text-purple-400",
   },
@@ -252,7 +255,7 @@ function Dashboard() {
           supabase
             .from("ai_classifications")
             .select(
-              "id, lead_id, intent, confidence, sentiment, requires_human, booking_intent, interested, created_at",
+              "id, lead_id, message_id, intent, confidence, sentiment, requires_human, booking_intent, interested, created_at",
             )
             .order("created_at", { ascending: false })
             .limit(500),
@@ -345,6 +348,24 @@ function Dashboard() {
     () => meetings.filter((m) => m.booked_at >= cutoff),
     [meetings, cutoff],
   );
+
+  // Automatic bot replies (out-of-office/vacation responders) are counted in
+  // their own bucket, never folded into human replies or the reply rate.
+  const botReplyStats = useMemo(() => {
+    let clsRows = fCls;
+    if (campaignFilter !== "all") {
+      const campaignLeadIds = new Set(
+        emails
+          .filter((e) => e.campaign_id === campaignFilter && e.lead_id)
+          .map((e) => e.lead_id as string),
+      );
+      clsRows = fCls.filter((c) => !!c.lead_id && campaignLeadIds.has(c.lead_id));
+    }
+    return {
+      count: countBotAutoReplies(clsRows),
+      leads: countBotAutoReplyLeads(clsRows),
+    };
+  }, [fCls, emails, campaignFilter]);
 
   const kpis = useMemo(() => {
     const totalLeads = fLeads.length;
@@ -685,15 +706,20 @@ function Dashboard() {
       )}
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         <KpiCard icon={<Users className="h-4 w-4" />} label="Total Leads" value={kpis.totalLeads} />
         <KpiCard icon={<Send className="h-4 w-4" />} label="Emails Sent" value={kpis.totalSent} />
         <KpiCard icon={<Eye className="h-4 w-4" />} label="Opens" value={kpis.opens} />
         <KpiCard
           icon={<Reply className="h-4 w-4" />}
-          label="Replies"
+          label="Human Replies"
           value={kpis.replies}
           accent={kpis.replies > 0}
+        />
+        <KpiCard
+          icon={<Bot className="h-4 w-4 text-purple-500" />}
+          label="Bot Replies"
+          value={botReplyStats.count}
         />
         <KpiCard
           icon={<CheckCircle className="h-4 w-4 text-emerald-500" />}
@@ -708,7 +734,7 @@ function Dashboard() {
         />
         <KpiCard
           icon={<Bot className="h-4 w-4 text-purple-500" />}
-          label="AI Replies"
+          label="AI Replies Sent"
           value={kpis.aiReplies}
         />
         <KpiCard
@@ -775,7 +801,7 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <TrendTotal
             label="Emails sent"
             value={trendTotalsData.sends}
@@ -783,10 +809,16 @@ function Dashboard() {
             color={TREND_COLORS.sends}
           />
           <TrendTotal
-            label="Replied"
+            label="Human replies"
             value={trendTotalsData.replies}
             hint={`${share(trendTotalsData.replies, countContactedLeads(fEmails))}% of leads emailed`}
             color={TREND_COLORS.replies}
+          />
+          <TrendTotal
+            label="Bot replies"
+            value={botReplyStats.count}
+            hint={`${botReplyStats.leads} lead${botReplyStats.leads === 1 ? "" : "s"} · auto-replies, not counted as human replies`}
+            color="#a855f7"
           />
           <TrendTotal
             label="Interested"
@@ -830,9 +862,10 @@ function Dashboard() {
               {replyTrendData.filter((p) => p.sends > 0).length === 1
                 ? "Only one period has sends so far, so there is a single peak. "
                 : ""}
-              Each point counts distinct leads: sends by the day each email went out, replies and
-              interested by the day the human reply actually arrived. Interested means the reply
-              was classified as interested. Auto-replies never count as replies. Sent is the shaded
+              Each point counts distinct leads: sends by the day each email went out, human replies and
+              interested by the day the reply actually arrived. Interested means the reply
+              was classified as interested. Auto-replies are counted separately as bot replies and
+              never count as human replies or in the reply rate. Sent is the shaded
               area, Replied is the dashed blue line, Interested is the solid green line; when the
               numbers are equal they overlap.
             </p>
