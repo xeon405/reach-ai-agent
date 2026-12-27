@@ -145,7 +145,7 @@ export function ReviewModeCard({
           </p>
         </div>
         {inFirstRun && (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
             {remaining} left in review
           </span>
         )}
@@ -180,20 +180,20 @@ export function ReviewModeCard({
                 {option.label}
                 {active && <Check className="h-3.5 w-3.5 text-primary" />}
               </span>
-              <span className="mt-1 block text-[11px] leading-relaxed text-muted-foreground">{option.body}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{option.body}</span>
             </button>
           );
         })}
       </div>
 
-      <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
         Why {REVIEW_FIRST_SENDS}? A new account is the unknown-sender period. {REVIEW_FIRST_SENDS} emails is
         enough to catch a bad opener, tone or offer in your first session, and short enough that it never
         becomes paperwork. Approving sends exactly the text you read — nothing is rewritten after approval.
       </p>
 
       {held > 0 && (
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
           <ClipboardCheck className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
           <span>
             {held} draft{held === 1 ? "" : "s"} already waiting {held === 1 ? "is" : "are"} still held.

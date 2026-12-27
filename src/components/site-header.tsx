@@ -86,12 +86,12 @@ export function SiteHeader({
           onClick={mobile ? closeMenu : undefined}
           className={
             mobile
-              ? "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-              : "nav-link text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+              ? "flex items-center justify-between rounded-xl px-4 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-accent"
+              : "nav-link text-base font-medium text-muted-foreground transition-colors hover:text-foreground"
           }
         >
           {item.label}
-          {mobile && <ArrowRight className="h-4 w-4 text-muted-foreground/50" />}
+          {mobile && <ArrowRight className="h-5 w-5 text-muted-foreground/50" />}
         </Link>
       );
     }
@@ -103,12 +103,12 @@ export function SiteHeader({
         onClick={mobile ? closeMenu : undefined}
         className={
           mobile
-            ? "flex items-center justify-between rounded-xl px-3.5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-            : "nav-link text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            ? "flex items-center justify-between rounded-xl px-4 py-3.5 text-base font-semibold text-foreground transition-colors hover:bg-accent"
+            : "nav-link text-base font-medium text-muted-foreground transition-colors hover:text-foreground"
         }
       >
         {item.label}
-        {mobile && <ArrowRight className="h-4 w-4 text-muted-foreground/50" />}
+        {mobile && <ArrowRight className="h-5 w-5 text-muted-foreground/50" />}
       </a>
     );
   };
@@ -146,7 +146,6 @@ export function SiteHeader({
             <Button
               asChild
               variant="ghost"
-              size="sm"
               className={`rounded-full ${showNav ? "hidden lg:inline-flex" : ""}`}
             >
               <Link to="/auth" onClick={closeMenu}>
@@ -157,7 +156,6 @@ export function SiteHeader({
           {showNav && (
             <Button
               asChild
-              size="sm"
               variant={ctaVariant === "primary" ? "default" : "outline"}
               className={`hidden lg:inline-flex ${ctaClasses}`}
             >
@@ -167,7 +165,7 @@ export function SiteHeader({
             </Button>
           )}
           {!showNav && (
-            <Button asChild size="sm" variant={ctaVariant === "primary" ? "default" : "outline"} className={ctaClasses}>
+            <Button asChild variant={ctaVariant === "primary" ? "default" : "outline"} className={ctaClasses}>
               <Link to="/auth" onClick={closeMenu}>
                 {cta}
               </Link>
@@ -179,7 +177,7 @@ export function SiteHeader({
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/70 text-foreground shadow-sm transition-colors hover:bg-accent lg:hidden"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-card/70 text-foreground shadow-sm transition-colors hover:bg-accent lg:hidden"
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -195,12 +193,12 @@ export function SiteHeader({
             aria-hidden
           />
           <div className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-border/70 bg-background shadow-2xl lg:hidden">
-            <nav className="flex flex-col gap-0.5 p-2.5">
+            <nav className="flex flex-col gap-1 p-3">
               {nav!.map((item) => renderNavItem(item, true))}
-              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 px-1.5 pt-3 pb-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 px-1.5 pt-4 pb-1.5">
                 {showLangToggle && <LangToggle />}
                 {secondaryCta && (
-                  <Button asChild variant="ghost" size="sm" className="ml-auto rounded-full">
+                  <Button asChild variant="ghost" className="ml-auto rounded-full">
                     <Link to="/auth" onClick={closeMenu}>
                       {secondaryCta}
                     </Link>
@@ -208,7 +206,6 @@ export function SiteHeader({
                 )}
                 <Button
                   asChild
-                  size="sm"
                   variant={ctaVariant === "primary" ? "default" : "outline"}
                   className={`${secondaryCta ? "" : "ml-auto"} ${ctaClasses}`}
                 >

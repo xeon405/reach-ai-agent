@@ -349,10 +349,10 @@ function BillingPage() {
                       </>
                     )}
                   </Button>
-                  <p className="text-center text-[11px] text-muted-foreground">
+                  <p className="text-center text-xs text-muted-foreground">
                     Any major card or PayPal · no account needed · one-time
                   </p>
-                  <p className="text-center text-[11px] text-muted-foreground">
+                  <p className="text-center text-xs text-muted-foreground">
                     Charged in USD. Your bank may add a conversion fee.
                   </p>
                 </div>

@@ -47,6 +47,14 @@ const COUNTRIES = [
 ];
 
 const TOTAL_STEPS = 6;
+const STEP_TITLES = [
+  "Connect Gmail",
+  "Your business",
+  "Ideal customer",
+  "Your details",
+  "Voice & rules",
+  "Review & launch",
+];
 
 function Onboarding() {
   const navigate = useNavigate();
@@ -223,7 +231,7 @@ function Onboarding() {
   if (!profileLoaded) {
     return (
       <div className="mx-auto max-w-2xl">
-        <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-sm text-muted-foreground shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-base text-muted-foreground shadow-[var(--shadow-card)]">
           Loading your setup…
         </div>
       </div>
@@ -232,18 +240,24 @@ function Onboarding() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Set up your AI agent</h1>
-        <span className="rounded-full border border-border/70 bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
-          Step {step} of {TOTAL_STEPS}
-        </span>
+      <div className="mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Set up your AI agent</h1>
+          <span className="rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-sm font-semibold text-foreground shadow-sm">
+            Step {step} of {TOTAL_STEPS} · {STEP_TITLES[step - 1]}
+          </span>
+        </div>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+          Six short steps — we tell you exactly what to do next. It takes about 3 minutes, and you can
+          change anything later in Settings.
+        </p>
       </div>
 
-      <div className="mb-8 flex gap-1.5">
+      <div className="mb-8 flex gap-2">
         {Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1).map((s) => (
           <div
             key={s}
-            className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${s <= step ? "bg-primary" : "bg-muted"}`}
+            className={`h-2 flex-1 rounded-full transition-colors duration-300 ${s <= step ? "bg-primary" : "bg-muted"}`}
           />
         ))}
       </div>
@@ -252,55 +266,56 @@ function Onboarding() {
         {/* STEP 1: Connect Gmail first */}
         {step === 1 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">Connect Gmail first</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight">Connect Gmail first</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
               OutshipAi writes and sends cold emails from your own Gmail, and reads your mailbox
               only to find replies to your outreach. Connect now — the redirect to Google happens
               before you fill in your business details, so it never interrupts the form.
             </p>
-            <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4 text-sm">
-              <div className="font-medium">What Google will show you</div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+            <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4 text-base">
+              <div className="font-semibold">What Google will show you</div>
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Google will say OutshipAi is an{" "}
-                <span className="font-medium text-foreground">"unverified app."</span> That is
+                <span className="font-semibold text-foreground">"unverified app."</span> That is
                 Google's label for an app that has not completed Google's app-verification review
                 yet — it does not mean your Google account is at risk. You sign in on Google's own
                 page, and OutshipAi never sees your password.
               </p>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 To continue, click{" "}
-                <span className="font-medium text-foreground">Advanced</span>, then{" "}
-                <span className="font-medium text-foreground">Go to OutshipAi (unsafe)</span> —
+                <span className="font-semibold text-foreground">Advanced</span>, then{" "}
+                <span className="font-semibold text-foreground">Go to OutshipAi (unsafe)</span> —
                 Google uses "(unsafe)" for every unverified app. Then approve the two permissions:
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-muted-foreground">
+              <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
                 <li>
-                  <span className="font-medium text-foreground">Send email on your behalf</span> —
+                  <span className="font-semibold text-foreground">Send email on your behalf</span> —
                   so campaigns go out from your Gmail.
                 </li>
                 <li>
-                  <span className="font-medium text-foreground">Read your mailbox</span> — Google
+                  <span className="font-semibold text-foreground">Read your mailbox</span> — Google
                   requires read access to detect replies; we only look for replies to campaigns
                   you sent.
                 </li>
               </ul>
-              <p className="text-xs leading-relaxed text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 You can disconnect anytime in Settings or revoke access in your Google Account. If
                 you are not comfortable with those permissions, skip for now — nothing sends until
                 you connect Gmail in Settings before launching a campaign.
               </p>
             </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Button
+                size="lg"
                 className="flex-1 bg-primary"
                 onClick={() => {
                   window.location.href = buildGmailAuthUrl({ returnTo: "/onboarding" });
                 }}
               >
-                <Mail className="mr-2 h-4 w-4" /> Connect Gmail
+                <Mail className="h-5 w-5" /> Connect Gmail
               </Button>
-              <Button variant="outline" className="flex-1" onClick={() => setStep(2)}>
-                Skip for now <ArrowRight className="ml-2 h-4 w-4" />
+              <Button size="lg" variant="outline" className="flex-1" onClick={() => setStep(2)}>
+                Skip for now <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -309,8 +324,8 @@ function Onboarding() {
         {/* STEP 2: Your Business */}
         {step === 2 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">Tell us about your business</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight">Tell us about your business</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
               This helps the AI understand what you do before writing any outreach.
             </p>
             <div className="space-y-1.5">
@@ -321,7 +336,7 @@ function Onboarding() {
                 onChange={(e) => setBusinessDescription(e.target.value)}
                 placeholder="e.g. We build AI-powered sales automation software for B2B companies."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 One or two sentences describing what your company does.
               </p>
             </div>
@@ -333,7 +348,7 @@ function Onboarding() {
                 onChange={(e) => setOffer(e.target.value)}
                 placeholder="e.g. A monthly SaaS subscription that automates cold email outreach with AI-generated personalized messages."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Be specific — the AI uses this offer, your selling points and your website to write emails.
               </p>
             </div>
@@ -345,17 +360,18 @@ function Onboarding() {
                 onChange={(e) => setProblemSolved(e.target.value)}
                 placeholder="e.g. Sales teams waste hours writing cold emails that get ignored. Our tool writes the first email and follows up for them."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Why should anyone care? What pain do you take away?
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-3">
               <Button
+                size="lg"
                 className="flex-1 bg-primary"
                 onClick={() => setStep(3)}
                 disabled={!canNext()}
               >
-                Next <ArrowRight className="ml-2 h-4 w-4" />
+                Next: who is your ideal customer <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -364,8 +380,8 @@ function Onboarding() {
         {/* STEP 3: Target Customer */}
         {step === 3 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">Who is your ideal customer?</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight">Who is your ideal customer?</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
               Used as context when the AI writes each email and as the default for lead searches.
             </p>
             <div className="space-y-1.5">
@@ -376,7 +392,7 @@ function Onboarding() {
                 onChange={(e) => setTargetCustomer(e.target.value)}
                 placeholder="e.g. Marketing directors at mid-size SaaS companies who are struggling to generate pipeline through outbound."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Free-text description — the AI reads this to understand who you're after.
               </p>
             </div>
@@ -388,7 +404,7 @@ function Onboarding() {
                   onChange={(e) => setJobTitles(e.target.value)}
                   placeholder="e.g. Marketing Manager, VP Sales, CEO"
                 />
-                <p className="text-xs text-muted-foreground">Comma-separated</p>
+                <p className="text-sm text-muted-foreground">Comma-separated</p>
               </div>
               <div className="space-y-1.5">
                 <Label>Industries</Label>
@@ -397,7 +413,7 @@ function Onboarding() {
                   onChange={(e) => setIndustries(e.target.value)}
                   placeholder="e.g. SaaS, E-commerce, Real Estate"
                 />
-                <p className="text-xs text-muted-foreground">Comma-separated</p>
+                <p className="text-sm text-muted-foreground">Comma-separated</p>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -422,7 +438,7 @@ function Onboarding() {
                     key={c}
                     type="button"
                     onClick={() => toggleCountry(c)}
-                    className={`rounded-full border px-3 py-1.5 text-sm transition ${countries.includes(c) ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent/30"}`}
+                    className={`min-h-10 rounded-full border px-4 py-2 text-sm font-medium transition ${countries.includes(c) ? "border-primary bg-primary/15 text-primary" : "border-border hover:bg-accent/30"}`}
                   >
                     {c}
                   </button>
@@ -436,20 +452,21 @@ function Onboarding() {
                 onChange={(e) => setCities(e.target.value)}
                 placeholder="e.g. New York, London, Singapore"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 Comma-separated. Leave blank for nationwide.
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(2)}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button size="lg" variant="outline" onClick={() => setStep(2)}>
+                <ArrowLeft className="h-5 w-5" /> Back
               </Button>
               <Button
+                size="lg"
                 className="flex-1 bg-primary"
                 onClick={() => setStep(4)}
                 disabled={!canNext()}
               >
-                Next <ArrowRight className="ml-2 h-4 w-4" />
+                Next: your details &amp; links <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -458,8 +475,8 @@ function Onboarding() {
         {/* STEP 4: Links & Assets */}
         {step === 4 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">Your details &amp; links</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight">Your details &amp; links</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
               How the AI represents you and where it sends people.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -494,9 +511,9 @@ function Onboarding() {
                 className={addressError ? "border-destructive" : undefined}
               />
               {addressError ? (
-                <p className="text-xs font-medium text-destructive">{addressError}</p>
+                <p className="text-sm font-medium text-destructive">{addressError}</p>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm leading-relaxed text-muted-foreground">
                   Your real business name and street address. We use the pair only to keep one free
                   trial per business — a duplicate has to confirm it owns that business's domain. It is
                   never published or shown to the people you email; the postal address in your email
@@ -511,7 +528,7 @@ function Onboarding() {
                 onChange={(e) => setWebsiteUrl(e.target.value)}
                 placeholder="https://yourproduct.com"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Used as background when the AI drafts replies for you to review. With Autopilot
                 replies switched on for a campaign, the AI can answer simple questions from it and
                 point people to your site. If you leave the booking link blank, this URL is also
@@ -525,7 +542,7 @@ function Onboarding() {
                 onChange={(e) => setBookingLink(e.target.value)}
                 placeholder="https://cal.com/you/15min"
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 When set, this is added as the plain-text link on the "Want to take a look?" line
                 of each first-touch and six-month re-touch email (preferred over your website
                 URL). Follow-ups stay link-free. To track confirmed bookings automatically, connect
@@ -537,26 +554,27 @@ function Onboarding() {
                 type="checkbox"
                 checked={hasProductImage}
                 onChange={(e) => setHasProductImage(e.target.checked)}
-                className="h-4 w-4 rounded border-input accent-primary"
+                className="h-5 w-5 rounded border-input accent-primary"
               />
               <div>
-                <div className="text-sm font-medium">I have a product/demo image to include</div>
-                <div className="text-xs text-muted-foreground">
+                <div className="text-base font-medium">I have a product/demo image to include</div>
+                <div className="text-sm text-muted-foreground">
                   You can upload it later in Settings.
                 </div>
               </div>
             </div>
             {!gmailConnected && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Gmail is not connected yet. You can connect it in Settings anytime before launching
                 a campaign — nothing sends without it.
               </p>
             )}
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(3)}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button size="lg" variant="outline" onClick={() => setStep(3)}>
+                <ArrowLeft className="h-5 w-5" /> Back
               </Button>
               <Button
+                size="lg"
                 className="flex-1 bg-primary"
                 onClick={() => {
                   // Left clickable on purpose: a disabled button gives no
@@ -574,7 +592,7 @@ function Onboarding() {
                   setStep(5);
                 }}
               >
-                Next <ArrowRight className="ml-2 h-4 w-4" />
+                Next: how the AI talks <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -583,8 +601,8 @@ function Onboarding() {
         {/* STEP 5: Voice & Guardrails */}
         {step === 5 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">How the AI communicates</h2>
-            <p className="text-sm text-muted-foreground">
+            <h2 className="text-2xl font-semibold tracking-tight">How the AI communicates</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
               Set the tone and guardrails — what the AI should and should never say.
             </p>
             <div className="space-y-1.5">
@@ -595,7 +613,7 @@ function Onboarding() {
                 onChange={(e) => setCommunicationStyle(e.target.value)}
                 placeholder="e.g. Be direct and value-focused. Sound like a peer, not a salesperson."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Product facts and tone used when the AI drafts replies to leads (with Autopilot
                 replies on) and in support chat — not in cold emails. Cold emails use your email
                 voice in Settings.
@@ -609,7 +627,7 @@ function Onboarding() {
                 onChange={(e) => setDontClaim(e.target.value)}
                 placeholder="e.g. Never promise specific revenue numbers. Never claim we're endorsed by competitors. Never mention pricing — book a call for that."
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Guardrails — the AI will not say anything you list here.
               </p>
             </div>
@@ -621,16 +639,16 @@ function Onboarding() {
                 onChange={(e) => setSignature(e.target.value)}
                 placeholder={"Alex Rivera\nFounder, Acme Inc.\n+1 555 010 2030"}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Appended to every email your agent sends, including follow-ups.
               </p>
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(4)}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button size="lg" variant="outline" onClick={() => setStep(4)}>
+                <ArrowLeft className="h-5 w-5" /> Back
               </Button>
-              <Button className="flex-1 bg-primary" onClick={() => setStep(6)}>
-                Review &amp; Launch <ArrowRight className="ml-2 h-4 w-4" />
+              <Button size="lg" className="flex-1 bg-primary" onClick={() => setStep(6)}>
+                Review &amp; Launch <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -639,8 +657,12 @@ function Onboarding() {
         {/* STEP 6: Review & Launch */}
         {step === 6 && (
           <div className="space-y-5">
-            <h2 className="text-xl font-semibold">Review your setup</h2>
-            <div className="rounded-xl border border-border bg-background/40 p-5 text-sm space-y-0.5">
+            <h2 className="text-2xl font-semibold tracking-tight">Review your setup</h2>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              Check everything looks right, then press <strong className="font-semibold text-foreground">Launch My AI Agent</strong>.
+              You can edit any of this later in Settings.
+            </p>
+            <div className="rounded-xl border border-border bg-background/40 p-5 text-base space-y-0.5">
               <Row label="Your business">{businessDescription || "—"}</Row>
               <Row label="Product / service">{offer || "—"}</Row>
               <Row label="Problem solved">{problemSolved || "—"}</Row>
@@ -677,17 +699,17 @@ function Onboarding() {
                 )}
               </Row>
             </div>
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
+            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-base leading-relaxed text-muted-foreground">
               The AI writes each email from the offer, audience and voice details above, plus the
               business details on each lead in your list (company, category, city, and website or
               phone when saved). It will not invent facts about your product.
             </div>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(5)}>
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+            <div className="flex flex-col-reverse gap-3 sm:flex-row">
+              <Button size="lg" variant="outline" onClick={() => setStep(5)}>
+                <ArrowLeft className="h-5 w-5" /> Back
               </Button>
-              <Button className="flex-1 bg-primary" onClick={launch} disabled={saving}>
-                <Rocket className="mr-2 h-4 w-4" /> Launch My AI Agent
+              <Button size="lg" className="flex-1 bg-primary" onClick={launch} disabled={saving}>
+                <Rocket className="h-5 w-5" /> {saving ? "Launching…" : "Launch My AI Agent"}
               </Button>
             </div>
           </div>

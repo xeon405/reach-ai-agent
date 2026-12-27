@@ -48,6 +48,7 @@ import {
   leadReplyRate,
 } from "@/lib/reply-metrics";
 import { SendGate } from "@/components/send-gate";
+import { NextStepButton, NextStepCard, SetupProgress, type SetupStep } from "@/components/next-step";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -220,6 +221,7 @@ function Dashboard() {
   const [tracking, setTracking] = useState<TrackRow[]>([]);
   const [suppressions, setSuppressions] = useState<SuppressRow[]>([]);
   const [meetings, setMeetings] = useState<MeetingRow[]>([]);
+  const [profile, setProfile] = useState<{ gmail_connected: boolean | null } | null>(null);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState<number>(3650);
   const [campaignFilter, setCampaignFilter] = useState<string>("all");
@@ -232,7 +234,9 @@ function Dashboard() {
   async function loadAll() {
     setLoading(true);
     try {
-      const [leadsR, emailsR, campsR, clsR, auditR, alertR, trackR, supR, meetR] =
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData.user?.id;
+      const [leadsR, emailsR, campsR, clsR, auditR, alertR, trackR, supR, meetR, profileR] =
         await Promise.all([
           supabase
             .from("leads")
@@ -284,6 +288,13 @@ function Dashboard() {
             .select("id, campaign_id, status, provider, booked_at, start_time")
             .order("booked_at", { ascending: false })
             .limit(500),
+          uid
+            ? supabase
+                .from("profiles")
+                .select("gmail_connected")
+                .eq("id", uid)
+                .maybeSingle()
+            : Promise.resolve({ data: null }),
         ]);
       setLeads((leadsR.data as LeadRow[]) ?? []);
       setEmails((emailsR.data as EmailRow[]) ?? []);
@@ -294,6 +305,7 @@ function Dashboard() {
       setTracking((trackR.data as TrackRow[]) ?? []);
       setSuppressions((supR.data as SuppressRow[]) ?? []);
       setMeetings((meetR.data as MeetingRow[]) ?? []);
+      setProfile((profileR.data as { gmail_connected: boolean | null } | null) ?? null);
     } catch (e) {
       console.error("dashboard: failed to load analytics", e);
     } finally {
@@ -602,6 +614,120 @@ function Dashboard() {
     return { rate: current, delta };
   }, [fEmails, emails, cutoff, dateRange, campaignFilter]);
 
+  // Getting-started milestones — the same three things support walks a new
+  // user through, checked against real data loaded above (no extra guesses).
+  const setupSteps: SetupStep[] = [
+    {
+      label: "Connect Gmail",
+      hint: "Send from your own real inbox",
+      done: Boolean(profile?.gmail_connected),
+      to: "/settings",
+    },
+    {
+      label: "Add contacts",
+      hint: "Import a CSV or find leads with AI",
+      done: leads.length > 0,
+      to: "/leads",
+    },
+    {
+      label: "Create a campaign",
+      hint: "We write the first email for you",
+      done: campaigns.length > 0,
+      to: "/campaigns",
+    },
+  ];
+  const setupDoneCount = setupSteps.filter((s) => s.done).length;
+  const setupComplete = setupDoneCount === setupSteps.length;
+  const allRepliedLeads = countRepliedLeads(emails);
+  const allInterestedLeads = countInterestedLeads(emails);
+  const hasActiveCampaign = campaigns.some((c) => c.status === "active");
+
+  let guide: {
+    step?: number;
+    title: string;
+    description: string;
+    to: string;
+    cta: string;
+    icon: React.ReactNode;
+  } | null = null;
+  if (profile) {
+    if (!profile.gmail_connected) {
+      guide = {
+        step: 1,
+        title: "Connect your Gmail to start sending",
+        description:
+          "OutshipAi writes and sends from your own inbox. It takes one click in Settings — nothing sends until you connect, and you can disconnect anytime.",
+        to: "/settings",
+        cta: "Connect Gmail",
+        icon: <Mail className="h-5 w-5" aria-hidden />,
+      };
+    } else if (leads.length === 0) {
+      guide = {
+        step: 2,
+        title: "Add your first contacts",
+        description:
+          "Import a CSV or use Find Leads with AI to build a list of people to email. Start with 10–25 people in one niche.",
+        to: "/leads",
+        cta: "Add contacts",
+        icon: <Users className="h-5 w-5" aria-hidden />,
+      };
+    } else if (campaigns.length === 0) {
+      guide = {
+        step: 3,
+        title: "Create your first campaign",
+        description:
+          "Tell us who to target and the AI writes a personal first email for each contact. You review every email before it sends.",
+        to: "/campaigns",
+        cta: "Create a campaign",
+        icon: <Send className="h-5 w-5" aria-hidden />,
+      };
+    } else if (allInterestedLeads > 0) {
+      guide = {
+        title: `${allInterestedLeads} interested ${allInterestedLeads === 1 ? "person is" : "people are"} waiting`,
+        description:
+          "Open Conversations to read their reply and send a personal answer while it is warm.",
+        to: "/emails",
+        cta: "Open conversations",
+        icon: <MessageSquare className="h-5 w-5" aria-hidden />,
+      };
+    } else if (allRepliedLeads > 0) {
+      guide = {
+        title: "Read and answer your replies",
+        description: `${allRepliedLeads} human ${allRepliedLeads === 1 ? "reply has" : "replies have"} arrived so far. Conversations is where replies land — open it to read and respond.`,
+        to: "/emails",
+        cta: "Open conversations",
+        icon: <Reply className="h-5 w-5" aria-hidden />,
+      };
+    } else if (emails.length === 0) {
+      guide = hasActiveCampaign
+        ? {
+            title: "Approve your first emails in Review",
+            description:
+              "New accounts hold each email for review before sending. Read the first drafts and approve them — after your first 5 sends, emails go out automatically.",
+            to: "/review",
+            cta: "Open Review",
+            icon: <CheckCircle className="h-5 w-5" aria-hidden />,
+          }
+        : {
+            title: "Launch your campaign to start sending",
+            description:
+              "Your campaign is ready. Open Campaigns and start it — the first emails will wait in Review for your OK.",
+            to: "/campaigns",
+            cta: "Open campaigns",
+            icon: <Rocket className="h-5 w-5" aria-hidden />,
+          };
+    } else {
+      guide = {
+        title: "Keep your pipeline moving",
+        description:
+          "Emails are out and follow-ups run automatically. Add more contacts to reach more people, and check Conversations for new replies.",
+        to: "/leads",
+        cta: "Add more contacts",
+        icon: <Users className="h-5 w-5" aria-hidden />,
+      };
+    }
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -630,25 +756,26 @@ function Dashboard() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Outreach performance overview</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            Here is what to do next, and how your outreach is doing.
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
             className="rounded-full"
             onClick={() => setAlertPanelOpen(!alertPanelOpen)}
           >
-            <Bell className="h-3.5 w-3.5" /> Alerts
+            <Bell className="h-4 w-4" /> Alerts
             {unreadAlerts > 0 && (
               <Badge
                 variant="secondary"
-                className="inline-flex h-4 min-w-4 items-center justify-center px-1 text-[10px]"
+                className="inline-flex h-5 min-w-5 items-center justify-center px-1.5 text-xs"
               >
                 {unreadAlerts}
               </Badge>
@@ -659,13 +786,38 @@ function Dashboard() {
 
       {/* Toolbar */}
       <SendGate />
+
+      {guide && (
+        <NextStepCard
+          step={guide.step}
+          eyebrow={guide.step ? "Next step" : "Next step"}
+          title={guide.title}
+          description={guide.description}
+          icon={guide.icon}
+          action={<NextStepButton to={guide.to}>{guide.cta}</NextStepButton>}
+        />
+      )}
+
+      {profile && !setupComplete && (
+        <section aria-label="Getting started" className="shrink-0">
+          <h2 className="mb-3 text-base font-semibold tracking-tight">
+            Getting started{" "}
+            <span className="font-normal text-muted-foreground">
+              — {setupDoneCount} of {setupSteps.length} done
+            </span>
+          </h2>
+          <SetupProgress steps={setupSteps} />
+        </section>
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
-          <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Filter className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <select
             value={campaignFilter}
             onChange={(e) => setCampaignFilter(e.target.value)}
-            className="h-9 appearance-none rounded-full border border-border/70 bg-card pl-8 pr-8 text-xs font-medium shadow-sm outline-none transition-colors hover:bg-accent focus:ring-2 focus:ring-ring/30"
+            aria-label="Filter dashboard by campaign"
+            className="h-11 appearance-none rounded-full border border-border/70 bg-card pl-10 pr-10 text-sm font-medium shadow-sm outline-none transition-colors hover:bg-accent focus:ring-[3px] focus:ring-ring/25"
           >
             <option value="all">All campaigns</option>
             {campaigns.map((c) => (
@@ -674,32 +826,32 @@ function Dashboard() {
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+          <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         </div>
       </div>
 
       {/* Alerts Panel */}
       {alertPanelOpen && (
         <div className="max-h-96 space-y-3 overflow-y-auto rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Recent Alerts</h2>
+          <h2 className="text-base font-semibold text-foreground">Recent alerts</h2>
           {fAlerts.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No alerts in this period.</p>
+            <p className="text-base text-muted-foreground">No alerts in this period.</p>
           ) : (
             <div className="divide-y divide-border">
               {fAlerts.slice(0, 20).map((a) => (
                 <div
                   key={a.id}
-                  className={`flex items-start gap-3 py-2 ${a.read ? "opacity-50" : ""}`}
+                  className={`flex items-start gap-3 py-2.5 ${a.read ? "opacity-50" : ""}`}
                 >
                   <div
-                    className={`mt-1 h-2 w-2 shrink-0 rounded-full ${a.read ? "bg-muted" : a.priority === "high" ? "bg-red-500" : "bg-blue-500"}`}
+                    className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.read ? "bg-muted" : a.priority === "high" ? "bg-red-500" : "bg-blue-500"}`}
                   />
                   <div className="flex-1 min-w-0">
-                    <span className="text-sm font-medium">{a.title}</span>
+                    <span className="text-base font-medium">{a.title}</span>
                     {a.body && (
-                      <p className="text-xs text-muted-foreground line-clamp-1 mt-0.5">{a.body}</p>
+                      <p className="mt-0.5 text-sm text-muted-foreground line-clamp-2">{a.body}</p>
                     )}
-                    <span className="text-xs text-muted-foreground/60">
+                    <span className="text-xs text-muted-foreground/70">
                       {new Date(a.created_at).toLocaleString()}
                     </span>
                   </div>
@@ -764,20 +916,20 @@ function Dashboard() {
 
       {/* Time range lives next to the numbers it changes. */}
       <Section title="Outreach totals" icon={<TrendingUp className="h-4 w-4" />}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-sm font-semibold text-muted-foreground">
               Time range
             </span>
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-background p-0.5">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border bg-background p-1">
               {DATE_RANGES.map((dr) => (
                 <button
                   key={dr.days}
                   onClick={() => setDateRange(dr.days)}
                   aria-pressed={dateRange === dr.days}
-                  className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
+                  className={`min-h-9 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     dateRange === dr.days
-                      ? "bg-primary text-primary-foreground"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
                   }`}
                 >
@@ -786,7 +938,7 @@ function Dashboard() {
               ))}
             </div>
           </div>
-          <div className="text-xs text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             Reply rate{" "}
             <span className="font-semibold text-foreground">
               {(replyStats.rate * 100).toFixed(1)}%
@@ -834,12 +986,12 @@ function Dashboard() {
         </div>
 
         {replyTrendData.length === 0 ? (
-          <p className="mt-4 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+          <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-base text-muted-foreground">
             No emails sent in this period yet. These are real zeros, not a loading state.
           </p>
         ) : (
-          <div className="mt-3">
-            <div className="mb-2 flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
               {[
                 { label: "Sent", color: TREND_COLORS.sends, dash: undefined },
                 { label: "Replied", color: TREND_COLORS.replies, dash: "8 4" },
@@ -863,7 +1015,7 @@ function Dashboard() {
               <span className="ml-auto">Lines are counts. Hover a point for exact numbers.</span>
             </div>
             <ReplyTrendChart data={replyTrendData} />
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {replyTrendData.filter((p) => p.sends > 0).length === 1
                 ? "Only one period has sends so far, so there is a single peak. "
                 : ""}
@@ -885,20 +1037,20 @@ function Dashboard() {
           <Section title="Conversion Funnel" icon={<TrendingUp className="h-4 w-4" />}>
             <div className="space-y-4">
               {funnel.map((stage) => (
-                <div key={stage.label} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-3 text-sm">
+                <div key={stage.label} className="space-y-2">
+                  <div className="flex items-center justify-between gap-3 text-base">
                     <span className="text-muted-foreground">{stage.label}</span>
                     <span className="tabular-nums">
                       <span className="font-semibold">{stage.value}</span>
-                      <span className="ml-2 text-xs text-muted-foreground">{stage.pct}%</span>
+                      <span className="ml-2 text-sm text-muted-foreground">{stage.pct}%</span>
                     </span>
                   </div>
-                  <Progress value={stage.pct} className="h-2" />
+                  <Progress value={stage.pct} className="h-2.5" />
                 </div>
               ))}
             </div>
             {funnel[0].value === 0 && (
-              <p className="mt-4 text-center text-sm text-muted-foreground">
+              <p className="mt-4 text-center text-base text-muted-foreground">
                 Nothing found in this period. Start a campaign to see your results.
               </p>
             )}
@@ -907,7 +1059,7 @@ function Dashboard() {
           {/* Human Conversion Analytics */}
           <Section title="Human Conversion Analytics" icon={<Hand className="h-4 w-4" />}>
             {fAudit.length === 0 && fEmails.length === 0 ? (
-              <p className="text-center text-sm text-muted-foreground">
+              <p className="text-center text-base text-muted-foreground">
                 No data yet. Human conversion analytics appear after replies are received.
               </p>
             ) : (
@@ -1049,7 +1201,7 @@ function Dashboard() {
               <StatCard label="Booking Rate" value={`${emailPerf.bookingRate}%`} />
             </div>
             {emailPerf.sent === 0 && (
-              <p className="mt-3 text-center text-sm text-muted-foreground">
+              <p className="mt-3 text-center text-base text-muted-foreground">
                 No emails sent in this period.
               </p>
             )}
@@ -1103,7 +1255,7 @@ function Dashboard() {
                   </div>
                 )}
                 {aiPerf.totalCls === 0 && (
-                  <p className="text-center text-sm text-muted-foreground">
+                  <p className="text-center text-base text-muted-foreground">
                     No AI classifications yet.
                   </p>
                 )}
@@ -1177,7 +1329,7 @@ function Dashboard() {
       {/* Campaign Performance */}
       <Section title="Campaign Performance" icon={<BarChart3 className="h-4 w-4" />}>
         {campaignPerf.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">No campaigns created yet.</p>
+          <p className="text-center text-base text-muted-foreground">No campaigns created yet.</p>
         ) : (
           <>
             {/* Phone: one card per campaign, no sideways scrolling */}
@@ -1186,8 +1338,8 @@ function Dashboard() {
                 <div key={c.id} className="rounded-xl border border-border/60 bg-muted/25 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-semibold">{c.name}</div>
-                      <div className="text-[11px] text-muted-foreground">
+                      <div className="truncate text-base font-semibold">{c.name}</div>
+                      <div className="text-sm text-muted-foreground">
                         {c.autopilot ? "Autopilot" : "Manual"} · {c.cLeads} leads
                       </div>
                     </div>
@@ -1210,14 +1362,14 @@ function Dashboard() {
                       ["Interested", c.positives],
                     ].map(([label, value]) => (
                       <div key={label} className="rounded-lg bg-card px-1 py-2">
-                        <div className="text-sm font-semibold tabular-nums">{value}</div>
-                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        <div className="text-base font-semibold tabular-nums">{value}</div>
+                        <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                           {label}
                         </div>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>
                       {c.bookings} bookings · {c.bounces} bounces
                     </span>
@@ -1287,7 +1439,7 @@ function Dashboard() {
       {/* Activity Timeline */}
       <Section title="Activity Timeline" icon={<Clock className="h-4 w-4" />}>
         {fAudit.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">No activity in this period.</p>
+          <p className="text-center text-base text-muted-foreground">No activity in this period.</p>
         ) : (
           <div className="space-y-0 max-h-96 overflow-y-auto">
             {fAudit.slice(0, 50).map((a) => {
@@ -1304,7 +1456,7 @@ function Dashboard() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold uppercase text-muted-foreground">
+                      <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                         {a.event}
                       </span>
                       {a.campaign_id && (
@@ -1350,9 +1502,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
-      <h2 className="mb-4 flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
+    <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-6">
+      <h2 className="mb-4 flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground sm:text-lg">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
           {icon}
         </span>
         {title}
@@ -1379,12 +1531,12 @@ function TrendTotal({
 }) {
   return (
     <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
         {label}
       </div>
-      <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>
+      <div className="mt-1 text-3xl font-semibold tabular-nums">{value}</div>
+      <div className="mt-1 text-sm leading-relaxed text-muted-foreground">{hint}</div>
     </div>
   );
 }
@@ -1412,11 +1564,11 @@ function KpiCard({
             : "border-border/70 bg-card"
       }`}
     >
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/70 text-foreground/80">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/70 text-foreground/80 [&_svg]:h-5 [&_svg]:w-5">
         {icon}
       </div>
-      <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
-      <div className="mt-0.5 text-xs text-muted-foreground">{label}</div>
+      <div className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-1 text-sm font-medium text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -1434,15 +1586,15 @@ function StatCard({
 }) {
   return (
     <div
-      className={`rounded-xl border p-3.5 ${
+      className={`rounded-xl border p-4 ${
         warn
           ? "border-amber-500/25 bg-amber-50/40 dark:bg-amber-950/15"
           : "border-border/60 bg-muted/25"
       }`}
     >
-      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className="text-sm font-medium text-muted-foreground">{label}</div>
       <div
-        className={`mt-1 text-xl font-semibold tabular-nums tracking-tight ${accent ? "text-emerald-600 dark:text-emerald-400" : warn ? "text-amber-600 dark:text-amber-400" : ""}`}
+        className={`mt-1 text-2xl font-semibold tabular-nums tracking-tight ${accent ? "text-emerald-600 dark:text-emerald-400" : warn ? "text-amber-600 dark:text-amber-400" : ""}`}
       >
         {value}
       </div>

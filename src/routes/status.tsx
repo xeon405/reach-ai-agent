@@ -85,9 +85,12 @@ function StatusPage() {
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
           {checkedAt === null ? "Checking systems…" : allUp ? "All checks passed" : "Some checks failed"}
         </h1>
-        <p className="mt-3 text-sm text-muted-foreground">Checked from your browser · refreshes every 60 seconds. A red row can also mean a network block on your side.</p>
-        <Button variant="outline" size="sm" className="mt-4" onClick={() => void runAll()}>
-          <RefreshCw className="mr-2 h-3.5 w-3.5" /> Refresh now
+        <p className="mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
+          Checked from your browser · refreshes every 60 seconds. A red row can also mean a network
+          block on your side.
+        </p>
+        <Button variant="outline" className="mt-4" onClick={() => void runAll()}>
+          <RefreshCw className="mr-2 h-4 w-4" /> Refresh now
         </Button>
       </section>
 
@@ -99,16 +102,16 @@ function StatusPage() {
               {r.state === "down" && <XCircle className="h-5 w-5 text-destructive" />}
               {r.state === "checking" && <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />}
               <div>
-                <div className="text-sm font-semibold">{r.name}</div>
-                <div className="text-xs text-muted-foreground">{r.detail}</div>
+                <div className="text-base font-semibold">{r.name}</div>
+                <div className="text-sm text-muted-foreground">{r.detail}</div>
               </div>
             </div>
-            <div className="text-xs font-medium text-muted-foreground">
+            <div className="text-right text-sm font-medium text-muted-foreground">
               {r.state === "up" ? `Operational${r.ms !== null ? ` · ${r.ms}ms` : ""}` : r.state === "down" ? "Check failed" : "…"}
             </div>
           </div>
         ))}
-        <p className="pt-4 text-center text-xs text-muted-foreground">
+        <p className="pt-4 text-center text-sm text-muted-foreground">
           Still stuck? Email{" "}
           <a href="mailto:outshipai@gmail.com" className="underline hover:text-foreground">outshipai@gmail.com</a>{" "}
           — a person replies, usually within 24 hours.

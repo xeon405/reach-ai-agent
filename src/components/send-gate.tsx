@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { AlertTriangle, ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 /**
  * One banner, one reason. Uses send_block_reason() so the app can never disagree
@@ -77,21 +78,25 @@ export function SendGate({ className = "" }: { className?: string }) {
 
   return (
     <div
-      className={`flex flex-col gap-3 rounded-xl border border-amber-300/60 bg-amber-50 p-4 text-sm dark:border-amber-500/30 dark:bg-amber-900/15 ${className}`}
+      role="status"
+      className={`flex flex-col gap-4 rounded-2xl border border-amber-300/70 bg-amber-50 p-4 text-base dark:border-amber-500/30 dark:bg-amber-900/15 sm:flex-row sm:items-center sm:justify-between sm:p-5 ${className}`}
     >
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
         <div>
-          <div className="font-medium text-amber-900 dark:text-amber-200">{c.title}</div>
-          <p className="mt-1 text-amber-800/90 dark:text-amber-200/80">{c.body}</p>
+          <div className="text-lg font-semibold leading-snug text-amber-950 dark:text-amber-100">{c.title}</div>
+          <p className="mt-1 leading-relaxed text-amber-900/90 dark:text-amber-200/85">{c.body}</p>
         </div>
       </div>
       {c.cta && c.to && (
-        <Link to={c.to} className="self-start">
-          <span className="inline-flex items-center gap-1 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-amber-700">
-            {c.cta} <ArrowRight className="h-3.5 w-3.5" />
-          </span>
-        </Link>
+        <Button
+          asChild
+          className="w-full shrink-0 self-stretch border-amber-600 bg-amber-600 text-white shadow-sm hover:bg-amber-700 hover:shadow-md sm:w-auto sm:self-center [&_svg]:text-white"
+        >
+          <Link to={c.to}>
+            {c.cta} <ArrowRight aria-hidden />
+          </Link>
+        </Button>
       )}
     </div>
   );

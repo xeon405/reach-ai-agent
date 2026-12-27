@@ -164,19 +164,19 @@ export function NotificationBell({ className = "" }: { className?: string }) {
           className={cn("relative", className)}
           aria-label="Notifications"
         >
-          <Bell className="h-4 w-4" />
+          <Bell className="h-[19px] w-[19px]" />
           {unread > 0 && (
-            <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white">
+            <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs font-semibold text-white">
               {unread > 99 ? "99+" : unread}
             </span>
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <div className="flex items-center justify-between border-b px-4 py-2">
-          <span className="text-sm font-medium">Notifications</span>
-          <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={markAllRead} disabled={unread === 0}>
-            <CheckCheck className="h-3.5 w-3.5" />
+      <PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)] p-0">
+        <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
+          <span className="text-base font-semibold">Notifications</span>
+          <Button variant="ghost" size="sm" className="gap-1 text-sm" onClick={markAllRead} disabled={unread === 0}>
+            <CheckCheck className="h-4 w-4" />
             Mark all read
           </Button>
         </div>

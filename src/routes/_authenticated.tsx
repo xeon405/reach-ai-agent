@@ -215,18 +215,18 @@ function AuthenticatedLayout() {
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-lg p-1.5 text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="rounded-lg p-2 text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             {collapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-5 w-5" />
             ) : (
-              <PanelLeftClose className="h-4 w-4" />
+              <PanelLeftClose className="h-5 w-5" />
             )}
           </button>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
           {!collapsed && (
-            <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/40">
+            <div className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/40">
               Workspace
             </div>
           )}
@@ -236,14 +236,14 @@ function AuthenticatedLayout() {
               to={item.url}
               title={collapsed ? t(item.tKey) : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                "flex items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-all duration-200",
                 collapsed && "justify-center px-0",
                 isActive(path, item.url)
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
-              <item.icon className="h-4 w-4 shrink-0" />
+              <item.icon className="h-[19px] w-[19px] shrink-0" />
               {!collapsed && <span className="truncate">{t(item.tKey)}</span>}
             </Link>
           ))}
@@ -252,14 +252,14 @@ function AuthenticatedLayout() {
               to="/admin"
               title={collapsed ? "Admin" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                "flex items-center gap-3 rounded-xl px-3 py-3 text-base font-medium transition-all duration-200",
                 collapsed && "justify-center px-0",
                 isActive(path, "/admin")
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                  : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
-              <adminNav.icon className="h-4 w-4 shrink-0" />
+              <adminNav.icon className="h-[19px] w-[19px] shrink-0" />
               {!collapsed && <span className="truncate">Admin</span>}
             </Link>
           )}
@@ -270,28 +270,28 @@ function AuthenticatedLayout() {
               onClick={signOut}
               aria-label="Sign out"
               title="Sign out"
-              className="flex w-full items-center justify-center rounded-xl px-3 py-2.5 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-destructive"
+              className="flex w-full items-center justify-center rounded-xl px-3 py-3 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-destructive"
             >
-              <LogOut className="h-4 w-4 shrink-0" />
+              <LogOut className="h-[18px] w-[18px] shrink-0" />
             </button>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 p-2">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+            <div className="flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 p-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                 {userInitial}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-medium text-sidebar-foreground">
+                <div className="truncate text-sm font-medium text-sidebar-foreground">
                   {user.email}
                 </div>
-                <div className="text-[10px] text-sidebar-foreground/50">Signed in</div>
+                <div className="text-xs text-sidebar-foreground/60">Signed in</div>
               </div>
               <button
                 onClick={signOut}
                 aria-label="Sign out"
                 title="Sign out"
-                className="rounded-lg p-1.5 text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-destructive"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-destructive"
               >
-                <LogOut className="h-4 w-4 shrink-0" />
+                <LogOut className="h-[18px] w-[18px] shrink-0" />
               </button>
             </div>
           )}
@@ -300,23 +300,23 @@ function AuthenticatedLayout() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top app bar */}
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl md:px-8">
+        <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl md:px-8">
           <button
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/60 bg-card/70 text-foreground transition-colors hover:bg-accent lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-border/60 bg-card/70 text-foreground transition-colors hover:bg-accent lg:hidden"
           >
-            <Menu className="h-4.5 w-4.5" />
+            <Menu className="h-5 w-5" />
           </button>
           <div className="flex min-w-0 items-center gap-2">
             <span className="hidden text-sm text-muted-foreground lg:inline">OutshipAi</span>
             <span className="hidden text-muted-foreground/40 lg:inline">/</span>
-            <span className="truncate text-[15px] font-semibold tracking-tight">{currentTitle}</span>
+            <span className="truncate text-lg font-semibold tracking-tight">{currentTitle}</span>
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-2">
             <ThemeToggle />
             <NotificationBell />
-            <div className="ml-1 hidden h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground lg:flex">
+            <div className="ml-1 hidden h-10 w-10 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground lg:flex">
               {userInitial}
             </div>
           </div>
@@ -341,18 +341,18 @@ function AuthenticatedLayout() {
                 <button
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close menu"
-                  className="rounded-lg p-2 text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
               <div className="mx-4 mb-3 flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 p-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
                   {userInitial}
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-medium">{user.email}</div>
-                  <div className="text-[10px] text-sidebar-foreground/50">Signed in</div>
+                  <div className="truncate text-sm font-medium">{user.email}</div>
+                  <div className="text-xs text-sidebar-foreground/60">Signed in</div>
                 </div>
               </div>
               <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
@@ -362,13 +362,13 @@ function AuthenticatedLayout() {
                     to={item.url}
                     onClick={() => setMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3 py-3.5 text-base font-medium transition-colors",
                       isActive(path, item.url)
                         ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                     )}
                   >
-                    <item.icon className="h-4 w-4 shrink-0" />
+                    <item.icon className="h-5 w-5 shrink-0" />
                     {t(item.tKey)}
                   </Link>
                 ))}
@@ -379,9 +379,9 @@ function AuthenticatedLayout() {
                     setMenuOpen(false);
                     signOut();
                   }}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-sidebar-accent"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-3.5 text-base font-medium text-destructive transition-colors hover:bg-sidebar-accent"
                 >
-                  <LogOut className="h-4 w-4 shrink-0" />
+                  <LogOut className="h-5 w-5 shrink-0" />
                   Sign out
                 </button>
               </div>
@@ -394,8 +394,8 @@ function AuthenticatedLayout() {
           {moreOpen && (
             <>
               <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" onClick={() => setMoreOpen(false)} />
-              <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-2xl border border-border/60 bg-popover p-2 shadow-2xl">
-                <div className="px-3 pb-2 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <div className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 max-h-[min(70dvh,34rem)] overflow-y-auto rounded-2xl border border-border/60 bg-popover p-2.5 shadow-2xl">
+                <div className="truncate px-3 pb-2 pt-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   {user.email}
                 </div>
                 {moreItems.map((item) => (
@@ -404,13 +404,13 @@ function AuthenticatedLayout() {
                     to={item.url}
                     onClick={() => setMoreOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3 py-3.5 text-base font-medium transition-colors",
                       isActive(path, item.url)
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-accent",
                     )}
                   >
-                    <item.icon className="h-4 w-4" />
+                    <item.icon className="h-5 w-5" />
                     {t(item.tKey)}
                   </Link>
                 ))}
@@ -419,13 +419,13 @@ function AuthenticatedLayout() {
                     to="/admin"
                     onClick={() => setMoreOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3 py-3.5 text-base font-medium transition-colors",
                       isActive(path, "/admin")
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-accent",
                     )}
                   >
-                    <adminNav.icon className="h-4 w-4" />
+                    <adminNav.icon className="h-5 w-5" />
                     Admin
                   </Link>
                 )}
@@ -434,15 +434,15 @@ function AuthenticatedLayout() {
                     setMoreOpen(false);
                     signOut();
                   }}
-                  className="mt-1 flex w-full items-center gap-3 rounded-xl border-t border-border/60 px-3 py-2.5 text-sm font-medium text-destructive hover:bg-accent/60"
+                  className="mt-1.5 flex w-full items-center gap-3 rounded-xl border-t border-border/60 px-3 py-3.5 text-base font-medium text-destructive hover:bg-accent/60"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-5 w-5" />
                   Sign out
                 </button>
               </div>
             </>
           )}
-          <div className="mx-auto grid max-w-md grid-cols-5 px-1.5">
+          <div className="mx-auto grid max-w-md grid-cols-5 px-1">
             {desktopItems.map((item) => {
               const active = isActive(path, item.url);
               return (
@@ -450,19 +450,19 @@ function AuthenticatedLayout() {
                   key={item.tKey}
                   to={item.url}
                   onClick={() => setMoreOpen(false)}
-                  className="flex flex-col items-center gap-1 py-2 text-[10.5px] font-medium"
+                  className="flex min-w-0 flex-col items-center gap-1 py-2.5 text-xs font-medium tracking-tight"
                 >
                   <span
                     className={cn(
-                      "flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200",
+                      "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
                       active
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-muted-foreground",
                     )}
                   >
-                    <item.icon className="h-[18px] w-[18px]" />
+                    <item.icon className="h-5 w-5" />
                   </span>
-                  <span className={active ? "text-foreground" : "text-muted-foreground"}>
+                  <span className={`w-full text-center leading-tight ${active ? "text-foreground" : "text-muted-foreground"}`}>
                     {t(item.tKey)}
                   </span>
                 </Link>
@@ -470,24 +470,24 @@ function AuthenticatedLayout() {
             })}
             <button
               onClick={() => setMoreOpen((v) => !v)}
-              className="flex flex-col items-center gap-1 py-2 text-[10.5px] font-medium"
+              className="flex min-w-0 flex-col items-center gap-1 py-2.5 text-xs font-medium tracking-tight"
             >
               <span
                 className={cn(
-                  "flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200",
+                  "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
                   moreOpen || moreItems.some((i) => isActive(path, i.url))
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground",
                 )}
               >
-                <Ellipsis className="h-[18px] w-[18px]" />
+                <Ellipsis className="h-5 w-5" />
               </span>
               <span
-                className={
+                className={`w-full text-center leading-tight ${
                   moreOpen || moreItems.some((i) => isActive(path, i.url))
                     ? "text-foreground"
                     : "text-muted-foreground"
-                }
+                }`}
               >
                 More
               </span>

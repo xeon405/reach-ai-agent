@@ -77,7 +77,7 @@ export function WhyThisEmail({
                 <p className="text-xs leading-relaxed">{c.sentence}</p>
                 <ul className="mt-2 space-y-1.5">
                   {cited.map((f) => (
-                    <li key={`${c.sentence}-${f.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                    <li key={`${c.sentence}-${f.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                       <span className="rounded bg-muted px-1.5 py-0.5 font-medium uppercase tracking-wide text-muted-foreground">
                         {f.kind.replace(/_/g, " ")}
                       </span>
@@ -112,7 +112,7 @@ export function WhyThisEmail({
           </div>
           <ul className="mt-2 space-y-1.5">
             {(blocked ?? []).map((b, i) => (
-              <li key={`${b.reason}-${i}`} className="text-[11px] text-muted-foreground">
+              <li key={`${b.reason}-${i}`} className="text-xs text-muted-foreground">
                 {b.sentence ? <span className="text-foreground">{b.sentence} </span> : null}
                 <span>— {b.reason}</span>
               </li>
@@ -122,7 +122,7 @@ export function WhyThisEmail({
       )}
 
       {shown.length > 0 && !(claims ?? []).length ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {shown.length} checked fact{shown.length === 1 ? "" : "s"} available.
         </p>
       ) : null}

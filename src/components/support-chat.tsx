@@ -238,9 +238,9 @@ export function SupportChat() {
         <button
           onClick={() => setOpen(true)}
           aria-label="Open AI help chat"
-          className="support-chat-launcher fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl shadow-black/40 transition-transform hover:scale-105 active:scale-95"
+          className="support-chat-launcher fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 flex h-13 items-center gap-2 rounded-full bg-primary px-4 text-base font-semibold text-primary-foreground shadow-xl shadow-black/35 transition-transform hover:scale-105 active:scale-95 sm:px-5"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
             <path
               d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"
               stroke="currentColor"
@@ -249,27 +249,28 @@ export function SupportChat() {
               strokeLinejoin="round"
             />
           </svg>
+          <span>Help</span>
         </button>
       )}
 
       {open && (
-        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[520px] max-h-[80vh] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
-          <div className="flex items-center justify-between bg-primary px-4 py-3">
+        <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(600px,82vh)] w-[min(410px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+          <div className="flex items-center justify-between bg-primary px-4 py-3.5">
             <div>
-              <div className="text-sm font-semibold text-primary-foreground">OutshipAi Guide</div>
-              <div className="flex items-center gap-1.5 text-xs text-primary-foreground/70">
-                <span className="h-1.5 w-1.5 rounded-full bg-green-400" /> Online
+              <div className="text-base font-semibold text-primary-foreground">OutshipAi Guide</div>
+              <div className="flex items-center gap-1.5 text-xs text-primary-foreground/80">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-400" /> Online — ask me anything
               </div>
             </div>
-            <div className="flex items-center">
+            <div className="flex items-center gap-1">
               <button
                 onClick={deleteChat}
                 disabled={loading}
-                className="rounded-full p-1 text-primary-foreground/70 hover:bg-primary-foreground/15 hover:text-primary-foreground disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-primary-foreground/75 hover:bg-primary-foreground/15 hover:text-primary-foreground disabled:opacity-40"
                 aria-label="Delete conversation"
                 title="Delete conversation"
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
                   <path
                     d="M3 6h18M8 6V4a1 1 0 011-1h6a1 1 0 011 1v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14zM10 11v6M14 11v6"
                     stroke="currentColor"
@@ -280,24 +281,24 @@ export function SupportChat() {
               </button>
               <button
                 onClick={() => setOpen(false)}
-                className="rounded-full p-1 text-primary-foreground/70 hover:bg-primary-foreground/15 hover:text-primary-foreground"
+                className="flex h-9 w-9 items-center justify-center rounded-full text-primary-foreground/75 hover:bg-primary-foreground/15 hover:text-primary-foreground"
                 aria-label="Close"
               >
-                <svg width="16" height="16" viewBox="0 0 12 12" fill="none">
+                <svg width="18" height="18" viewBox="0 0 12 12" fill="none" aria-hidden>
                   <path d="M1 1L11 11M11 1L1 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
                 </svg>
               </button>
             </div>
           </div>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
+          <div ref={scrollRef} className="flex-1 space-y-3.5 overflow-y-auto p-4">
             {messages.map((m, i) => {
               const isLast = i === messages.length - 1;
               return (
                 <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div className="flex max-w-[85%] flex-col items-start gap-1">
+                  <div className="flex max-w-[88%] flex-col items-start gap-1.5">
                     <div
-                      className={`whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm ${
+                      className={`whitespace-pre-wrap rounded-2xl px-4 py-3 text-base leading-relaxed ${
                         m.role === "user"
                           ? "rounded-br-md bg-primary text-primary-foreground"
                           : "rounded-bl-md bg-muted"
@@ -309,20 +310,20 @@ export function SupportChat() {
                       <button
                         type="button"
                         onClick={retryFast}
-                        className="text-[11px] text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+                        className="text-sm font-medium text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
                       >
                         Not what I meant
                       </button>
                     )}
                     {m.role === "assistant" && isLast && retryError && (
-                      <div className="text-[11px] text-destructive">{retryError}</div>
+                      <div className="text-sm text-destructive">{retryError}</div>
                     )}
                   </div>
                 </div>
               );
             })}
             {loading && (
-              <div className="w-16 rounded-2xl rounded-bl-md bg-muted px-3.5 py-3">
+              <div className="w-16 rounded-2xl rounded-bl-md bg-muted px-4 py-3.5">
                 <div className="flex gap-1">
                   <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:0ms]" />
                   <span className="h-2 w-2 animate-bounce rounded-full bg-muted-foreground/50 [animation-delay:150ms]" />
@@ -336,7 +337,7 @@ export function SupportChat() {
                   <button
                     key={s}
                     onClick={() => send(s)}
-                    className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                    className="rounded-full border border-primary/30 bg-primary/5 px-3.5 py-2 text-left text-sm font-medium text-primary transition-colors hover:bg-primary/10"
                   >
                     {s}
                   </button>
@@ -357,18 +358,20 @@ export function SupportChat() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask how anything works…"
-                className="flex-1 rounded-xl border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+                aria-label="Ask the OutshipAi Guide a question"
+                className="h-12 min-w-0 flex-1 rounded-xl border border-input bg-background px-3.5 text-base outline-none focus:ring-[3px] focus:ring-ring/25"
               />
               <button
                 type="submit"
                 disabled={loading || !input.trim()}
-                className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40"
+                aria-label="Send question"
+                className="h-12 shrink-0 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
               >
-                ➤
+                Send
               </button>
             </form>
-            <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
-              Need human support? <span className="font-medium">{SUPPORT_EMAIL}</span>
+            <p className="mt-2 text-center text-sm text-muted-foreground">
+              Need a person? <span className="font-medium text-foreground">{SUPPORT_EMAIL}</span>
             </p>
           </div>
         </div>

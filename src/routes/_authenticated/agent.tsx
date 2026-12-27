@@ -635,7 +635,7 @@ function AgentPage() {
                     className="min-w-0 flex-1 text-start"
                   >
                     <p className="truncate text-xs font-medium">{c.title}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {new Date(c.updated_at).toLocaleString()}
                     </p>
                   </button>
@@ -684,7 +684,7 @@ function AgentPage() {
                 >
                   <div className="min-w-0">
                     <p className="truncate text-xs font-medium">{l.phrase}</p>
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                       {l.intent} · {l.scope} · {l.uses} {t("app_agent_learned_uses")}
                     </p>
                   </div>
@@ -818,7 +818,7 @@ function AgentPage() {
                 )}
 
                 {b.role === "assistant" && !b.confirm && (
-                  <p className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1.5 flex items-center gap-1 text-xs text-muted-foreground">
                     {b.usedAi ? (
                       <>
                         <Sparkles className="h-3 w-3" /> {t("app_agent_ai")}

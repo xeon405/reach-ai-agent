@@ -820,7 +820,7 @@ function LeadFinderPage() {
                     )}
                     {lead.email_source && (
                       <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <span className="text-[10px] px-1 py-0.5 rounded bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-400">
+                        <span className="text-xs px-1 py-0.5 rounded bg-violet-50 text-violet-600 dark:bg-violet-900/20 dark:text-violet-400">
                           {lead.email_source === "website-mailto" ? "mailto" : "website"}
                         </span>
                       </div>
@@ -965,7 +965,7 @@ function LeadFinderPage() {
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold text-foreground truncate">{m.business}</h3>
                   {m.matched.length > 0 && (
-                    <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400">
+                    <span className="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400">
                       {m.matched.join(", ")}
                     </span>
                   )}

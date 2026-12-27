@@ -150,7 +150,7 @@ function CampaignEditPage() {
                 <SelectItem value="formal">Formal and professional</SelectItem>
               </SelectContent>
             </Select>
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               Used by the writer for new drafts. Approved drafts are never rewritten.
             </p>
           </div>

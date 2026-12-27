@@ -42,7 +42,7 @@ const WEBHOOK_EVENTS = [
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="mt-2 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 text-[11px] leading-relaxed">
+    <pre className="mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-muted/40 p-3 text-sm leading-relaxed">
       <code>{children}</code>
     </pre>
   );
@@ -54,16 +54,16 @@ function DevelopersPage() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-5 py-12">
         <EnOnlyNotice />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">API, webhooks and MCP</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">API, webhooks and MCP</h1>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">
           Every number here is the same number the dashboard shows. A key belongs to one account and
           can read that account plus pause or resume its campaigns. It cannot send email, change
           billing, or reach another account.
         </p>
 
         <section className="mt-8">
-          <h2 className="text-base font-semibold">1. Create a key</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-xl font-semibold">1. Create a key</h2>
+          <p className="mt-1 text-base leading-relaxed text-muted-foreground">
             Settings → API keys → Create key. The key is shown once; we store only a SHA-256 hash.
             Send it as a bearer token:
           </p>
@@ -72,13 +72,26 @@ function DevelopersPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-base font-semibold">2. Endpoints</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Base: <code className="text-[11px]">{BASE}/public-api</code>. Limits are 120 requests per
+          <h2 className="text-xl font-semibold">2. Endpoints</h2>
+          <p className="mt-1 text-base leading-relaxed text-muted-foreground">
+            Base: <code className="break-all text-sm">{BASE}/public-api</code>. Limits are 120 requests per
             minute per key.
           </p>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <div className="mt-3 space-y-2 sm:hidden">
+            {ENDPOINTS.map(([method, path, returns]) => (
+              <div key={path} className="rounded-xl border border-border bg-card p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold">
+                    {method}
+                  </span>
+                  <code className="break-all text-sm font-semibold">{path}</code>
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{returns}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 hidden overflow-x-auto sm:block">
+            <table className="w-full text-left text-sm">
               <thead className="border-b border-border text-muted-foreground">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Method</th>
@@ -100,15 +113,15 @@ function DevelopersPage() {
         </section>
 
         <section className="mt-8">
-          <h2 className="text-base font-semibold">3. Webhooks</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-xl font-semibold">3. Webhooks</h2>
+          <p className="mt-1 text-base leading-relaxed text-muted-foreground">
             Settings → Webhooks. We POST JSON for seven events: {WEBHOOK_EVENTS.join(", ")}. Every
             request is signed:
           </p>
           <Code>{`x-outshipai-event: email.sent
 x-outshipai-signature: t=1762766400,v1=<hex hmac_sha256>`}</Code>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Sign the exact body as <code className="text-[11px]">`${"{t}"}.${"{body}"}`</code> with the
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+            Sign the exact body as <code className="text-sm">`${"{t}"}.${"{body}"}`</code> with the
             endpoint secret, then compare in constant time. Six failed attempts mark that delivery
             failed; the endpoint stays connected and the failure count is visible in Settings.
           </p>
@@ -121,8 +134,8 @@ const ok = timingSafeEqual(Buffer.from(expected), Buffer.from(vPart.slice(3)));`
         </section>
 
         <section className="mt-8">
-          <h2 className="text-base font-semibold">4. MCP (Claude, ChatGPT)</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-xl font-semibold">4. MCP (Claude, ChatGPT)</h2>
+          <p className="mt-1 text-base leading-relaxed text-muted-foreground">
             The same key works as an MCP server. Tools: list campaigns, stats, replies, email log,
             leads, pause and resume. Read-only except pause/resume.
           </p>
@@ -135,25 +148,25 @@ const ok = timingSafeEqual(Buffer.from(expected), Buffer.from(vPart.slice(3)));`
     }
   }
 }`}</Code>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             In Claude, add a custom connector with the same URL and header. In ChatGPT developer
             mode, add it as an MCP server. Nothing is sent by a tool call.
           </p>
         </section>
 
         <section className="mt-8">
-          <h2 className="text-base font-semibold">5. Email log</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-xl font-semibold">5. Email log</h2>
+          <p className="mt-1 text-base leading-relaxed text-muted-foreground">
             Every send, hold and block writes an audit row before it acts. Read the same trail at{" "}
             <Link className="text-primary hover:underline" to="/activity">Email log</Link> or through{" "}
-            <code className="text-[11px]">/v1/activity</code>. Reasons are codes such as{" "}
-            <code className="text-[11px]">daily_limit</code>,{" "}
-            <code className="text-[11px]">quiet_hours</code> and{" "}
-            <code className="text-[11px]">never_email</code>, so nothing is hidden behind prose.
+            <code className="text-sm">/v1/activity</code>. Reasons are codes such as{" "}
+            <code className="text-sm">daily_limit</code>,{" "}
+            <code className="text-sm">quiet_hours</code> and{" "}
+            <code className="text-sm">never_email</code>, so nothing is hidden behind prose.
           </p>
         </section>
 
-        <p className="mt-10 text-xs text-muted-foreground">
+        <p className="mt-10 text-base text-muted-foreground">
           Questions:{" "}
           <a href="mailto:outshipai@gmail.com" className="underline hover:text-foreground">outshipai@gmail.com</a>. If a key leaks, revoke it in Settings; revoked keys stop working immediately.
         </p>

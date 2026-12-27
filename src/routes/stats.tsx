@@ -27,7 +27,7 @@ function StatCard({ icon, value, label }: { icon: React.ReactNode; value: string
         {icon}
       </div>
       <div className="text-4xl font-bold tracking-tight md:text-5xl">{value}</div>
-      <div className="mt-1 text-sm text-muted-foreground">{label}</div>
+      <div className="mt-1.5 text-base font-medium text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -51,7 +51,7 @@ function StatsPage() {
           <h1 className="flex items-center justify-center gap-2 text-4xl font-bold tracking-tight md:text-5xl">
             <Activity className="h-9 w-9 text-primary" /> Live stats
           </h1>
-          <p className="mt-3 text-muted-foreground">Real numbers, updated the moment they change. No marketing math.</p>
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">Real numbers, updated the moment they change. No marketing math.</p>
         </div>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-3">
@@ -61,11 +61,11 @@ function StatsPage() {
         </div>
 
         <section className="mt-16 rounded-2xl border border-primary/30 bg-primary/5 p-8 text-center">
-          <h2 className="text-2xl font-bold">See your own numbers on the dashboard</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground">
+          <h2 className="text-3xl font-bold tracking-tight">See your own numbers on the dashboard</h2>
+          <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
             Free to start, no credit card, delete your data anytime. The totals above count emails sent by every account on OutshipAi, including free ones.
           </p>
-          <Button asChild size="lg" className="mt-5 bg-gradient-primary shadow-glow">
+          <Button asChild size="lg" className="mt-6 h-12 bg-gradient-primary px-7 text-base shadow-glow">
             <Link to="/auth">Start free</Link>
           </Button>
         </section>

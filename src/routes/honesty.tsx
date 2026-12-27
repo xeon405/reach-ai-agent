@@ -143,15 +143,15 @@ function HonestyPage() {
         {/* What we do today */}
         <div className="rounded-2xl border border-success/30 bg-success/5 p-7">
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-5 w-5 text-success" />
-            <h2 className="text-lg font-semibold">What OutshipAi does today</h2>
+            <CheckCircle2 className="h-6 w-6 text-success" />
+            <h2 className="text-2xl font-semibold">What OutshipAi does today</h2>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-base text-muted-foreground">
             Each line below is a shipped feature you can test minutes after signing up.
           </p>
           <ul className="mt-4 space-y-2.5">
             {CAN.map((c) => (
-              <li key={c} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+              <li key={c} className="flex gap-2.5 text-base leading-relaxed text-muted-foreground">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" />
                 <span>{c}</span>
               </li>
@@ -162,15 +162,15 @@ function HonestyPage() {
         {/* What we cannot do */}
         <div className="rounded-2xl border border-warning/40 bg-warning/5 p-7">
           <div className="flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-warning" />
-            <h2 className="text-lg font-semibold">What OutshipAi cannot do yet</h2>
+            <AlertTriangle className="h-6 w-6 text-warning" />
+            <h2 className="text-2xl font-semibold">What OutshipAi cannot do yet</h2>
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-base text-muted-foreground">
             Our complete list of limitations. If something here matters to you, do not buy yet.
           </p>
           <ul className="mt-4 space-y-2.5">
             {CANNOT.map((l) => (
-              <li key={l} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+              <li key={l} className="flex gap-2.5 text-base leading-relaxed text-muted-foreground">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
                 <span>{l}</span>
               </li>
@@ -181,10 +181,10 @@ function HonestyPage() {
         {/* Payments */}
         <div className="rounded-2xl border border-border bg-card p-7 shadow-card">
           <div className="flex items-center gap-3">
-            <CreditCard className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">How payment works</h2>
+            <CreditCard className="h-6 w-6 text-primary" />
+            <h2 className="text-2xl font-semibold">How payment works</h2>
           </div>
-          <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-muted-foreground">
+          <ul className="mt-4 space-y-2.5 text-base leading-relaxed text-muted-foreground">
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
               <span>
@@ -222,7 +222,7 @@ function HonestyPage() {
           <h2 className="font-display text-2xl font-black tracking-tight">
             Twelve binding rules
           </h2>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p className="mt-2 text-base text-muted-foreground">
             Written down so you can hold us to them.
           </p>
         </div>
@@ -234,14 +234,14 @@ function HonestyPage() {
                 <CheckCircle2 className="h-4 w-4 text-success" />
               </div>
               <div className="min-w-0">
-                <h3 className="font-semibold">
+                <h3 className="text-lg font-semibold">
                   {i + 1}. {c.rule}
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{c.detail}</p>
+                <p className="mt-1.5 text-base leading-relaxed text-muted-foreground">{c.detail}</p>
                 {c.link && (
                   <Link
                     to={c.link.to}
-                    className="mt-2 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
+                    className="mt-2 inline-block text-base font-medium text-primary underline underline-offset-4 hover:opacity-80"
                   >
                     {c.link.label} →
                   </Link>
@@ -251,12 +251,12 @@ function HonestyPage() {
           </div>
         ))}
 
-        <p className="pt-2 text-center text-xs text-muted-foreground">
+        <p className="pt-2 text-center text-sm text-muted-foreground">
           This page is updated whenever a limitation is fixed or discovered. Last update: December
           2026.
         </p>
 
-        <p className="pt-2 text-center text-xs text-muted-foreground">
+        <p className="pt-2 text-center text-sm text-muted-foreground">
           Found us falling short of any rule?{" "}
           <a
             href="mailto:outshipai@gmail.com?subject=Falling%20short%20of%20the%20Charter"

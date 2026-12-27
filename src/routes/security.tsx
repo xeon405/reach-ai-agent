@@ -82,7 +82,7 @@ function SecurityPage() {
           <ShieldCheck className="h-8 w-8 text-primary-foreground" />
         </div>
         <h1 className="font-display text-4xl font-black tracking-tight sm:text-5xl">Security at OutshipAi</h1>
-        <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
+        <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
           Your Gmail stays yours. Here is exactly how your data is protected — in plain English, with no claims we cannot back up.
         </p>
       </section>
@@ -94,11 +94,11 @@ function SecurityPage() {
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                 <s.icon className="h-5 w-5 text-primary" />
               </div>
-              <h2 className="text-lg font-semibold">{s.title}</h2>
+              <h2 className="text-xl font-semibold">{s.title}</h2>
             </div>
-            <ul className="mt-4 space-y-2.5">
+            <ul className="mt-4 space-y-3">
               {s.points.map((p) => (
-                <li key={p} className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground">
+                <li key={p} className="flex gap-2.5 text-base leading-relaxed text-muted-foreground">
                   <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
                   {p}
                 </li>
@@ -108,17 +108,17 @@ function SecurityPage() {
         ))}
 
         <div className="rounded-2xl border border-border bg-card p-7 text-center shadow-card">
-          <Trash2 className="mx-auto h-6 w-6 text-muted-foreground" />
-          <h2 className="mt-3 text-lg font-semibold">Questions about your data?</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          <Trash2 className="mx-auto h-7 w-7 text-muted-foreground" />
+          <h2 className="mt-3 text-2xl font-semibold">Questions about your data?</h2>
+          <p className="mx-auto mt-2 max-w-md text-base text-muted-foreground">
             Write to us — our team responds within 24 hours.
           </p>
-          <Button asChild className="mt-5 bg-gradient-primary">
+          <Button asChild size="lg" className="mt-5 bg-gradient-primary shadow-glow">
             <a href="mailto:outshipai@gmail.com?subject=Security%20question">Contact us</a>
           </Button>
         </div>
 
-        <p className="pt-2 text-center text-xs text-muted-foreground">
+        <p className="pt-2 text-center text-sm text-muted-foreground">
           Read also our{" "}
           <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link> and{" "}
           <Link to="/terms" className="underline hover:text-foreground">Terms of Service</Link>.

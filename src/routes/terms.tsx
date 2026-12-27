@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteFooter } from "@/components/site-footer";
-import { Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/site-header";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -20,15 +20,15 @@ export const Route = createFileRoute("/terms")({
 function Terms() {
   return (
     <div className="min-h-screen bg-background">
-        <EnOnlyNotice />
+      <EnOnlyNotice />
+      <SiteHeader />
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="mb-10"><Logo /></div>
-        <h1 className="text-3xl font-bold tracking-tight">Terms of Service</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated: December 16, 2026</p>
+        <h1 className="text-4xl font-bold tracking-tight">Terms of Service</h1>
+        <p className="mt-2 text-base text-muted-foreground">Last updated: December 16, 2026</p>
 
-        <div className="mt-8 space-y-8 text-sm leading-relaxed">
+        <div className="mt-8 space-y-8 text-base leading-relaxed">
           <section>
-            <h2 className="text-lg font-semibold">1. Acceptance</h2>
+            <h2 className="text-xl font-semibold">1. Acceptance</h2>
             <p className="mt-2">
               By creating an account or using OutshipAi ("the Service"), you agree to these Terms.
               If you do not agree, do not use the Service.
@@ -36,7 +36,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">2. The Service</h2>
+            <h2 className="text-xl font-semibold">2. The Service</h2>
             <p className="mt-2">
               OutshipAi drafts personal emails with artificial intelligence, sends them through
               your own connected Gmail account, and schedules follow-ups. Leads can be imported by
@@ -45,7 +45,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">3. Your responsibilities</h2>
+            <h2 className="text-xl font-semibold">3. Your responsibilities</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li>You are solely responsible for the emails sent from your account.</li>
               <li>You must comply with all applicable anti-spam laws, including the US CAN-SPAM Act: honor opt-out requests promptly, include accurate sender information, and only email recipients where you have a lawful basis.</li>
@@ -54,7 +54,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">4. AI-generated content</h2>
+            <h2 className="text-xl font-semibold">4. AI-generated content</h2>
             <p className="mt-2">
               Emails are generated with AI, and you should review content before it is sent to real
               people. Initial emails and scheduled follow-ups include a short notice that AI helped
@@ -65,7 +65,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">5. Free trial</h2>
+            <h2 className="text-xl font-semibold">5. Free trial</h2>
             <p className="mt-2">
               The free plan allows a total of 100 sent emails per account, no more than 15 in any
               single day, with no card and no expiry. One free trial is offered per person or
@@ -82,7 +82,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">6. Payments &amp; billing</h2>
+            <h2 className="text-xl font-semibold">6. Payments &amp; billing</h2>
             <p className="mt-2">
               Paid plans are one-time payments. You are never auto-charged and there is no
               auto-renewal. Your plan stays active until you change it or a refund is processed.
@@ -93,7 +93,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">7. Account termination</h2>
+            <h2 className="text-xl font-semibold">7. Account termination</h2>
             <p className="mt-2">
               We may suspend or terminate accounts that violate these Terms or abuse the Service.
               You may delete your account at any time from Settings.
@@ -101,7 +101,7 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">8. Disclaimer</h2>
+            <h2 className="text-xl font-semibold">8. Disclaimer</h2>
             <p className="mt-2">
               The Service is provided "as is" without warranties of any kind. We are not liable for
               lost profits, whether emails reach the inbox, or damages arising from your use of the Service.
@@ -109,17 +109,17 @@ function Terms() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">9. Refund Policy (Right of Return)</h2>
+            <h2 className="text-xl font-semibold">9. Refund Policy (Right of Return)</h2>
             <p className="mt-2">Every paid plan includes a <strong>14-day money-back guarantee on your first payment</strong> — no forms and no reason needed. To request a refund, email support within 14 days of your payment and it will be processed in full on an account in good standing (not suspended for spam or abuse). Separately, if you report a genuine flaw at any time — a feature that does not work as described, or a limitation we failed to disclose — we will confirm it and fix it as soon as reasonably possible, and we will say publicly that we got it wrong. Reporting a flaw is separate from the 14-day refund window and does not affect any statutory right you may have.</p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">10. Honest Pricing &amp; Exact Limits</h2>
+            <h2 className="text-xl font-semibold">10. Honest Pricing &amp; Exact Limits</h2>
             <p className="mt-2">The price displayed for each plan is the complete one-time price — there are no hidden fees, no overage charges, and no automatic renewal. Each plan states its exact daily email caps; the free plan also has a 100-email lifetime cap. The sending agent hard-stops at those limits. We do not use artificial scarcity, fake discounts, or invented urgency in any of our marketing.</p>
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">11. Contact</h2>
+            <h2 className="text-xl font-semibold">11. Contact</h2>
             <p className="mt-2">
               For questions, support, refunds, or any concern about these Terms, contact our team
               at{" "}

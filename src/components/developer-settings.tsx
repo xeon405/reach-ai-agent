@@ -59,7 +59,7 @@ function CopyLine({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
-      <code className="min-w-0 flex-1 break-all text-[11px]">{value}</code>
+      <code className="min-w-0 flex-1 break-all text-xs">{value}</code>
       <button
         type="button"
         className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
@@ -261,7 +261,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
             <div className="mt-1.5"><CopyLine value={freshKey} /></div>
             <button
               type="button"
-              className="mt-2 text-[11px] text-muted-foreground underline"
+              className="mt-2 text-xs text-muted-foreground underline"
               onClick={() => setFreshKey(null)}
             >
               I have saved it
@@ -300,7 +300,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
         </h2>
         <p className="text-xs text-muted-foreground">
           We POST each event as JSON and sign it with{" "}
-          <code className="text-[11px]">x-outshipai-signature: t=&lt;unix&gt;,v1=&lt;hmac&gt;</code>. Six
+          <code className="text-xs">x-outshipai-signature: t=&lt;unix&gt;,v1=&lt;hmac&gt;</code>. Six
           failed attempts mark that delivery failed; the endpoint stays connected.
         </p>
 
@@ -325,7 +325,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
                   onClick={() =>
                     setHookEvents((list) => (on ? list.filter((e) => e !== event) : [...list, event]))
                   }
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                  className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                     on
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border text-muted-foreground hover:bg-muted"
@@ -391,7 +391,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
               onChange={(e) => setDailyCap(e.target.value)}
               placeholder="Plan default"
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">Can only lower your plan cap.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Can only lower your plan cap.</p>
           </div>
           <div>
             <Label htmlFor="quiet-start" className="text-xs">Quiet hours start</Label>
@@ -422,7 +422,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
               onChange={(e) => setTimezone(e.target.value)}
               placeholder="e.g. Asia/Kolkata"
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               IANA name. Hours are read in this timezone.
             </p>
           </div>
@@ -435,7 +435,7 @@ export function DeveloperSettings({ userId }: { userId: string }) {
               placeholder={"one per line\nsomeone@example.com\ncompetitor.com"}
               rows={4}
             />
-            <p className="mt-1 text-[11px] text-muted-foreground">
+            <p className="mt-1 text-xs text-muted-foreground">
               A domain blocks that domain and its subdomains. An address blocks that address only.
             </p>
           </div>

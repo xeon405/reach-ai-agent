@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@tanstack/react-router";
 import {
@@ -182,23 +183,19 @@ function ActivityPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Email log</h1>
-          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
+        <div className="min-w-0">
+          <h1 className="text-3xl font-semibold tracking-tight">Email log</h1>
+          <p className="mt-1 max-w-2xl text-base leading-relaxed text-muted-foreground">
             Why each email was written, held or blocked. This is the audit trail the sender writes
             before it acts, not a summary. A new account can honestly have nothing here yet.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          className="flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-muted"
-        >
-          <RefreshCw className="h-3 w-3" /> Refresh
-        </button>
+        <Button variant="outline" onClick={load} className="shrink-0">
+          <RefreshCw className="h-4 w-4" /> Refresh
+        </Button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {([
           ["all", "All"],
           ["sent", "Written and sent"],
@@ -210,9 +207,9 @@ function ActivityPage() {
             type="button"
             aria-pressed={filter === key}
             onClick={() => setFilter(key)}
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`min-h-10 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
               filter === key
-                ? "border-primary bg-primary text-primary-foreground"
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
                 : "border-border text-muted-foreground hover:bg-muted"
             }`}
           >
@@ -222,13 +219,21 @@ function ActivityPage() {
       </div>
 
       {visible.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-10 text-center">
-          <MailQuestion className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
-          <p className="text-sm font-medium">Nothing has reached this stage yet</p>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+          <MailQuestion className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+          <p className="text-lg font-semibold">Nothing has reached this stage yet</p>
+          <p className="mx-auto mt-1 max-w-md text-base text-muted-foreground">
             This is a real empty state, not a loading state. The first queued email will appear here
             with its reason.
           </p>
+          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+            <Button asChild>
+              <Link to="/campaigns">Go to campaigns</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/dashboard">Back to dashboard</Link>
+            </Button>
+          </div>
         </div>
       ) : (
         <ul className="divide-y divide-border rounded-lg border border-border bg-card">
@@ -254,8 +259,8 @@ function ActivityPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{meta.label}</span>
-                    <Badge variant="secondary" className="font-mono text-[10px]">{event.event}</Badge>
-                    <span className="text-[11px] text-muted-foreground">
+                    <Badge variant="secondary" className="font-mono text-xs">{event.event}</Badge>
+                    <span className="text-xs text-muted-foreground">
                       {new Date(event.created_at).toLocaleString()}
                     </span>
                   </div>
@@ -295,16 +300,16 @@ function ActivityPage() {
                   {kind === "held" && event.event === "email.review_skipped" && (
                     <div className="mt-1 text-xs text-muted-foreground">You skipped this draft.</div>
                   )}
-                  {proof && <div className="mt-1 text-[11px] text-muted-foreground">{proof}</div>}
+                  {proof && <div className="mt-1 text-xs text-muted-foreground">{proof}</div>}
                   {kind === "sent" && payload.tone && (
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">Tone: {payload.tone}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">Tone: {payload.tone}</div>
                   )}
 
                   <details className="mt-1">
-                    <summary className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground">
+                    <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                       Recorded details
                     </summary>
-                    <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted/50 p-2 text-[10px] leading-relaxed">
+                    <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted/50 p-2 text-xs leading-relaxed">
                       {JSON.stringify(payload, null, 2)}
                     </pre>
                   </details>

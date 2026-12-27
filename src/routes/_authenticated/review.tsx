@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -115,18 +115,18 @@ function ReviewPage() {
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <MailQuestion className="h-5 w-5 text-muted-foreground" />
+        <div className="min-w-0">
+          <h1 className="flex flex-wrap items-center gap-2.5 text-3xl font-semibold tracking-tight">
+            <MailQuestion className="h-7 w-7 text-muted-foreground" />
             Review before sending
           </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted-foreground">
             A new account is the unknown-sender period. Each email is written in full, then held here until you read
             it. After your first 5 emails are sent, new emails go out on their own. Approving sends exactly the text
             you see — nothing is rewritten after approval.
           </p>
         </div>
-        <Badge variant="secondary" className="shrink-0">
+        <Badge variant="secondary" className="shrink-0 px-3 py-1 text-sm">
           {rows.length} waiting
         </Badge>
       </div>
@@ -141,13 +141,21 @@ function ReviewPage() {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border p-10 text-center">
-          <MailQuestion className="mx-auto h-6 w-6 text-muted-foreground" />
-          <p className="mt-3 text-sm font-medium">Nothing is waiting for review.</p>
-          <p className="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
+        <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+          <MailQuestion className="mx-auto h-8 w-8 text-muted-foreground" />
+          <p className="mt-3 text-lg font-semibold">Nothing is waiting for review</p>
+          <p className="mx-auto mt-1 max-w-lg text-base leading-relaxed text-muted-foreground">
             When a campaign runs and your account still needs review, each finished email appears here with the facts
             behind every checkable claim. Zero drafts is a normal, healthy state — it is not a silent failure.
           </p>
+          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+            <Button asChild>
+              <Link to="/campaigns">Go to campaigns</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/dashboard">Back to dashboard</Link>
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -185,19 +193,19 @@ function ReviewPage() {
                   </div>
                 </div>
 
-                <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Subject</p>
-                  <p className="mt-0.5 text-sm font-medium">{row.draft_subject ?? "(no subject)"}</p>
-                  <p className="mt-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <div className="mt-3 rounded-lg border border-border bg-muted/20 p-3.5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Subject</p>
+                  <p className="mt-0.5 text-base font-semibold">{row.draft_subject ?? "(no subject)"}</p>
+                  <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Email, exactly as it will send
                   </p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-sm leading-relaxed">
+                  <p className="mt-1 whitespace-pre-wrap text-base leading-relaxed">
                     {row.draft_body ?? "(no body was stored — skip this draft)"}
                   </p>
                 </div>
 
                 {meta.template && (
-                  <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
                     No generated draft survived the fact check, so this is our fixed template. Skip it if that is not
                     worth sending.
                   </p>
@@ -213,7 +221,7 @@ function ReviewPage() {
                 </div>
 
                 {stale && (
-                  <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
                     This draft is over a week old. The business details may have changed — skip it and run the campaign
                     again if you are unsure.
                   </p>

@@ -546,7 +546,7 @@ function SummaryCard({ icon, label, value, accent, hint }: { icon: React.ReactNo
         {icon} {label}
       </div>
       <div className="mt-1 text-2xl font-bold">{value}</div>
-      {hint && <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>}
+      {hint && <div className="mt-1 text-xs leading-snug text-muted-foreground">{hint}</div>}
     </div>
   );
 }

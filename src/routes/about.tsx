@@ -77,26 +77,26 @@ function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-2xl space-y-4 px-4 pb-12">
-        <h2 className="font-display text-2xl font-bold tracking-tight">Why this exists</h2>
-        <p className="leading-relaxed text-muted-foreground">
+        <h2 className="font-display text-3xl font-bold tracking-tight">Why this exists</h2>
+        <p className="text-lg leading-relaxed text-muted-foreground">
           Most good products don't fail because they're bad. They fail because nobody hears about
           them. Reaching customers usually means cold email — and doing it well is a full-time job:
           find the right businesses, research each one, write something a human would actually
           answer, follow up without nagging, and reply fast when someone writes back.
         </p>
-        <p className="leading-relaxed text-muted-foreground">
+        <p className="text-lg leading-relaxed text-muted-foreground">
           Big companies hire a team for that. Small ones either skip it, or buy a tool that fires ten
           thousand identical emails, burns the sending domain, and teaches everyone on the other end
           to ignore the next one.
         </p>
-        <p className="leading-relaxed text-muted-foreground">
+        <p className="text-lg leading-relaxed text-muted-foreground">
           OutshipAi is meant to be the third option: an assistant that handles the writing and the
           follow-up — slowly, carefully, and at a price a small business can actually pay.
         </p>
       </section>
 
       <section className="mx-auto max-w-5xl px-4 pb-14">
-        <h2 className="mb-6 text-center font-display text-2xl font-bold tracking-tight">
+        <h2 className="mb-6 text-center font-display text-3xl font-bold tracking-tight">
           What it actually does
         </h2>
         <div className="grid gap-4 md:grid-cols-3">
@@ -105,16 +105,16 @@ function AboutPage() {
               <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                 <s.icon className="h-5 w-5 text-primary" />
               </div>
-              <h3 className="font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+              <h3 className="text-xl font-semibold">{s.title}</h3>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">{s.body}</p>
             </div>
           ))}
         </div>
       </section>
 
       <section className="mx-auto max-w-3xl px-4 pb-14">
-        <h2 className="font-display text-2xl font-bold tracking-tight">What we refuse to do</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h2 className="font-display text-3xl font-bold tracking-tight">What we refuse to do</h2>
+        <p className="mt-2 text-base text-muted-foreground">
           These are the lines that decide whether a product like this is worth using. They aren't
           aspirations — they're rules built into the software.
         </p>
@@ -122,7 +122,7 @@ function AboutPage() {
           {REFUSALS.map((r) => (
             <li key={r} className="flex gap-3 rounded-xl border border-border bg-card p-4">
               <Ban className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-              <span className="text-sm leading-relaxed text-muted-foreground">{r}</span>
+              <span className="text-base leading-relaxed text-muted-foreground">{r}</span>
             </li>
           ))}
         </ul>
@@ -130,10 +130,10 @@ function AboutPage() {
 
       <section className="mx-auto grid max-w-5xl gap-4 px-4 pb-14 md:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-7 shadow-card">
-          <h2 className="font-semibold">Who it's for</h2>
+          <h2 className="text-xl font-semibold">Who it's for</h2>
           <ul className="mt-3 space-y-2">
             {GOOD_FIT.map((g) => (
-              <li key={g} className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
+              <li key={g} className="flex gap-2 text-base leading-relaxed text-muted-foreground">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
                 <span>{g}</span>
               </li>
@@ -141,10 +141,10 @@ function AboutPage() {
           </ul>
         </div>
         <div className="rounded-2xl border border-border bg-card p-7 shadow-card">
-          <h2 className="font-semibold">Who it isn't for</h2>
+          <h2 className="text-xl font-semibold">Who it isn't for</h2>
           <ul className="mt-3 space-y-2">
             {BAD_FIT.map((b) => (
-              <li key={b} className="flex gap-2 text-sm leading-relaxed text-muted-foreground">
+              <li key={b} className="flex gap-2 text-base leading-relaxed text-muted-foreground">
                 <Ban className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
                 <span>{b}</span>
               </li>
@@ -155,8 +155,8 @@ function AboutPage() {
 
       <section className="mx-auto max-w-3xl space-y-4 px-4 pb-14">
         <div className="rounded-2xl border border-border bg-card p-7 shadow-card">
-          <h2 className="font-semibold">How we make money</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <h2 className="text-xl font-semibold">How we make money</h2>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             One account, covering one connected email address. There are no
             per-contact, per-lead or per-email charges, no "credits" that quietly expire, and no
             setup fee. Self-serve plans are{" "}
@@ -170,11 +170,11 @@ function AboutPage() {
             </Link>{" "}
             is short and readable.
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             One account sends from one address. A second address is a second account, not an add-on
             — the limit exists so one plan can't be split across several mailboxes.
           </p>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-3 text-base leading-relaxed text-muted-foreground">
             Free is <strong className="text-foreground">100 emails in total</strong>, up to 15 a day,
             with no card and no expiry. It is finite on purpose: unlimited free sending is what
             spammers use, and their reputation damage follows every other customer's mail into the
@@ -184,8 +184,8 @@ function AboutPage() {
         </div>
 
         <div className="rounded-2xl border border-primary/30 bg-primary/5 p-7">
-          <h2 className="font-semibold">We publish our flaws</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <h2 className="text-xl font-semibold">We publish our flaws</h2>
+          <p className="mt-2 text-base leading-relaxed text-muted-foreground">
             Our{" "}
             <Link to="/honesty" className="text-primary underline underline-offset-4">
               Honesty Charter
@@ -198,7 +198,7 @@ function AboutPage() {
       </section>
 
       <section className="mx-auto max-w-2xl px-4 pb-16 text-center">
-        <p className="text-sm leading-relaxed text-muted-foreground">
+        <p className="text-base leading-relaxed text-muted-foreground">
           Questions about your data? Read{" "}
           <Link to="/security" className="text-primary underline underline-offset-4">
             Security
@@ -209,7 +209,7 @@ function AboutPage() {
           </Link>
           .
         </p>
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="mt-3 text-base text-muted-foreground">
           Or write to{" "}
           <a href="mailto:outshipai@gmail.com" className="underline hover:text-foreground">
             outshipai@gmail.com

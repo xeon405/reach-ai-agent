@@ -192,7 +192,7 @@ export function LangToggle({ className = "" }: { className?: string }) {
   return (
     <button
       onClick={() => setLang(lang === "en" ? "ar" : "en")}
-      className={`rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground ${className}`}
+      className={`min-h-10 rounded-full border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground ${className}`}
     >
       {lang === "en" ? "العربية" : "English"}
     </button>

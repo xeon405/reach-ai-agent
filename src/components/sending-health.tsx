@@ -73,7 +73,7 @@ export function SendingHealthCard() {
             <p className="text-xs text-muted-foreground">A gradual send ramp with automatic brakes.</p>
           </div>
         </div>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${phase.cls}`}>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${phase.cls}`}>
           {phase.label}
         </span>
       </div>
@@ -115,29 +115,29 @@ export function SendingHealthCard() {
           <div className="mt-4 grid grid-cols-3 gap-2 text-center">
             <div className="rounded-lg bg-muted/40 p-2">
               <p className="text-base font-semibold">{health.sends7d}</p>
-              <p className="text-[11px] text-muted-foreground">Sent · 7 days</p>
+              <p className="text-xs text-muted-foreground">Sent · 7 days</p>
             </div>
             <div className="rounded-lg bg-muted/40 p-2">
               <p className="text-base font-semibold">
                 {health.bounces7d}
                 {health.sends7d > 0 && (
-                  <span className="ml-1 text-[11px] font-normal text-muted-foreground">{pct(health.bounceRate7d)}</span>
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">{pct(health.bounceRate7d)}</span>
                 )}
               </p>
-              <p className="text-[11px] text-muted-foreground">Bounces · 7 days</p>
+              <p className="text-xs text-muted-foreground">Bounces · 7 days</p>
             </div>
             <div className="rounded-lg bg-muted/40 p-2">
               <p className="text-base font-semibold">
                 {health.unsubs7d}
                 {health.sends7d > 0 && (
-                  <span className="ml-1 text-[11px] font-normal text-muted-foreground">{pct(health.unsubRate7d)}</span>
+                  <span className="ml-1 text-xs font-normal text-muted-foreground">{pct(health.unsubRate7d)}</span>
                 )}
               </p>
-              <p className="text-[11px] text-muted-foreground">Unsubscribes · 7 days</p>
+              <p className="text-xs text-muted-foreground">Unsubscribes · 7 days</p>
             </div>
           </div>
 
-          <div className="mt-3 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+          <div className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" />
             <span>
               {health.capExempt

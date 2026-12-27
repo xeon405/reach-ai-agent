@@ -178,106 +178,138 @@ function AuthPage() {
 
   return (
     <div className="hero-surface flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-lg">
         <div className="mb-8 flex justify-center">
           <Link to="/" aria-label="OutshipAi home"><Logo /></Link>
         </div>
-        <div className="rounded-3xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-lift)] backdrop-blur sm:p-8">
+        <div className="rounded-3xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-lift)] backdrop-blur sm:p-9">
           {mode === "recovery" ? (
-            <form onSubmit={handleSavePassword} className="space-y-4">
-              <div className="space-y-1">
-                <h1 className="text-lg font-semibold">{t("auth_reset_title")}</h1>
-                <p className="text-sm text-muted-foreground">{t("auth_recovery_help")}</p>
+            <form onSubmit={handleSavePassword} className="space-y-5">
+              <div className="space-y-2">
+                <h1 className="text-2xl font-semibold tracking-tight">{t("auth_reset_title")}</h1>
+                <p className="text-base leading-relaxed text-muted-foreground">{t("auth_recovery_help")}</p>
               </div>
               <Field id="newpass" label={t("auth_new_pass")} value={password} onChange={setPassword} type="password" />
               <Field id="newpass2" label={t("auth_confirm_pass")} value={confirm} onChange={setConfirm} type="password" />
-              <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+              <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_save_pass")}
               </Button>
               <BackToSignIn label={t("auth_back_signin")} onClick={() => setMode("signin")} />
             </form>
           ) : mode === "reset" ? (
             resetSent ? (
-              <div className="space-y-4 text-center">
-                <h1 className="text-lg font-semibold">{t("auth_reset_sent_title")}</h1>
-                <p className="text-sm text-muted-foreground">{t("auth_reset_sent")}</p>
-                <Button type="button" variant="outline" className="w-full" onClick={() => { setResetSent(false); setMode("signin"); }}>
+              <div className="space-y-5 text-center">
+                <h1 className="text-2xl font-semibold tracking-tight">{t("auth_reset_sent_title")}</h1>
+                <p className="text-base leading-relaxed text-muted-foreground">{t("auth_reset_sent")}</p>
+                <Button type="button" variant="outline" size="lg" className="w-full" onClick={() => { setResetSent(false); setMode("signin"); }}>
                   {t("auth_back_signin")}
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handleReset} className="space-y-4">
-                <div className="space-y-1">
-                  <h1 className="text-lg font-semibold">{t("auth_reset_title")}</h1>
-                  <p className="text-sm text-muted-foreground">{t("auth_reset_help")}</p>
+              <form onSubmit={handleReset} className="space-y-5">
+                <div className="space-y-2">
+                  <h1 className="text-2xl font-semibold tracking-tight">{t("auth_reset_title")}</h1>
+                  <p className="text-base leading-relaxed text-muted-foreground">{t("auth_reset_help")}</p>
                 </div>
                 <Field id="resetemail" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
-                <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_reset_send")}
                 </Button>
                 <BackToSignIn label={t("auth_back_signin")} onClick={() => setMode("signin")} />
               </form>
             )
           ) : (
-            <Tabs defaultValue="signin">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="signin">{t("auth_signin")}</TabsTrigger>
-                <TabsTrigger value="signup">{t("auth_signup")}</TabsTrigger>
-              </TabsList>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-6 w-full"
-                onClick={handleGoogle}
-                disabled={loading}
-              >
-                <GoogleIcon /> {t("auth_google")}
-              </Button>
-
-              <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-                <div className="h-px flex-1 bg-border" /> {t("auth_or")} <div className="h-px flex-1 bg-border" />
+            <>
+              <div className="mb-6 space-y-2 text-center">
+                <h1 className="text-2xl font-semibold tracking-tight">Welcome to OutshipAi</h1>
+                <p className="text-base leading-relaxed text-muted-foreground">
+                  Sign in, or switch to <strong className="font-semibold text-foreground">Sign up</strong> to create a
+                  free account. We walk you through every step — no credit card needed.
+                </p>
               </div>
+              <Tabs defaultValue="signin">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="signin" className="text-base">{t("auth_signin")}</TabsTrigger>
+                  <TabsTrigger value="signup" className="text-base">{t("auth_signup")}</TabsTrigger>
+                </TabsList>
 
-              <TabsContent value="signin">
-                <form onSubmit={handleSignIn} className="space-y-4">
-                  <Field id="email" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
-                  <Field id="password" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
-                  <div className="-mt-1 text-right">
-                    <button
-                      type="button"
-                      onClick={() => { setMode("reset"); setResetSent(false); }}
-                      className="text-xs font-medium text-primary underline-offset-2 hover:underline"
-                    >
-                      {t("auth_forgot")}
-                    </button>
-                  </div>
-                  <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_signin")}
-                  </Button>
-                </form>
-              </TabsContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  className="mt-6 w-full"
+                  onClick={handleGoogle}
+                  disabled={loading}
+                >
+                  <GoogleIcon /> {t("auth_google")}
+                </Button>
 
-              <TabsContent value="signup">
-                <form onSubmit={handleSignUp} className="space-y-4">
-                  <Field id="email2" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
-                  <Field id="password2" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
-                  <Button type="submit" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_create")}
-                  </Button>
-                </form>
-              </TabsContent>
-            </Tabs>
+                <div className="my-5 flex items-center gap-3 text-sm text-muted-foreground">
+                  <div className="h-px flex-1 bg-border" /> {t("auth_or")} <div className="h-px flex-1 bg-border" />
+                </div>
+
+                <TabsContent value="signin">
+                  <form onSubmit={handleSignIn} className="space-y-4">
+                    <Field id="email" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
+                    <Field id="password" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
+                    <div className="-mt-1 text-right">
+                      <button
+                        type="button"
+                        onClick={() => { setMode("reset"); setResetSent(false); }}
+                        className="rounded-lg px-1 py-1.5 text-sm font-medium text-primary underline-offset-2 hover:underline"
+                      >
+                        {t("auth_forgot")}
+                      </button>
+                    </div>
+                    <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_signin")}
+                    </Button>
+                    <p className="text-center text-sm leading-relaxed text-muted-foreground">
+                      After signing in you'll land on your dashboard, where a “Next step” card tells you exactly what
+                      to do next.
+                    </p>
+                  </form>
+                </TabsContent>
+
+                <TabsContent value="signup">
+                  <form onSubmit={handleSignUp} className="space-y-4">
+                    <Field id="email2" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
+                    <Field id="password2" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
+                    <ul className="space-y-1.5 rounded-xl border border-border/70 bg-muted/40 p-3.5 text-sm text-muted-foreground">
+                      <li>• 100 emails free, up to 15 a day</li>
+                      <li>• Connect your own Gmail after signup — we show you how</li>
+                      <li>• Review your first AI-written email before anything sends</li>
+                    </ul>
+                    <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
+                      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_create")}
+                    </Button>
+                    <p className="text-center text-sm text-muted-foreground">
+                      Takes about 3 minutes. No credit card needed.
+                    </p>
+                  </form>
+                </TabsContent>
+              </Tabs>
+            </>
           )}
         </div>
-        <p className="mt-6 text-center text-xs text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-muted-foreground">
           By continuing you agree to our{" "}
           <Link to="/terms" className="underline hover:text-foreground">Terms</Link> &amp;{" "}
           <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>.
         </p>
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          Questions? Email{" "}
+          <a href="mailto:outshipai@gmail.com" className="font-medium text-primary underline underline-offset-2">
+            outshipai@gmail.com
+          </a>
+        </p>
       </div>
 
-      <SupportChat />
+      {/* On phones the chat pill would sit over the primary Sign in button; the
+          card already shows the support email. Keep the widget on desktop. */}
+      <div className="hidden lg:block">
+        <SupportChat />
+      </div>
     </div>
   );
 }
@@ -287,9 +319,9 @@ function BackToSignIn({ label, onClick }: { label: string; onClick: () => void }
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+      className="flex min-h-10 w-full items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
     >
-      <ArrowLeft className="h-3.5 w-3.5" /> {label}
+      <ArrowLeft className="h-4 w-4" /> {label}
     </button>
   );
 }

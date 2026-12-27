@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteFooter } from "@/components/site-footer";
-import { Logo } from "@/components/Logo";
+import { SiteHeader } from "@/components/site-header";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -20,15 +20,15 @@ export const Route = createFileRoute("/privacy")({
 function Privacy() {
   return (
     <div className="min-h-screen bg-background">
-        <EnOnlyNotice />
+      <EnOnlyNotice />
+      <SiteHeader />
       <div className="mx-auto max-w-3xl px-4 py-12">
-        <div className="mb-10"><Logo /></div>
-        <h1 className="text-3xl font-bold tracking-tight">Privacy Policy</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Last updated: December 16, 2026</p>
+        <h1 className="text-4xl font-bold tracking-tight">Privacy Policy</h1>
+        <p className="mt-2 text-base text-muted-foreground">Last updated: December 16, 2026</p>
 
-        <div className="mt-8 space-y-8 text-sm leading-relaxed">
+        <div className="mt-8 space-y-8 text-base leading-relaxed">
           <section>
-            <h2 className="text-lg font-semibold">1. What we collect</h2>
+            <h2 className="text-xl font-semibold">1. What we collect</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><strong>Account data:</strong> your name, email address, business name, business street address, and the offer details you enter.</li>
               <li><strong>Gmail access:</strong> OAuth tokens allowing the Service to send emails on your behalf via your Google account. Tokens are encrypted at rest in our database (Supabase).</li>
@@ -38,7 +38,7 @@ function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">2. How we use it</h2>
+            <h2 className="text-xl font-semibold">2. How we use it</h2>
             <p className="mt-2">
               Data is used only to operate the Service: drafting and sending emails, scheduling
               follow-ups, detecting replies and preparing draft answers, finding business leads
@@ -48,7 +48,7 @@ function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">3. Third parties</h2>
+            <h2 className="text-xl font-semibold">3. Third parties</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               <li><strong>Supabase</strong> — database, authentication, and serverless functions.</li>
               <li><strong>Google</strong> — Gmail API for sending emails from your account and reading replies.</li>
@@ -62,7 +62,7 @@ function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">4. Data retention &amp; deletion</h2>
+            <h2 className="text-xl font-semibold">4. Data retention &amp; deletion</h2>
             <p className="mt-2">
               Deleting your account removes your profile, contacts, campaigns, email records, and
               stored Gmail tokens. Payment records are retained as required by law.
@@ -70,7 +70,7 @@ function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">5. Your rights</h2>
+            <h2 className="text-xl font-semibold">5. Your rights</h2>
             <p className="mt-2">
               Depending on your location you may have rights to access, correct, export, or delete
               your personal data. Contact outshipai@gmail.com to exercise them.
@@ -78,7 +78,7 @@ function Privacy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold">6. Contact</h2>
+            <h2 className="text-xl font-semibold">6. Contact</h2>
             <p className="mt-2">Privacy questions? Email outshipai@gmail.com.</p>
           </section>
         </div>

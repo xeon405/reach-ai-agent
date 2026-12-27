@@ -93,13 +93,13 @@ function DemoPage() {
 
       <main className="mx-auto max-w-5xl px-4 pb-20 pt-10">
         <div className="mx-auto max-w-2xl text-center">
-          <Badge variant="secondary" className="mb-4">
-            <Sparkles className="mr-1.5 h-3.5 w-3.5" /> No signup
+          <Badge variant="secondary" className="mb-4 px-3 py-1 text-sm">
+            <Sparkles className="mr-1.5 h-4 w-4" /> No signup
           </Badge>
-          <h1 className="font-serif text-3xl font-extrabold tracking-tight md:text-5xl">
+          <h1 className="font-serif text-4xl font-extrabold tracking-tight md:text-5xl">
             Paste a website. See three emails.
           </h1>
-          <p className="mt-4 text-muted-foreground">
+          <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
             We read the public page, keep only what it actually says, and write three short emails. Every checkable
             claim about the business shows the fact behind it and where we found it. Nothing is sent. Email addresses
             are never read or shown.
@@ -114,19 +114,19 @@ function DemoPage() {
             inputMode="url"
             autoComplete="url"
             aria-label="Business website address"
-            className="h-11"
+            className="h-12 text-base"
           />
-          <Button type="submit" size="lg" disabled={loading || !url.trim()} className="h-11 shrink-0">
+          <Button type="submit" size="lg" disabled={loading || !url.trim()} className="h-12 shrink-0 px-6 text-base">
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {loading ? "Reading the page" : "Show me 3 emails"}
           </Button>
         </form>
-        <p className="mx-auto mt-2 max-w-xl text-center text-xs text-muted-foreground">
+        <p className="mx-auto mt-2.5 max-w-xl text-center text-sm text-muted-foreground">
           Six demos an hour per visitor. We never ask for a card and never send anything from this page.
         </p>
 
         {error && (
-          <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-sm">
+          <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-500/40 bg-amber-500/5 p-4 text-base">
             {error}
           </div>
         )}
@@ -143,8 +143,8 @@ function DemoPage() {
           <div className="mt-10 space-y-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-xl font-semibold">{result.business}</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="text-2xl font-semibold">{result.business}</h2>
+                <p className="mt-0.5 text-sm text-muted-foreground">
                   Read from{" "}
                   <a
                     href={result.sourceUrl}
@@ -153,21 +153,21 @@ function DemoPage() {
                     className="inline-flex items-center gap-0.5 text-primary hover:underline"
                   >
                     {result.sourceUrl.replace(/^https?:\/\//, "").slice(0, 60)}
-                    <ExternalLink className="h-3 w-3" />
+                    <ExternalLink className="h-3.5 w-3.5" />
                   </a>{" "}
                   on {formatDate(result.checkedAt)}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="h-4 w-4" />
                 {result.facts.length} checked fact{result.facts.length === 1 ? "" : "s"}
               </div>
             </div>
 
             {!hasEmails ? (
-              <div className="rounded-2xl border border-border bg-muted/20 p-6 text-sm">
+              <div className="rounded-2xl border border-border bg-muted/20 p-6 text-base">
                 <p className="font-medium">No email was written, and we will not pretend otherwise.</p>
-                <p className="mt-1 text-muted-foreground">
+                <p className="mt-1.5 text-muted-foreground">
                   {result.notice ??
                     "We could not read enough real text on that page to write anything true. A page with a few sentences about the business works best."}
                 </p>
@@ -176,17 +176,17 @@ function DemoPage() {
               <div className="grid gap-4 md:grid-cols-3">
                 {emails.map((email) => (
                   <article key={email.angle} className="flex flex-col rounded-2xl border border-border bg-card p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{email.angle}</p>
+                    <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{email.angle}</p>
                     {email.empty ? (
                       <div className="mt-3 flex-1">
-                        <p className="text-sm font-medium">No citable draft.</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
+                        <p className="text-base font-medium">No citable draft.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
                           {email.blocked[0]?.reason ?? "Nothing in this angle could be backed by a fact."}
                         </p>
                       </div>
                     ) : (
                       <>
-                        <p className="mt-3 flex-1 whitespace-pre-wrap text-sm leading-relaxed">{email.content}</p>
+                        <p className="mt-3 flex-1 whitespace-pre-wrap text-base leading-relaxed">{email.content}</p>
                         <div className="mt-4 border-t border-border pt-3">
                           <WhyThisEmail facts={result.facts} claims={email.claims} blocked={email.blocked} />
                         </div>
@@ -198,8 +198,8 @@ function DemoPage() {
             )}
 
             <div className="rounded-2xl border border-primary/20 bg-primary/5 p-6 text-center">
-              <p className="text-sm font-medium">This is the part most tools skip: proof.</p>
-              <p className="mx-auto mt-1 max-w-xl text-sm text-muted-foreground">
+              <p className="text-lg font-semibold">This is the part most tools skip: proof.</p>
+              <p className="mx-auto mt-1.5 max-w-xl text-base leading-relaxed text-muted-foreground">
                 Start free with 100 emails in total, up to 15 a day. Connect Gmail, describe your offer, and every draft
                 you review shows the same proof you just saw. We also ask for your business name and street address once,
                 to keep one free trial per business — that address is not printed in your emails.
@@ -213,9 +213,9 @@ function DemoPage() {
           </div>
         )}
 
-        <div className="mx-auto mt-14 max-w-2xl rounded-2xl border border-border p-5 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">What this demo does not do</p>
-          <ul className="mt-2 list-disc space-y-1 pl-4">
+        <div className="mx-auto mt-14 max-w-2xl rounded-2xl border border-border p-5 text-sm leading-relaxed text-muted-foreground">
+          <p className="text-base font-semibold text-foreground">What this demo does not do</p>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5">
             <li>It does not create an account or ask for your email.</li>
             <li>It does not send anything, to anyone.</li>
             <li>It does not read, store or display email addresses.</li>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -335,16 +335,19 @@ function EmailsPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Conversations</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <h1 className="text-3xl font-semibold tracking-tight">Conversations</h1>
+          <p className="mt-1 text-base text-muted-foreground">
             {conversations.length} threads · {conversations.filter((c) => c.rows.some((r) => r.replied)).length} human replies · {botReplyCount} bot replies · {conversations.filter((c) => c.rows.some((r) => r.ai_draft)).length} drafts ready · {conversations.filter((c) => c.latest.ai_paused).length} paused
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Replies land here and in your Gmail. Open a thread to read it and answer personally.
           </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="rounded-full" onClick={() => setShowAlerts(!showAlerts)}>
             <Bell className="h-3.5 w-3.5" />
             Alerts
-            {unreadAlerts > 0 && <Badge variant="secondary" className="inline-flex h-4 min-w-4 items-center justify-center px-1 text-[10px]">{unreadAlerts}</Badge>}
+            {unreadAlerts > 0 && <Badge variant="secondary" className="inline-flex h-4 min-w-4 items-center justify-center px-1 text-xs">{unreadAlerts}</Badge>}
           </Button>
           <Button variant="outline" size="sm" className="rounded-full px-3" onClick={loadAll} aria-label="Refresh conversations">
             <RefreshCw className="h-3.5 w-3.5" />
@@ -365,7 +368,7 @@ function EmailsPage() {
           <button
             key={key}
             onClick={() => setBucket(key)}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`min-h-10 shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
               bucket === key
                 ? "border-primary bg-primary text-primary-foreground shadow-sm"
                 : "border-border/70 bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground"
@@ -377,12 +380,12 @@ function EmailsPage() {
         ))}
       </div>
       {bucket === "interested" && counts.interested > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           These people asked to keep talking. Reply yourself or open the thread to take over.
         </p>
       )}
       {bucket === "stop" && counts.stop > 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           These asked us to stop. They are suppressed and will not be contacted again.
         </p>
       )}
@@ -390,7 +393,7 @@ function EmailsPage() {
       {/* Alerts Panel */}
       {showAlerts && (
         <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-[13px] font-semibold text-foreground/80">Owner Alerts</h2>
+          <h2 className="text-sm font-semibold text-foreground/80">Owner Alerts</h2>
           {alerts.length === 0 ? (
             <p className="text-sm text-muted-foreground">No alerts yet.</p>
           ) : (
@@ -422,9 +425,35 @@ function EmailsPage() {
         {/* Email list */}
         <div className={`min-w-0 space-y-2.5 ${selectedEmail ? "hidden lg:block" : ""}`}>
           {visibleConversations.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-              {conversations.length === 0 ? "No emails sent yet." : "No threads in this bucket."}
-            </div>
+            conversations.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center sm:p-10">
+                <MessageSquare className="mx-auto h-8 w-8 text-muted-foreground" />
+                <p className="mt-3 text-lg font-semibold">No conversations yet</p>
+                <p className="mx-auto mt-1 max-w-md text-base text-muted-foreground">
+                  When your campaign sends its first emails — and when anyone replies — the threads
+                  appear here. Replies also land in your real Gmail inbox.
+                </p>
+                <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                  <Button asChild>
+                    <Link to="/campaigns">
+                      <Send className="h-4 w-4" /> Go to campaigns
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/review">
+                      <CheckCircle className="h-4 w-4" /> Check email review
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+                <p className="text-base font-medium">No threads in this bucket.</p>
+                <Button variant="outline" className="mt-3" onClick={() => setBucket("all")}>
+                  Show all threads
+                </Button>
+              </div>
+            )
           ) : visibleConversations.map((conv) => {
             const e = conv.latest;
             const lead = e.lead;
@@ -450,7 +479,7 @@ function EmailsPage() {
                     <span className="min-w-0 truncate text-sm font-medium">{lead?.company ?? lead?.name ?? "Unknown"}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${BUCKET_STYLE[rowBucket].cls}`}>
+                    <span className={`rounded-full px-1.5 py-0.5 text-xs font-medium ${BUCKET_STYLE[rowBucket].cls}`}>
                       {BUCKET_STYLE[rowBucket].label}
                     </span>
                     {e.ai_turns != null && e.ai_turns > 0 && (
@@ -494,7 +523,7 @@ function EmailsPage() {
               {/* Lead info */}
               <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-[13px] font-semibold text-foreground/80">Lead</h2>
+                  <h2 className="text-sm font-semibold text-foreground/80">Lead</h2>
                   {selectedEmail.lead?.conv_mode && (
                     <Badge variant={
                       selectedEmail.lead.conv_mode === "HUMAN" || selectedEmail.lead.conv_mode === "AI_OVERRIDDEN" ? "destructive"
@@ -527,7 +556,7 @@ function EmailsPage() {
 
               {/* Conversation timeline */}
               <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
-                <h2 className="text-[13px] font-semibold text-foreground/80">Conversation</h2>
+                <h2 className="text-sm font-semibold text-foreground/80">Conversation</h2>
                 <div className="space-y-3">
                   {/* Original email */}
                   <TimelineEvent
@@ -695,7 +724,7 @@ function TimelineEvent({ icon, label, time, color, children }: {
       </div>
       <div className="min-w-0 flex-1 pb-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
           {time && <span className="text-xs text-muted-foreground/60">{new Date(time).toLocaleString()}</span>}
         </div>
         <div className="mt-1 min-w-0 break-words">{children}</div>

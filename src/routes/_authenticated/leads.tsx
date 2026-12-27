@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { Download, Search, Plus, Upload, Sparkles, Trash2, Pencil, Globe } from "lucide-react";
+import { Download, Search, Plus, Upload, Sparkles, Trash2, Pencil, Globe, Users } from "lucide-react";
 import confetti from "canvas-confetti";
 import { toast } from "sonner";
 import { parseCsv, cell, normalizeWebsite, headerRow, dataRows } from "@/lib/csv-import";
@@ -535,8 +535,10 @@ function LeadsPage() {
     <div className="flex min-h-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Contacts</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{filtered.length} contacts</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Contacts</h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            {filtered.length} contacts · Add people, then launch a campaign to email them.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={exportCsv}>
@@ -586,7 +588,7 @@ function LeadsPage() {
                 <select
                   value={form.country}
                   onChange={(e) => setForm({ ...form, country: e.target.value })}
-                  className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex h-11 w-full rounded-xl border border-input bg-transparent px-3.5 py-2 text-base shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Country (recommended)</option>
                   <option value="United States">United States</option>
@@ -628,7 +630,7 @@ function LeadsPage() {
                     placeholder={"john@acme.com\nSarah Miller, sarah@bigco.com, BigCo"}
                     className="mt-2 w-full rounded-lg border border-input bg-background p-2.5 font-mono text-xs outline-none focus:ring-2 focus:ring-ring"
                   />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     One lead per line: email — or name, email, company. Country and campaign
                     come from the fields above, so set them before you paste.
                   </p>
@@ -734,8 +736,20 @@ function LeadsPage() {
       {/* Phone: stacked cards instead of a side-scrolling table */}
       <div className="space-y-3 md:hidden">
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-            No contacts yet. Use "Find Leads with AI" or add manually.
+          <div className="rounded-2xl border border-dashed border-border bg-card p-8 text-center">
+            <Users className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-3 text-lg font-semibold">No contacts yet</p>
+            <p className="mx-auto mt-1 max-w-xs text-base text-muted-foreground">
+              Add your first contact, or let Find Leads with AI build a list for you.
+            </p>
+            <div className="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
+              <Button onClick={() => setAddOpen(true)}>
+                <Plus className="h-4 w-4" /> Add Contact
+              </Button>
+              <Button variant="outline" onClick={() => navigate({ to: "/lead-finder" })}>
+                <Sparkles className="h-4 w-4" /> Find Leads with AI
+              </Button>
+            </div>
           </div>
         ) : filtered.map((l) => {
           const t = temperature(l);
@@ -762,7 +776,7 @@ function LeadsPage() {
                         {[l.job_title, l.company].filter(Boolean).join(" · ") || "—"}
                       </div>
                     </div>
-                    <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${t.cls}`}>
+                    <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${t.cls}`}>
                       {t.label}
                     </span>
                   </div>
@@ -770,12 +784,12 @@ function LeadsPage() {
                   <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span className="truncate">{l.email ?? (l.website ? "No email yet" : "—")}</span>
                     {l.email && l.email_is_role && (
-                      <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+                      <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
                         shared
                       </span>
                     )}
                     {l.email && !l.email_is_role && l.email_status === "invalid" && (
-                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
                         invalid
                       </span>
                     )}
@@ -786,7 +800,7 @@ function LeadsPage() {
                       value={l.campaign_id && campaignMap[l.campaign_id] ? l.campaign_id : ""}
                       onChange={(e) => void setLeadCampaign(l.id, e.target.value || null)}
                       aria-label={`Campaign for ${l.name ?? l.email ?? "contact"}`}
-                      className={`w-full cursor-pointer truncate rounded-lg border border-border/70 px-2.5 py-2 text-xs font-medium outline-none ${
+                      className={`min-h-10 w-full cursor-pointer truncate rounded-lg border border-border/70 px-2.5 py-2 text-sm font-medium outline-none ${
                         l.campaign_id && campaignMap[l.campaign_id]
                           ? "bg-primary/10 text-primary"
                           : "bg-muted/40 text-muted-foreground"
@@ -805,7 +819,7 @@ function LeadsPage() {
                       <select
                         value={PIPELINE_STATUSES.includes(l.status as never) ? l.status : "new"}
                         onChange={(e) => void setLeadStatus(l.id, e.target.value)}
-                        className={`w-full cursor-pointer rounded-lg border-0 px-2.5 py-2 text-xs font-medium outline-none ${STATUS_COLORS[l.status] ?? "bg-primary/15 text-primary"}`}
+                        className={`min-h-10 w-full cursor-pointer rounded-lg border-0 px-2.5 py-2 text-sm font-medium outline-none ${STATUS_COLORS[l.status] ?? "bg-primary/15 text-primary"}`}
                       >
                         <option value="new">New</option>
                         <option value="emailed">Contacted</option>
@@ -817,7 +831,7 @@ function LeadsPage() {
                   </div>
 
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {[l.country, new Date(l.created_at).toLocaleDateString()].filter(Boolean).join(" · ")}
                       {l.followup_status === "active" && l.followup_step ? ` · Step ${l.followup_step}` : ""}
                     </span>
@@ -878,8 +892,22 @@ function LeadsPage() {
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <tr><td colSpan={12} className="px-4 py-16 text-center text-muted-foreground">
-                No contacts yet. Use "Find Leads with AI" or add manually.
+              <tr><td colSpan={12} className="px-4 py-12 text-center">
+                <div className="mx-auto max-w-md">
+                  <Users className="mx-auto h-8 w-8 text-muted-foreground" />
+                  <p className="mt-3 text-lg font-semibold text-foreground">No contacts yet</p>
+                  <p className="mt-1 text-base text-muted-foreground">
+                    Add your first contact, or let Find Leads with AI build a list for you.
+                  </p>
+                  <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                    <Button onClick={() => setAddOpen(true)}>
+                      <Plus className="h-4 w-4" /> Add Contact
+                    </Button>
+                    <Button variant="outline" onClick={() => navigate({ to: "/lead-finder" })}>
+                      <Sparkles className="h-4 w-4" /> Find Leads with AI
+                    </Button>
+                  </div>
+                </div>
               </td></tr>
             ) : filtered.map((l) => (
               <tr key={l.id} className={`border-t border-border hover:bg-muted/20 ${selected.has(l.id) ? "bg-primary/5" : ""}`}>
@@ -906,19 +934,19 @@ function LeadsPage() {
                     <span className="truncate">{l.email ?? "—"}</span>
                     {l.email && l.email_is_role && (
                       <span
-                        className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300"
+                        className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300"
                         title="Shared inbox — sending skips this address until it is replaced with a named person's"
                       >
                         shared
                       </span>
                     )}
                     {l.email && !l.email_is_role && l.email_status === "invalid" && (
-                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
                         invalid
                       </span>
                     )}
                     {!l.email && l.website && (
-                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                         no email
                       </span>
                     )}
@@ -930,7 +958,7 @@ function LeadsPage() {
                     onChange={(e) => void setLeadCampaign(l.id, e.target.value || null)}
                     aria-label={`Campaign for ${l.name ?? l.email ?? "contact"}`}
                     title="Click to assign a campaign"
-                    className={`max-w-[170px] cursor-pointer truncate rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none ${
+                    className={`min-h-9 max-w-[190px] cursor-pointer truncate rounded-full border-0 px-3 py-1.5 text-sm font-medium outline-none ${
                       l.campaign_id && campaignMap[l.campaign_id]
                         ? "bg-primary/10 text-primary"
                         : "bg-muted text-muted-foreground"
@@ -970,7 +998,7 @@ function LeadsPage() {
                     <select
                       value={PIPELINE_STATUSES.includes(l.status as never) ? l.status : "new"}
                       onChange={(e) => void setLeadStatus(l.id, e.target.value)}
-                      className={`cursor-pointer rounded-full border-0 px-2.5 py-1 text-xs font-medium outline-none ${STATUS_COLORS[l.status] ?? "bg-primary/15 text-primary"}`}
+                      className={`min-h-9 cursor-pointer rounded-full border-0 px-3 py-1.5 text-sm font-medium outline-none ${STATUS_COLORS[l.status] ?? "bg-primary/15 text-primary"}`}
                     >
                       <option value="new">New</option>
                       <option value="emailed">Contacted</option>

@@ -270,11 +270,13 @@ function CampaignsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Campaigns</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">Manage your email campaigns.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Campaigns</h1>
+          <p className="mt-1 text-base text-muted-foreground">
+            Create a campaign, review the AI-written emails, then start sending.
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Dialog open={aiOpen} onOpenChange={setAiOpen}>
@@ -291,7 +293,7 @@ function CampaignsPage() {
                 <div>
                   <label className="text-sm font-medium">Start from a template</label>
                   <select
-                    className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    className="mt-1.5 min-h-11 w-full rounded-xl border border-input bg-background px-3.5 py-2 text-base"
                     value=""
                     onChange={(e) => {
                       const t = TEMPLATES[Number(e.target.value)];
@@ -423,8 +425,16 @@ function CampaignsPage() {
 
       <div className="grid gap-4">
         {items.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
-            No campaigns yet. Click "New Campaign" to get started.
+          <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
+            <Send className="mx-auto h-8 w-8 text-muted-foreground" />
+            <p className="mt-3 text-lg font-semibold">No campaigns yet</p>
+            <p className="mx-auto mt-1 max-w-md text-base text-muted-foreground">
+              A campaign decides who to email and what to say. Each email is written from your offer
+              and the contact's business, and you review it before it sends.
+            </p>
+            <Button className="mt-5" onClick={() => setOpen(true)}>
+              <Plus className="h-4 w-4" /> Create your first campaign
+            </Button>
           </div>
         )}
         {items.map((c) => {
@@ -543,7 +553,7 @@ function CampaignsPage() {
 function Stat({ label, value, title }: { label: string; value: number | string; title?: string }) {
   return (
     <div title={title}>
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight">{value}</div>
     </div>
   );

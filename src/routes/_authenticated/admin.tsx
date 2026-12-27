@@ -332,11 +332,11 @@ function AdminPage() {
                       <div key={w.id} className="flex flex-wrap items-center gap-2 text-sm">
                         <span className="truncate">{w.email ?? w.id.slice(0, 8)}</span>
                         <span className="text-muted-foreground">{w.company ?? "—"}</span>
-                        <Badge variant="outline" className="text-[10px]">
+                        <Badge variant="outline" className="text-xs">
                           {w.plan}
                         </Badge>
                         {w.domain_required && (
-                          <Badge variant="destructive" className="text-[10px]">
+                          <Badge variant="destructive" className="text-xs">
                             flagged
                           </Badge>
                         )}
@@ -458,7 +458,7 @@ function AdminPage() {
                     {a.address_ok ? (
                       <span className="text-xs text-success">ok</span>
                     ) : (
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-xs">
                         not a street
                       </Badge>
                     )}

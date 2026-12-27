@@ -28,8 +28,8 @@ export const Route = createFileRoute("/_authenticated/settings")({
 function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="mt-1.5 flex items-center gap-2 rounded-md border border-input bg-background px-3 py-2">
-      <span className="shrink-0 text-[11px] uppercase tracking-wide text-muted-foreground">{label}</span>
-      <code className="min-w-0 flex-1 truncate text-[11px]">{value}</code>
+      <span className="shrink-0 text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
+      <code className="min-w-0 flex-1 truncate text-xs">{value}</code>
       <button
         type="button"
         className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline"
@@ -346,7 +346,7 @@ function SettingsPage() {
           <Label>Points every email should make</Label>
           <Textarea rows={4} value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)}
             placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFollow-ups on day 3, 7 and 14\nA free sample sequence before you pay"} />
-          <p className="text-[11px] text-muted-foreground">One point per line, up to five. The writer uses at most two per email and never invents beyond them.</p>
+          <p className="text-xs text-muted-foreground">One point per line, up to five. The writer uses at most two per email and never invents beyond them.</p>
         </div>
         <div className="space-y-1.5">
           <Label>Who is your ideal customer?</Label>
@@ -383,13 +383,13 @@ function SettingsPage() {
           <Label>What should OutshipAi communicate?</Label>
           <Textarea rows={2} value={communicationStyle} onChange={(e) => setCommunicationStyle(e.target.value)}
             placeholder="e.g. Be direct, focus on results, sound like a peer." />
-          <p className="text-[11px] text-muted-foreground">Used when the AI answers leads and supports customers. Product facts, not writing style.</p>
+          <p className="text-xs text-muted-foreground">Used when the AI answers leads and supports customers. Product facts, not writing style.</p>
         </div>
         <div className="space-y-1.5">
           <Label>How you actually write to a prospect</Label>
           <Textarea rows={3} value={emailVoice} onChange={(e) => setEmailVoice(e.target.value)}
             placeholder={"e.g. I run OutshipAi. We do the outbound most agencies don't have time for. I write short, direct, no hype."} />
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Two or three sentences in your own words. The cold-email writer matches this rhythm and vocabulary — it never copies the sentences. Leave it blank to keep the current style.
           </p>
         </div>
