@@ -67,7 +67,7 @@ export function SiteHeader({
   // Close the mobile menu when the viewport grows to desktop.
   useEffect(() => {
     if (!menuOpen) return;
-    const mq = window.matchMedia("(min-width: 768px)");
+    const mq = window.matchMedia("(min-width: 1024px)");
     const onChange = () => {
       if (mq.matches) setMenuOpen(false);
     };
@@ -130,14 +130,14 @@ export function SiteHeader({
         </Link>
 
         {showNav && (
-          <nav className="hidden items-center gap-7 md:flex">
+          <nav className="hidden items-center gap-7 lg:flex">
             {nav!.map((item) => renderNavItem(item, false))}
           </nav>
         )}
 
         <div className="flex items-center gap-2">
           {showLangToggle && (
-            <div className="hidden md:flex">
+            <div className="hidden lg:flex">
               <LangToggle />
             </div>
           )}
@@ -147,7 +147,7 @@ export function SiteHeader({
               asChild
               variant="ghost"
               size="sm"
-              className={`rounded-full ${showNav ? "hidden md:inline-flex" : ""}`}
+              className={`rounded-full ${showNav ? "hidden lg:inline-flex" : ""}`}
             >
               <Link to="/auth" onClick={closeMenu}>
                 {secondaryCta}
@@ -159,7 +159,7 @@ export function SiteHeader({
               asChild
               size="sm"
               variant={ctaVariant === "primary" ? "default" : "outline"}
-              className={`hidden md:inline-flex ${ctaClasses}`}
+              className={`hidden lg:inline-flex ${ctaClasses}`}
             >
               <Link to="/auth" onClick={closeMenu}>
                 {cta}
@@ -179,7 +179,7 @@ export function SiteHeader({
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/70 text-foreground shadow-sm transition-colors hover:bg-accent md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-card/70 text-foreground shadow-sm transition-colors hover:bg-accent lg:hidden"
             >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -190,11 +190,11 @@ export function SiteHeader({
       {showNav && menuOpen && (
         <>
           <div
-            className="fixed inset-0 top-[64px] z-40 bg-black/20 backdrop-blur-[2px] md:hidden"
+            className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[2px] lg:hidden"
             onClick={closeMenu}
             aria-hidden
           />
-          <div className="absolute inset-x-3 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border/70 bg-background/95 shadow-2xl backdrop-blur-xl md:hidden">
+          <div className="absolute inset-x-3 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border border-border/70 bg-background shadow-2xl lg:hidden">
             <nav className="flex flex-col gap-0.5 p-2.5">
               {nav!.map((item) => renderNavItem(item, true))}
               <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 px-1.5 pt-3 pb-1.5">

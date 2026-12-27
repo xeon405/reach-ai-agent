@@ -182,11 +182,11 @@ function AuthenticatedLayout() {
 
   const items = isAdmin ? [...nav, adminNav] : nav;
   const desktopItems = items.slice(0, 4);
-  const moreItems = items.slice(4);
+  const moreItems = nav.slice(4);
   const userInitial = (user.email ?? "?").slice(0, 1).toUpperCase();
 
   return (
-    <div className="flex h-dvh w-full min-w-0 overflow-hidden bg-background">
+    <div data-app-shell className="flex h-dvh w-full min-w-0 overflow-hidden bg-background">
       {/* Desktop sidebar — theme-aware and collapsible to an icon rail */}
       <aside
         data-collapsible={collapsed ? "icon" : ""}
@@ -394,7 +394,7 @@ function AuthenticatedLayout() {
           {moreOpen && (
             <>
               <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" onClick={() => setMoreOpen(false)} />
-              <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 overflow-hidden rounded-2xl border border-border/60 bg-popover/95 p-2 shadow-2xl backdrop-blur-xl">
+              <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-2xl border border-border/60 bg-popover p-2 shadow-2xl">
                 <div className="px-3 pb-2 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                   {user.email}
                 </div>
