@@ -178,11 +178,11 @@ function AuthPage() {
 
   return (
     <div className="hero-surface flex min-h-dvh items-center justify-center px-4 py-10">
-      <div className="w-full max-w-lg">
-        <div className="mb-8 flex justify-center">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex justify-center">
           <Link to="/" aria-label="OutshipAi home"><Logo /></Link>
         </div>
-        <div className="rounded-3xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-lift)] backdrop-blur sm:p-9">
+        <div className="rounded-3xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-lift)] backdrop-blur sm:p-8">
           {mode === "recovery" ? (
             <form onSubmit={handleSavePassword} className="space-y-5">
               <div className="space-y-2">
@@ -220,11 +220,11 @@ function AuthPage() {
             )
           ) : (
             <>
-              <div className="mb-6 space-y-2 text-center">
+              <div className="mb-5 space-y-1.5 text-center">
                 <h1 className="text-2xl font-semibold tracking-tight">Welcome to OutshipAi</h1>
                 <p className="text-base leading-relaxed text-muted-foreground">
-                  Sign in, or switch to <strong className="font-semibold text-foreground">Sign up</strong> to create a
-                  free account. We walk you through every step — no credit card needed.
+                  Sign in, or switch to <strong className="font-semibold text-foreground">Sign up</strong> for a free
+                  account — no card needed.
                 </p>
               </div>
               <Tabs defaultValue="signin">
@@ -264,10 +264,6 @@ function AuthPage() {
                     <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
                       {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_signin")}
                     </Button>
-                    <p className="text-center text-sm leading-relaxed text-muted-foreground">
-                      After signing in you'll land on your dashboard, where a “Next step” card tells you exactly what
-                      to do next.
-                    </p>
                   </form>
                 </TabsContent>
 
@@ -275,11 +271,9 @@ function AuthPage() {
                   <form onSubmit={handleSignUp} className="space-y-4">
                     <Field id="email2" label={t("auth_email")} value={email} onChange={setEmail} type="email" />
                     <Field id="password2" label={t("auth_pass")} value={password} onChange={setPassword} type="password" />
-                    <ul className="space-y-1.5 rounded-xl border border-border/70 bg-muted/40 p-3.5 text-sm text-muted-foreground">
-                      <li>• 100 emails free, up to 15 a day</li>
-                      <li>• Connect your own Gmail after signup — we show you how</li>
-                      <li>• Review your first AI-written email before anything sends</li>
-                    </ul>
+                    <p className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm leading-relaxed text-muted-foreground">
+                      100 emails free · Connect your own Gmail after signup · Review before anything sends
+                    </p>
                     <Button type="submit" size="lg" className="w-full bg-gradient-primary shadow-glow" disabled={loading}>
                       {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("auth_create")}
                     </Button>
@@ -292,13 +286,11 @@ function AuthPage() {
             </>
           )}
         </div>
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-5 text-center text-sm leading-relaxed text-muted-foreground">
           By continuing you agree to our{" "}
           <Link to="/terms" className="underline hover:text-foreground">Terms</Link> &amp;{" "}
           <Link to="/privacy" className="underline hover:text-foreground">Privacy Policy</Link>.
-        </p>
-        <p className="mt-2 text-center text-sm text-muted-foreground">
-          Questions? Email{" "}
+          {" "}Questions?{" "}
           <a href="mailto:outshipai@gmail.com" className="font-medium text-primary underline underline-offset-2">
             outshipai@gmail.com
           </a>

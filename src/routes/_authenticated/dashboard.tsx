@@ -862,8 +862,8 @@ function Dashboard() {
         </div>
       )}
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {/* KPIs — the main outcomes. Automation detail lives in the sections below. */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <KpiCard icon={<Users className="h-4 w-4" />} label="Total Leads" value={kpis.totalLeads} />
         <KpiCard icon={<Send className="h-4 w-4" />} label="Emails Sent" value={kpis.totalSent} />
         <KpiCard icon={<Eye className="h-4 w-4" />} label="Opens" value={kpis.opens} />
@@ -872,11 +872,6 @@ function Dashboard() {
           label="Human Replies"
           value={kpis.replies}
           accent={kpis.replies > 0}
-        />
-        <KpiCard
-          icon={<Bot className="h-4 w-4 text-purple-500" />}
-          label="Bot Replies"
-          value={botReplyStats.count}
         />
         <KpiCard
           icon={<CheckCircle className="h-4 w-4 text-emerald-500" />}
@@ -888,16 +883,6 @@ function Dashboard() {
           label="Bookings"
           value={kpis.confirmedBookings}
           accent={kpis.confirmedBookings > 0}
-        />
-        <KpiCard
-          icon={<Bot className="h-4 w-4 text-purple-500" />}
-          label="AI Replies Sent"
-          value={kpis.aiReplies}
-        />
-        <KpiCard
-          icon={<Hand className="h-4 w-4 text-amber-500" />}
-          label="Handoffs"
-          value={kpis.humanHandoffs}
         />
         <KpiCard
           icon={<AlertTriangle className="h-4 w-4 text-red-500" />}
@@ -1016,15 +1001,8 @@ function Dashboard() {
             </div>
             <ReplyTrendChart data={replyTrendData} />
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {replyTrendData.filter((p) => p.sends > 0).length === 1
-                ? "Only one period has sends so far, so there is a single peak. "
-                : ""}
-              Each point counts distinct leads: sends by the day each email went out, human replies and
-              interested by the day the reply actually arrived. Interested means the reply
-              was classified as interested. Auto-replies are counted separately as bot replies and
-              never count as human replies or in the reply rate. Sent is the shaded
-              area, Replied is the dashed blue line, Interested is the solid green line; when the
-              numbers are equal they overlap.
+              Each point counts distinct leads: sends by send day, human replies and interested by
+              reply day. Bot replies are counted separately and never in the reply rate.
             </p>
           </div>
         )}
@@ -1183,8 +1161,7 @@ function Dashboard() {
 
           {/* Email Performance */}
           <Section title="Email Performance" icon={<Mail className="h-4 w-4" />}>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <StatCard label="Sent" value={emailPerf.sent} />
+            <div className="grid gap-4 sm:grid-cols-3">
               <StatCard label="Open Rate" value={`${emailPerf.openRate}%`} />
               <StatCard
                 label="Reply Rate"

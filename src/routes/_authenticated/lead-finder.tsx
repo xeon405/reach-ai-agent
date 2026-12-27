@@ -55,18 +55,8 @@ const PRESET_NICHES = [
   { label: "Recruiters", value: "recruitment agency" },
   { label: "IT services", value: "it services" },
   { label: "Consultants", value: "business consultant" },
-  { label: "Dentists", value: "dentist" },
-  { label: "Gyms", value: "gym" },
-  { label: "Restaurants", value: "restaurant" },
-  { label: "Salons", value: "salon" },
-  { label: "Lawyers", value: "lawyer" },
-  { label: "Real Estate", value: "real estate" },
-  { label: "Insurance", value: "insurance" },
   { label: "Accountants", value: "accountant" },
-  { label: "Veterinarians", value: "veterinarian" },
-  { label: "Car Repair", value: "car repair" },
-  { label: "Contractors", value: "contractor" },
-  { label: "Photographers", value: "photographer" },
+  { label: "Lawyers", value: "lawyer" },
 ];
 
 function LeadFinderPage() {
@@ -401,8 +391,8 @@ function LeadFinderPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate({ to: "/leads" })}>
+      <div className="flex items-start gap-3">
+        <Button variant="ghost" size="icon" className="mt-0.5 shrink-0" onClick={() => navigate({ to: "/leads" })}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
@@ -417,7 +407,7 @@ function LeadFinderPage() {
       </div>
 
       {/* Search Form */}
-      <div className="rounded-lg border border-border bg-card p-4">
+      <div className="rounded-xl border border-border/70 bg-card p-5 shadow-sm">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <label className="text-sm font-medium">Business Type *</label>
@@ -427,12 +417,12 @@ function LeadFinderPage() {
               onChange={(e) => { setCustomNiche(e.target.value); setSelectedNiche(""); }}
               className="flex-1"
             />
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {PRESET_NICHES.map((n) => (
                 <button
                   key={n.value}
                   onClick={() => { setSelectedNiche(n.value); setCustomNiche(""); }}
-                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                  className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                     selectedNiche === n.value
                       ? "bg-primary text-primary-foreground"
                       : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -465,13 +455,13 @@ function LeadFinderPage() {
             </div>
             {suggestingAreas && <p className="text-xs text-muted-foreground">Probing top metros for this niche…</p>}
             {areaSuggestions.length > 0 && !autoBadges && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {areaSuggestions.map((a, i) => (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {areaSuggestions.slice(0, 6).map((a, i) => (
                   <button
                     key={a.city}
                     onClick={() => applyArea(`${a.city}, ${a.region}`)}
                     title={`${a.businesses} businesses · ${a.with_websites} with websites`}
-                    className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                    className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
                       i < 3
                         ? "bg-primary text-primary-foreground hover:bg-primary/90"
                         : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -480,10 +470,8 @@ function LeadFinderPage() {
                     {i < 3 ? "★ " : ""}{a.city} · {a.businesses}
                   </button>
                 ))}
-                {areaSuggestions.length > 0 && (
-                  <span className="text-xs text-muted-foreground self-center">
-                    {areaSuggestions.length >= 3 ? "★ top 3 = best" : ""}
-                  </span>
+                {areaSuggestions.length >= 3 && (
+                  <span className="self-center text-xs text-muted-foreground">★ top 3 = best</span>
                 )}
               </div>
             )}

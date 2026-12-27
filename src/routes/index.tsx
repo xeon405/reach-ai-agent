@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Children, lazy, Suspense, useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
-import { ArrowRight, Bot, Mail, Repeat, Check, Inbox, Search, Send, Target, Calendar, ShieldCheck, Ban, Lock, CreditCard, Sparkles, Reply } from "lucide-react";
+import { ArrowRight, Ban, Bot, Calendar, Check, Inbox, Mail, MessageCircle, Repeat, Reply, Search, Send, ShieldCheck, Sparkles, Target } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { SiteHeader } from "@/components/site-header";
 import { APP_BASE_URL } from "@/lib/app-config";
@@ -93,8 +93,38 @@ const features = [
 function FooterCol({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h4 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-foreground">{title}</h4>
-      <ul className="space-y-2.5 text-sm text-muted-foreground sm:text-base">{Children.map(children, (c) => <li>{c}</li>)}</ul>
+      <h4 className="mb-2.5 text-xs font-bold uppercase tracking-[0.12em] text-foreground">{title}</h4>
+      <ul className="space-y-1.5 text-sm text-muted-foreground sm:text-[0.9375rem]">
+        {Children.map(children, (c) => <li>{c}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+function SectionIntro({
+  kicker,
+  title,
+  sub,
+}: {
+  kicker: string;
+  title: ReactNode;
+  sub?: ReactNode;
+}) {
+  return (
+    <div data-reveal className="reveal mb-6 text-center sm:mb-9">
+      <div className="mb-3 flex items-center justify-center gap-3">
+        <span className="h-px w-7 bg-foreground/20" aria-hidden />
+        <p className="kicker">{kicker}</p>
+        <span className="h-px w-7 bg-foreground/20" aria-hidden />
+      </div>
+      <h2 className="font-display text-[1.85rem] font-black leading-[1.1] tracking-tight text-balance sm:text-4xl md:text-[2.6rem]">
+        {title}
+      </h2>
+      {sub && (
+        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground">
+          {sub}
+        </p>
+      )}
     </div>
   );
 }
@@ -161,14 +191,14 @@ const steps = [
 
 function Step({ n, icon: Icon, title, text, style }: { n: string; icon: typeof Inbox; title: string; text: string; style?: CSSProperties }) {
   return (
-    <li data-reveal style={style} className="reveal relative overflow-hidden rounded-2xl border border-border/60 bg-card/60 p-6 transition-all duration-300 hover:-translate-y-1 hover:border-border hover:shadow-lift sm:p-8 md:p-10">
+    <li data-reveal style={style} className="reveal relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-border hover:shadow-lift sm:p-6">
       <span className="step-num" aria-hidden>{n}</span>
       <div className="relative">
-        <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-foreground text-background shadow-sm sm:h-12 sm:w-12">
-          <Icon className="h-5 w-5 sm:h-6 sm:w-6" />
+        <div className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-full bg-foreground text-background shadow-sm">
+          <Icon className="h-5 w-5" />
         </div>
-        <h3 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{title}</h3>
-        <p className="mt-2.5 text-base leading-relaxed text-muted-foreground">{text}</p>
+        <h3 className="font-display text-lg font-semibold tracking-tight sm:text-xl">{title}</h3>
+        <p className="mt-2 text-base leading-relaxed text-muted-foreground">{text}</p>
       </div>
     </li>
   );
@@ -247,9 +277,9 @@ const plans = [
 function RoiSlider({ label, value, set, min, max, suffix }: { label: string; value: number; set: (n: number) => void; min: number; max: number; suffix: string }) {
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between text-base">
+      <div className="mb-1.5 flex items-center justify-between gap-3 text-sm sm:text-base">
         <span className="text-muted-foreground">{label}</span>
-        <span className="font-semibold text-primary">{value}{suffix}</span>
+        <span className="shrink-0 font-semibold text-primary">{value}{suffix}</span>
       </div>
       <input
         type="range"
@@ -275,33 +305,33 @@ function RoiCalculator() {
 
   return (
     <>
-      <div data-reveal className="reveal mb-7 text-center sm:mb-10">
-        <div className="mb-4 flex items-center justify-center gap-3">
-          <span className="h-px w-8 bg-foreground/20" aria-hidden />
+      <div data-reveal className="reveal mb-6 text-center sm:mb-8">
+        <div className="mb-3 flex items-center justify-center gap-3">
+          <span className="h-px w-7 bg-foreground/20" aria-hidden />
           <p className="kicker">Calculator</p>
-          <span className="h-px w-8 bg-foreground/20" aria-hidden />
+          <span className="h-px w-7 bg-foreground/20" aria-hidden />
         </div>
-        <h2 className="font-display text-3xl font-black tracking-tight md:text-4xl">What could this <span className="italic font-semibold">do for you?</span></h2>
-        <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">{t("roi_sub")}</p>
+        <h2 className="font-display text-2xl font-black tracking-tight sm:text-3xl md:text-4xl">What could this <span className="italic font-semibold">do for you?</span></h2>
+        <p className="mx-auto mt-2.5 max-w-xl text-base leading-relaxed text-muted-foreground">{t("roi_sub")}</p>
       </div>
-      <div data-reveal className="reveal grid gap-6 rounded-2xl border border-border bg-card p-5 shadow-card sm:gap-8 sm:p-8 md:grid-cols-2 md:p-10">
-        <div className="space-y-5 sm:space-y-7">
+      <div data-reveal className="reveal grid gap-5 rounded-2xl border border-border/70 bg-card p-5 shadow-card sm:gap-6 sm:p-6 md:grid-cols-2 md:p-8">
+        <div className="space-y-5 sm:space-y-6">
           <RoiSlider label={t("roi_leads")} value={leads} set={setLeads} min={10} max={200} suffix="" />
           <RoiSlider label={t("roi_reply")} value={replyPct} set={setReplyPct} min={1} max={15} suffix="%" />
           <RoiSlider label={t("roi_close")} value={closePct} set={setClosePct} min={5} max={60} suffix="%" />
           <RoiSlider label={t("roi_deal")} value={deal} set={setDeal} min={100} max={10000} suffix="$" />
         </div>
-        <div className="flex flex-col justify-center rounded-xl bg-gradient-primary p-6 text-center text-primary-foreground sm:rounded-2xl sm:p-8">
-          <div className="text-base font-medium opacity-85">{t("roi_result")}</div>
-          <div className="mt-3 text-5xl font-extrabold tracking-tight sm:mt-4 sm:text-6xl">{monthlyMeetings}</div>
-          <div className="text-base opacity-90">{t("roi_meetings")}</div>
-          <div className="mt-5 border-t border-white/20 pt-4 sm:mt-6 sm:pt-5">
-            <div className="text-3xl font-bold">${revenue.toLocaleString()}</div>
-            <div className="text-sm opacity-85">{t("roi_rev")}</div>
+        <div className="flex flex-col justify-center rounded-xl bg-gradient-primary p-5 text-center text-primary-foreground sm:rounded-2xl sm:p-6">
+          <div className="text-sm font-medium opacity-85 sm:text-base">{t("roi_result")}</div>
+          <div className="mt-2 text-4xl font-extrabold tracking-tight sm:text-5xl">{monthlyMeetings}</div>
+          <div className="text-sm opacity-90 sm:text-base">{t("roi_meetings")}</div>
+          <div className="mt-4 border-t border-white/20 pt-3.5">
+            <div className="text-2xl font-bold sm:text-3xl">${revenue.toLocaleString()}</div>
+            <div className="text-xs opacity-85 sm:text-sm">{t("roi_rev")}</div>
           </div>
         </div>
       </div>
-      <p className="mt-5 text-center text-sm text-muted-foreground sm:mt-6">
+      <p className="mt-4 text-center text-xs text-muted-foreground sm:text-sm">
         {t("roi_note")}
       </p>
     </>
@@ -375,10 +405,9 @@ function Landing() {
       <SiteHeader
         nav={[
           { label: t("nav_features"), href: "#features", spy: true },
-          { label: t("nav_pricing"), href: "#pricing", spy: true },
           { label: "How it works", href: "#how", spy: true },
+          { label: t("nav_pricing"), href: "#pricing", spy: true },
           { label: "FAQ", href: "#faq", spy: true },
-          { label: t("nav_stats"), to: "/stats" },
         ]}
         secondaryCta={t("nav_login")}
         cta={t("start_free")}
@@ -387,46 +416,37 @@ function Landing() {
       />
 
       {/* Hero */}
-      <section className="hero-surface relative flex w-full flex-col justify-between overflow-hidden px-5 pb-10 pt-8 text-foreground sm:px-6 sm:pb-12 sm:pt-10 md:px-12 md:pb-14 md:pt-12">
-        <div className="mx-auto mb-10 grid w-full max-w-7xl grid-cols-1 items-center gap-8 sm:mb-12 sm:gap-10 md:mb-16 md:grid-cols-2 md:gap-12">
-          <div className="z-10 flex max-w-xl flex-col items-start space-y-5 text-left sm:space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/70 px-4 py-1.5 text-xs font-semibold leading-snug text-muted-foreground shadow-sm backdrop-blur sm:text-sm">
+      <section className="hero-surface relative flex w-full flex-col overflow-hidden px-5 pb-10 pt-7 text-foreground sm:px-6 sm:pb-11 sm:pt-9 md:px-12 md:pb-12 md:pt-11">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 sm:gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
+          <div className="z-10 flex max-w-xl flex-col items-start text-left">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/75 px-3.5 py-1.5 text-[0.8125rem] font-medium leading-snug text-muted-foreground shadow-sm backdrop-blur sm:text-sm">
               <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-foreground" />
-              Built for small teams that send their own email
+              For small teams that send their own email
             </div>
-            <h1 className="font-display text-[2.5rem] font-bold leading-[1.04] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
+            <h1 className="mt-4 font-display text-[2.35rem] font-bold leading-[1.04] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
               Your cold email, <br /> written &amp; <span className="block">followed up.</span>
             </h1>
-            <p className="max-w-[520px] text-base font-normal leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mt-4 max-w-[32rem] text-base font-normal leading-relaxed text-muted-foreground sm:text-lg">
               OutshipAi writes a personal first email from what each business publishes, sends it from your own Gmail, and follows up on day 3, 7 and 14. You read the replies and close.
             </p>
-            <div className="flex w-full flex-col gap-3 pt-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 to="/auth"
-                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-full bg-foreground px-4 text-sm font-semibold text-background shadow-lg shadow-foreground/15 transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 sm:w-auto sm:px-7 sm:text-base"
+                className="inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background shadow-lg shadow-foreground/15 transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 sm:w-auto sm:px-7 sm:text-base"
               >
                 <span>Start free — no card needed</span>
                 <span aria-hidden>→</span>
               </Link>
               <a
                 href="#how"
-                className="inline-flex h-14 w-full items-center justify-center gap-1.5 rounded-full border border-border/70 bg-card/70 px-6 text-base font-semibold text-foreground backdrop-blur transition-colors hover:bg-card sm:w-auto"
+                className="inline-flex h-13 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-border/70 bg-card/70 px-6 text-base font-semibold text-foreground backdrop-blur transition-all duration-200 hover:-translate-y-0.5 hover:bg-card sm:w-auto"
               >
                 See how it works <span aria-hidden>↓</span>
               </a>
             </div>
-            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
-              <li className="flex items-center gap-1.5"><Check className="h-4 w-4 text-foreground" aria-hidden /> 100 emails free</li>
-              <li className="flex items-center gap-1.5"><Check className="h-4 w-4 text-foreground" aria-hidden /> Set up in about 3 minutes</li>
-              <li>
-                <Link to="/demo" className="font-medium text-foreground underline underline-offset-4 hover:opacity-70">
-                  Try the live demo →
-                </Link>
-              </li>
-            </ul>
           </div>
 
-          <div className="relative h-[250px] w-full sm:h-[340px] md:h-[520px]">
+          <div className="relative mx-auto h-[132px] w-full max-w-[240px] sm:h-[250px] sm:max-w-[28rem] lg:h-[400px] lg:max-w-none">
             {idle ? (
               <Suspense fallback={<div className="hero-orb hero-orb-loading" aria-hidden />}>
                 <HeroOrb />
@@ -440,7 +460,7 @@ function Landing() {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-5xl relative z-10">
+        <div className="relative z-10 mx-auto mt-7 w-full max-w-3xl sm:mt-8">
           <div className="hero-mock">
             <span className="mock-accent" aria-hidden />
             <div className="float-chip float-chip-a"><i aria-hidden />Written from their page</div>
@@ -450,78 +470,41 @@ function Landing() {
               <span className="mock-live"><span className="mock-live-dot" />Live</span>
             </div>
             <div className="mock-body">
-              <div>
-                <div className="mock-num">{stats?.emails_sent != null ? stats.emails_sent.toLocaleString() : "—"}</div>
-                <div className="mock-num-lbl">emails sent by all accounts</div>
+              <div className="mock-total">
+                <div className="mock-num">{stats?.emails_sent != null ? <CountUp value={stats.emails_sent} /> : "—"}</div>
+                <div className="mock-num-lbl">Emails sent by all accounts</div>
               </div>
               <div className="mock-bars">
                 <div className="mock-row"><span>First email</span><span className="mock-track"><i className="mock-fill" style={{ width: "100%" }} /></span><b>Day 0</b></div>
-                <div className="mock-row"><span>Follow-ups</span><span className="mock-track"><i className="mock-fill" style={{ width: "60%" }} /></span><b>3 · 7 · 14</b></div>
+                <div className="mock-row"><span>Follow-ups</span><span className="mock-track"><i className="mock-fill" style={{ width: "60%" }} /></span><b>Day 3 · 7 · 14</b></div>
                 <div className="mock-row"><span>Re-touch</span><span className="mock-track"><i className="mock-fill" style={{ width: "30%" }} /></span><b>6 months</b></div>
               </div>
             </div>
-            <div className="mock-foot">
-              <span className="mock-chip"><i aria-hidden />Built from page facts, not templates</span>
-              <span className="mock-chip"><i aria-hidden />Scheduled follow-ups</span>
-              <span className="mock-chip"><i aria-hidden />Plain reply opt-out</span>
-            </div>
+            <p className="mock-foot">Built from page facts · Follow-ups on day 3, 7 &amp; 14</p>
           </div>
-        </div>
-
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-3 items-start gap-2 pt-8 text-center sm:gap-8 sm:pt-10 md:flex md:flex-wrap md:items-center md:justify-center md:gap-20 md:pt-14">
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.25rem,5.6vw,1.6rem)] font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">{stats?.emails_sent != null ? <CountUp value={stats.emails_sent} /> : "—"}</div>
-            <div className="mt-1.5 text-balance text-xs leading-snug text-muted-foreground sm:text-sm">Cold emails sent (live)</div>
-          </div>
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.25rem,5.6vw,1.6rem)] font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">100</div>
-            <div className="mt-1.5 text-balance text-xs leading-snug text-muted-foreground sm:text-sm">Free emails, no card</div>
-          </div>
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.25rem,5.6vw,1.6rem)] font-bold tracking-tight text-foreground sm:text-3xl md:text-4xl">One-time</div>
-            <div className="mt-1.5 text-balance text-xs leading-snug text-muted-foreground sm:text-sm">No subscription, no auto-renewal</div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust strip */}
-      <section className="border-y border-border/50 bg-card/30">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3 px-5 py-6 text-sm text-muted-foreground sm:gap-x-10 sm:gap-y-4 sm:px-6 sm:py-7 sm:text-base">
-          <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-foreground" aria-hidden /> Sent from your own Gmail — as you</span>
-          <span className="flex items-center gap-2"><Ban className="h-4 w-4 shrink-0 text-foreground" aria-hidden /> Plain reply opt-out, honored instantly</span>
-          <span className="flex items-center gap-2"><Lock className="h-4 w-4 shrink-0 text-foreground" aria-hidden /> Your data stays private</span>
-          <span className="flex items-center gap-2"><CreditCard className="h-4 w-4 shrink-0 text-foreground" aria-hidden /> Start free — no card needed</span>
         </div>
       </section>
 
       {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-14 sm:px-6 sm:py-20 md:px-10 md:py-24">
-        <div data-reveal className="reveal mb-9 text-center sm:mb-14 md:mb-16">
-          <div className="mb-4 flex items-center justify-center gap-3">
-            <span className="h-px w-8 bg-foreground/20" aria-hidden />
-            <p className="kicker">{t("nav_features")}</p>
-            <span className="h-px w-8 bg-foreground/20" aria-hidden />
-          </div>
-          <h2 className="font-display text-4xl font-black leading-[1.08] tracking-tight text-balance md:text-5xl">
-            The writing and follow-up, <span className="italic font-semibold">handled</span>
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            Three parts of outbound that usually eat your week — done in the background, from your own inbox.
-          </p>
-        </div>
-        <div className="grid gap-5 md:grid-cols-3">
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-5 py-10 sm:px-6 sm:py-16 md:px-10 md:py-20">
+        <SectionIntro
+          kicker={t("nav_features")}
+          title={<>The writing and follow-up, <span className="italic font-semibold">handled</span></>}
+          sub="Three parts of outbound that usually eat your week — done in the background, from your own inbox."
+        />
+        <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
           {features.map((f, i) => (
             <div
               key={f.tKey}
               data-reveal
               style={{ transitionDelay: `${i * 80}ms` }}
-              className="group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-border hover:shadow-lift sm:p-8 md:p-10 reveal"
+              className="reveal group relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-border hover:shadow-lift sm:p-6"
             >
-              <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-primary shadow-glow transition-transform duration-300 group-hover:scale-105">
-                <f.icon className="h-6 w-6 text-primary-foreground" />
+              <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-primary shadow-glow transition-transform duration-300 group-hover:scale-105">
+                <f.icon className="h-5 w-5 text-primary-foreground" />
               </div>
-              <h3 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">{t(f.tKey)}</h3>
-              <p className="mt-3 text-base leading-relaxed text-muted-foreground">{t(f.dKey)}</p>
+              <h3 className="font-display text-xl font-semibold tracking-tight">{t(f.tKey)}</h3>
+              <p className="mt-2 text-base leading-relaxed text-muted-foreground">{t(f.dKey)}</p>
             </div>
           ))}
         </div>
@@ -529,165 +512,103 @@ function Landing() {
 
       {/* How it works */}
       <section id="how" className="scroll-mt-20 border-t border-border/50 bg-gradient-hero">
-        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
-          <div data-reveal className="reveal mb-8 text-center sm:mb-12">
-            <div className="mb-4 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-              <p className="kicker">How it works</p>
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-            </div>
-            <h2 className="font-display text-3xl font-black leading-tight tracking-tight text-balance sm:text-4xl md:text-5xl">
-              Set up once, <span className="italic font-semibold">in three steps</span>
-            </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              No templates to edit and no list to buy. You describe your offer; the rest is prepared before you review it.
-            </p>
-          </div>
-          <ol className="grid gap-5 md:grid-cols-3">
+        <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-16 md:px-10 md:py-20">
+          <SectionIntro
+            kicker="How it works"
+            title={<>Set up once, <span className="italic font-semibold">in three steps</span></>}
+            sub="No templates to edit and no list to buy. You describe your offer; the rest is prepared before you review it."
+          />
+          <ol className="grid gap-4 sm:gap-5 md:grid-cols-3">
             {steps.map((s, i) => <Step key={s.n} n={s.n} icon={s.icon} title={s.title} text={s.text} style={{ transitionDelay: `${i * 80}ms` }} />)}
           </ol>
-          <div data-reveal className="reveal mt-9 flex flex-col items-center gap-2.5 text-center sm:mt-11">
-            <Button asChild size="lg" className="h-auto min-h-12 w-full whitespace-normal rounded-2xl px-5 py-3 text-center leading-snug sm:w-auto sm:rounded-full sm:px-8">
-              <Link to="/auth">
-                Start free — we’ll walk you through it
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </Button>
-            <p className="text-sm text-muted-foreground">No credit card. Connect Gmail when you’re ready.</p>
-          </div>
         </div>
       </section>
 
       {/* See it in action */}
       <section id="example" className="border-t border-border/50">
-        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
-          <div data-reveal className="reveal mb-9 text-center sm:mb-14">
-            <div className="mb-4 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-              <p className="kicker">See it in action</p>
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-            </div>
-            <h2 className="font-display text-4xl font-black leading-[1.08] tracking-tight text-balance md:text-5xl">
-              Written for one person, <span className="italic font-semibold">not blasted to thousands</span>
-            </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Each email is researched and written for that specific prospect. When they reply, it lands in your real inbox.
-            </p>
-          </div>
-          <div className="grid items-start gap-5 sm:gap-6 md:grid-cols-2">
-            <div data-reveal className="reveal overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-              <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4 sm:px-6">
-                <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">The email we send</span>
+        <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-16 md:px-10 md:py-20">
+          <SectionIntro
+            kicker="See it in action"
+            title={<>Written for one person, <span className="italic font-semibold">not blasted to thousands</span></>}
+            sub="Each email is researched and written for that specific prospect. When they reply, it lands in your real inbox."
+          />
+          <div className="grid items-start gap-4 sm:gap-5 md:grid-cols-2">
+            <div data-reveal className="reveal overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+              <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5">
+                <span className="text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">The email we send</span>
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-foreground px-2.5 py-1 text-xs font-semibold text-background"><Sparkles className="h-3 w-3" aria-hidden />Personalized</span>
               </div>
-              <div className="px-5 py-5 sm:px-6">
-                <div className="space-y-1 border-b border-border/50 pb-4 text-sm">
+              <div className="px-5 py-4">
+                <div className="space-y-1 border-b border-border/50 pb-3.5 text-sm">
                   <div className="text-muted-foreground">To: <span className="text-foreground">sarah@brightloop.co</span></div>
                   <div className="text-base font-semibold">first week onboarding</div>
                 </div>
-                <div className="mt-4 space-y-3 text-base leading-relaxed text-muted-foreground">
+                <div className="mt-3.5 space-y-2.5 text-base leading-relaxed text-muted-foreground">
                   <p>Hi Sarah,</p>
                   <p>Self-serve trials go quiet in week one, while the follow-up never gets written.</p>
                   <p>We write and send the cold email from your own Gmail, then handle the follow-ups. Reply &#34;sample&#34; and I&#39;ll send a free sample sequence written for BrightLoop.</p>
                   <p className="text-foreground">Best regards,<br />[Your name]</p>
                 </div>
-                <div className="mt-4 border-t border-border/50 pt-3 text-sm text-muted-foreground">
+                <div className="mt-3.5 border-t border-border/50 pt-3 text-xs text-muted-foreground sm:text-sm">
                   Plain reply opt-out included
                 </div>
               </div>
             </div>
-            <div data-reveal className="reveal overflow-hidden rounded-2xl border border-border bg-card shadow-card">
-              <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-4 sm:px-6">
-                <span className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">The reply you get</span>
+            <div data-reveal className="reveal overflow-hidden rounded-2xl border border-border/70 bg-card shadow-card">
+              <div className="flex items-center justify-between gap-3 border-b border-border/60 px-5 py-3.5">
+                <span className="text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">The reply you get</span>
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success"><Reply className="h-3 w-3" aria-hidden />Interested</span>
               </div>
-              <div className="px-5 py-5 sm:px-6">
-                <div className="space-y-1 border-b border-border/50 pb-4 text-sm">
+              <div className="px-5 py-4">
+                <div className="space-y-1 border-b border-border/50 pb-3.5 text-sm">
                   <div className="text-muted-foreground">From: <span className="text-foreground">sarah@brightloop.co</span></div>
                   <div className="text-base font-semibold">Re: first week onboarding</div>
                 </div>
-                <div className="mt-4 space-y-3 text-base leading-relaxed text-muted-foreground">
+                <div className="mt-3.5 space-y-2.5 text-base leading-relaxed text-muted-foreground">
                   <p>Hi [Your name] — this is actually spot on. We&#39;re reworking onboarding next month. Can you send over some times for a quick call?</p>
                 </div>
-                <div className="mt-4 rounded-xl bg-muted/60 p-4">
-                  <div className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">What happens next</div>
-                  <p className="mt-2 text-base leading-relaxed text-foreground">The reply is marked Interested in your Gmail. A draft answer is ready for you to review — or with Autopilot replies on, the agent can answer simple questions from your own offer details.</p>
+                <div className="mt-3.5 rounded-xl bg-muted/60 p-3.5">
+                  <div className="text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-muted-foreground">What happens next</div>
+                  <p className="mt-1.5 text-base leading-relaxed text-foreground">The reply is marked Interested in your Gmail. A draft answer is ready for you to review — or with Autopilot replies on, the agent can answer simple questions from your own offer details.</p>
                 </div>
               </div>
             </div>
           </div>
-          <p className="mt-6 text-center text-sm text-muted-foreground">Sample shown for illustration.</p>
+          <p className="mt-4 text-center text-xs text-muted-foreground sm:text-sm">Sample shown for illustration.</p>
         </div>
       </section>
 
-      {/* Stats */}
-      <div data-reveal className="reveal stats-strip">
-        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-4 gap-y-8 px-5 py-12 text-center sm:gap-x-6 sm:gap-y-10 sm:px-6 sm:py-14 md:grid-cols-4 md:px-10 md:py-16">
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.65rem,7vw,2.25rem)] font-bold text-brand sm:text-4xl lg:text-5xl">Day 3 to 14</div>
-            <div className="mx-auto mt-2 max-w-[12rem] text-balance text-xs font-semibold uppercase leading-snug tracking-[0.12em] text-muted-foreground sm:text-sm">Follow-up schedule</div>
-          </div>
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.65rem,7vw,2.25rem)] font-bold text-brand sm:text-4xl lg:text-5xl">6 months</div>
-            <div className="mx-auto mt-2 max-w-[12rem] text-balance text-xs font-semibold uppercase leading-snug tracking-[0.12em] text-muted-foreground sm:text-sm">Re-touch after that</div>
-          </div>
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.65rem,7vw,2.25rem)] font-bold text-brand sm:text-4xl lg:text-5xl">100</div>
-            <div className="mx-auto mt-2 max-w-[12rem] text-balance text-xs font-semibold uppercase leading-snug tracking-[0.12em] text-muted-foreground sm:text-sm">Free emails, 15 a day</div>
-          </div>
-          <div>
-            <div className="font-display whitespace-nowrap text-[clamp(1.65rem,7vw,2.25rem)] font-bold text-brand sm:text-4xl lg:text-5xl">One-time</div>
-            <div className="mx-auto mt-2 max-w-[12rem] text-balance text-xs font-semibold uppercase leading-snug tracking-[0.12em] text-muted-foreground sm:text-sm">No subscription</div>
-          </div>
-        </div>
-      </div>
-
       {/* Pricing */}
       <section id="pricing" className="scroll-mt-20 border-t border-border/50 bg-card/30">
-        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16 md:px-10 md:py-24">
-          <div data-reveal className="reveal mb-8 text-center sm:mb-14 md:mb-16">
-            <div className="mb-4 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-              <p className="kicker">{t("nav_pricing")}</p>
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-            </div>
-            <h2 className="font-display text-4xl font-black leading-[1.08] tracking-tight text-balance md:text-5xl">{t("sec_pricing_title").replace("-", "\u2011")}</h2>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {t("sec_pricing_sub")}
-            </p>
-          </div>
-          <p className="mb-7 text-center text-lg font-semibold text-primary sm:mb-9 sm:text-xl">{t("pricing_anchor")}</p>
-          <div className="mb-9 grid gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm sm:mb-11 sm:grid-cols-3 sm:p-5">
-            {["Create your free account", "Connect your Gmail", "Upgrade only if you need more volume"].map((label, i) => (
-              <div key={label} className="flex items-center gap-3 text-sm font-medium sm:text-base">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{i + 1}</span>
-                <span>{label}</span>
-              </div>
-            ))}
-          </div>
-          <div className="grid gap-5 sm:gap-6 md:grid-cols-3">
+        <div className="mx-auto max-w-6xl px-5 py-10 sm:px-6 sm:py-16 md:px-10 md:py-20">
+          <SectionIntro
+            kicker={t("nav_pricing")}
+            title={t("sec_pricing_title").replace("-", "\u2011")}
+            sub={t("sec_pricing_sub")}
+          />
+          <div className="grid items-stretch gap-4 sm:gap-5 md:grid-cols-3">
             {plans.map((p, i) => (
               <div
                 key={p.nameKey}
                 data-reveal
                 style={{ transitionDelay: `${i * 80}ms` }}
-                className="reveal relative flex flex-col rounded-2xl border border-border bg-card p-6 shadow-card sm:p-8 md:p-10"
+                className="reveal relative flex flex-col rounded-2xl border border-border/70 bg-card p-5 shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-border hover:shadow-lift sm:p-6"
               >
-                <h3 className="text-xl font-semibold sm:text-2xl">{t(p.nameKey)}</h3>
-                <div className="mt-3 flex items-baseline gap-1.5 sm:mt-4">
-                  <span className="text-[2.6rem] font-bold leading-none tracking-tight sm:text-5xl">${p.price}</span>
-                  <span className="text-base text-muted-foreground">{t("per_month")}</span>
+                <h3 className="text-base font-semibold text-muted-foreground sm:text-lg">{t(p.nameKey)}</h3>
+                <div className="mt-2.5 flex items-baseline gap-1.5">
+                  <span className="text-[2.5rem] font-bold leading-none tracking-tight">${p.price}</span>
+                  <span className="text-sm text-muted-foreground sm:text-base">{t("per_month")}</span>
                 </div>
-                <p className="mt-3 text-base font-semibold text-primary">{t(p.capKey)}</p>
-                <ul className="mt-5 flex-1 divide-y divide-border/40 text-sm sm:mt-6 sm:text-base">
+                <p className="mt-2.5 text-sm font-semibold leading-snug text-primary sm:text-base">{t(p.capKey)}</p>
+                <ul className="mt-4 flex-1 divide-y divide-border/40 text-[0.9375rem] leading-snug sm:text-base">
                   {(p.perkKeys).map((perkKey) => (
-                    <li key={perkKey} className="flex items-start gap-2.5 py-3 first:pt-0 last:pb-0">
-                      <Check className="mt-0.5 h-5 w-5 shrink-0 text-foreground" />
+                    <li key={perkKey} className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
                       <span>{t(perkKey)}</span>
                     </li>
                   ))}
                 </ul>
-                <Button asChild size="lg" className="mt-7 w-full">
+                <Button asChild size="lg" className="mt-5 h-11 w-full rounded-xl text-base">
                   <Link to="/auth">
                     {t("start_free")}
                     <ArrowRight className="h-4 w-4" aria-hidden />
@@ -696,22 +617,22 @@ function Landing() {
               </div>
             ))}
           </div>
-          <div className="mx-auto mt-8 flex max-w-3xl flex-wrap items-center justify-center gap-x-5 gap-y-3 rounded-2xl border border-border bg-card/60 px-4 py-5 text-sm text-foreground/80 sm:mt-12 sm:gap-x-8 sm:px-6 sm:text-base">
-            <span className="flex items-center gap-2">{t("badge_guarantee")}</span>
-            <span className="flex items-center gap-2">{t("badge_cancel")}</span>
-            <span className="flex items-center gap-2">{t("badge_support")}</span>
+          <div className="mx-auto mt-7 flex max-w-4xl flex-wrap items-center justify-center gap-x-5 gap-y-2.5 rounded-2xl border border-border/70 bg-card px-4 py-4 text-[0.9375rem] text-foreground/85 shadow-sm sm:mt-9 sm:gap-x-8 sm:px-6">
+            <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-foreground" aria-hidden />{t("badge_guarantee")}</span>
+            <span className="flex items-center gap-2"><Ban className="h-4 w-4 shrink-0 text-foreground" aria-hidden />{t("badge_cancel")}</span>
+            <span className="flex items-center gap-2"><MessageCircle className="h-4 w-4 shrink-0 text-foreground" aria-hidden />{t("badge_support")}</span>
           </div>
-          <p className="mx-auto mt-5 max-w-2xl text-center text-sm text-muted-foreground">
+          <p className="mx-auto mt-5 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
             {t("pricing_ramp")}
           </p>
-          <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-muted-foreground">
+          <p className="mx-auto mt-2.5 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
             Create your free account first. Paid plans are one-time charges, available in Billing whenever you need more volume.
           </p>
-          <p className="mx-auto mt-6 max-w-2xl text-center text-sm text-muted-foreground sm:mt-8 sm:text-base">
+          <p className="mx-auto mt-5 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground sm:text-base">
             {t("free_pre")}<strong className="text-foreground">{t("free_num")}</strong>{t("free_post")}
           </p>
-          <p className="mt-3 text-center text-sm sm:mt-4 sm:text-base">
-            <Link to="/security" className="text-primary underline underline-offset-4 hover:opacity-80">
+          <p className="mt-2.5 text-center text-sm sm:text-base">
+            <Link to="/security" className="font-medium text-primary underline underline-offset-4 hover:opacity-80">
               {t("security_link")}
             </Link>
           </p>
@@ -719,21 +640,21 @@ function Landing() {
       </section>
 
       <section className="border-t border-border/50">
-        <div className="mx-auto max-w-4xl px-5 py-12 sm:px-6 sm:py-16 md:px-10">
+        <div className="mx-auto max-w-4xl px-5 py-8 sm:px-6 sm:py-14 md:px-10">
           <RoiCalculator />
         </div>
       </section>
 
       <section className="border-t border-border/50">
-        <div className="mx-auto max-w-3xl px-5 py-14 text-center sm:px-6 sm:py-16 md:px-10">
-          <p className="font-display text-2xl font-medium italic leading-relaxed tracking-tight text-balance sm:text-3xl">
+        <div className="mx-auto max-w-3xl px-5 py-8 text-center sm:px-6 sm:py-12 md:px-10">
+          <p className="font-display text-lg font-medium italic leading-relaxed tracking-tight text-balance sm:text-2xl">
             &ldquo;{t("founder_quote")}&rdquo;
           </p>
-          <div className="mt-7 flex items-center justify-center gap-3 sm:mt-8">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-base font-bold text-primary-foreground sm:h-12 sm:w-12">O</div>
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-primary text-base font-bold text-primary-foreground">O</div>
             <div className="text-left">
-              <div className="text-base font-semibold">{t("founder_role")}</div>
-              <div className="text-sm text-muted-foreground">{t("founder_note")}</div>
+              <div className="text-sm font-semibold sm:text-base">{t("founder_role")}</div>
+              <div className="text-xs text-muted-foreground sm:text-sm">{t("founder_note")}</div>
             </div>
           </div>
         </div>
@@ -741,16 +662,12 @@ function Landing() {
 
       {/* FAQ */}
       <section id="faq" className="scroll-mt-20 border-t border-border/50 bg-card/30">
-        <div className="mx-auto max-w-3xl px-5 py-14 sm:px-6 sm:py-20 md:px-10">
-          <div data-reveal className="reveal mb-8 text-center sm:mb-12">
-            <div className="mb-4 flex items-center justify-center gap-3">
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-              <p className="kicker">FAQ</p>
-              <span className="h-px w-8 bg-foreground/20" aria-hidden />
-            </div>
-            <h2 className="font-display text-3xl font-black leading-tight tracking-tight sm:text-4xl md:text-5xl">Questions, <span className="italic font-semibold">answered</span></h2>
-          </div>
-          <div data-reveal className="reveal space-y-3">
+        <div className="mx-auto max-w-3xl px-5 py-10 sm:px-6 sm:py-16 md:px-10">
+          <SectionIntro
+            kicker="FAQ"
+            title={<>Questions, <span className="italic font-semibold">answered</span></>}
+          />
+          <div data-reveal className="reveal space-y-2.5">
             {faqs.map((f) => (
               <details key={f.q} className="faq">
                 <summary>{f.q}</summary>
@@ -762,37 +679,39 @@ function Landing() {
       </section>
 
       {/* CTA */}
-      <section className="px-5 pb-16 pt-4 sm:px-6 sm:pb-24 sm:pt-6">
+      <section className="px-5 pb-10 pt-2 sm:px-6 sm:pb-16 sm:pt-3">
         <div data-reveal className="reveal cta-band">
-          <h2 className="font-display text-3xl font-black leading-tight tracking-tight sm:text-4xl md:text-5xl">Ready to stop writing cold emails by hand?</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-white/80 sm:text-lg">
+          <h2 className="font-display text-2xl font-black leading-tight tracking-tight sm:text-3xl md:text-4xl">Ready to stop writing cold emails by hand?</h2>
+          <p className="mx-auto mt-3 max-w-xl text-base leading-relaxed text-white/75">
             OutshipAi writes the first email from the business's own page and follows up on a fixed schedule from your Gmail, so you only step in when someone replies.
           </p>
-          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-9">
-            <Button asChild size="lg" className="h-14 w-full rounded-full bg-white px-9 text-base font-semibold text-black hover:bg-white/90 hover:shadow-lg sm:w-auto">
+          <div className="mt-6 flex justify-center sm:mt-7">
+            <Button asChild size="lg" className="h-12 w-full rounded-full bg-white px-8 text-base font-semibold text-black hover:bg-white/90 hover:shadow-lg sm:w-auto">
               <Link to="/auth">
                 Start free today <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </Button>
-            <p className="text-sm text-white/75">100 emails free · No credit card · One-time pricing when you need more</p>
           </div>
         </div>
       </section>
 
       <footer className="border-t border-border/60">
-        <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-14 md:px-10 md:py-20">
-          <div className="grid gap-9 sm:gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6 sm:py-12 md:px-10">
+          <div className="grid gap-8 sm:gap-9 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <Logo />
-              <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
+              <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground sm:text-base">
                 An AI cold-email writer and follow-up agent. It writes from what each business publishes, sends from your own Gmail on a fixed schedule, and surfaces the replies that matter.
               </p>
+              <a href="mailto:outshipai@gmail.com" className="mt-3 inline-block text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80 sm:text-base">
+                outshipai@gmail.com
+              </a>
             </div>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-8 md:contents">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-7 md:contents">
               <FooterCol title="Product">
                 <a href="#features" className="nav-link hover:text-foreground">{t("nav_features")}</a>
-                <a href="#pricing" className="nav-link hover:text-foreground">{t("nav_pricing")}</a>
                 <a href="#how" className="nav-link hover:text-foreground">How it works</a>
+                <a href="#pricing" className="nav-link hover:text-foreground">{t("nav_pricing")}</a>
                 <a href="#faq" className="nav-link hover:text-foreground">FAQ</a>
                 <Link to="/demo" className="nav-link hover:text-foreground">Live demo</Link>
               </FooterCol>
@@ -811,11 +730,10 @@ function Landing() {
               </FooterCol>
             </div>
           </div>
-          <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-border/50 pt-6 text-sm text-muted-foreground sm:mt-12 md:flex-row">
+          <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border/50 pt-5 text-xs text-muted-foreground sm:mt-10 sm:flex-row sm:text-sm">
             <span>© 2026 OutshipAi. All rights reserved.</span>
             <span className="flex flex-wrap items-center justify-center gap-2">
               <Link to="/status" className="nav-link hover:text-foreground">System status</Link> ·
-              <a href="mailto:outshipai@gmail.com" className="nav-link hover:text-foreground">outshipai@gmail.com</a> ·
               <Link to="/auth" className="nav-link hover:text-foreground">{t("nav_login")}</Link>
             </span>
           </div>

@@ -17,8 +17,8 @@ export type SiteNavItem = {
 };
 
 export function SiteHeader({
-  cta = "Open app",
-  ctaVariant = "outline",
+  cta = "Start free",
+  ctaVariant = "primary",
   nav,
   secondaryCta,
   showLangToggle = false,

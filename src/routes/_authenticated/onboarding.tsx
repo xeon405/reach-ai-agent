@@ -371,7 +371,7 @@ function Onboarding() {
                 onClick={() => setStep(3)}
                 disabled={!canNext()}
               >
-                Next: who is your ideal customer <ArrowRight className="h-5 w-5" />
+                Next: ideal customer <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -466,7 +466,7 @@ function Onboarding() {
                 onClick={() => setStep(4)}
                 disabled={!canNext()}
               >
-                Next: your details &amp; links <ArrowRight className="h-5 w-5" />
+                Next: details &amp; links <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -592,7 +592,7 @@ function Onboarding() {
                   setStep(5);
                 }}
               >
-                Next: how the AI talks <ArrowRight className="h-5 w-5" />
+                Next: voice &amp; rules <ArrowRight className="h-5 w-5" />
               </Button>
             </div>
           </div>
@@ -709,7 +709,7 @@ function Onboarding() {
                 <ArrowLeft className="h-5 w-5" /> Back
               </Button>
               <Button size="lg" className="flex-1 bg-primary" onClick={launch} disabled={saving}>
-                <Rocket className="h-5 w-5" /> {saving ? "Launching…" : "Launch My AI Agent"}
+                <Rocket className="h-5 w-5" /> {saving ? "Launching…" : "Launch my AI agent"}
               </Button>
             </div>
           </div>
