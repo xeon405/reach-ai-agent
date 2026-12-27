@@ -387,34 +387,37 @@ function Landing() {
       />
 
       {/* Hero */}
-      <section className="relative w-full min-h-screen bg-[#F7F6F3] dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 pt-10 pb-14 px-6 md:px-12 overflow-hidden flex flex-col justify-between">
-        <div className="mx-auto w-full max-w-7xl grid grid-cols-1 md:grid-cols-2 gap-12 items-center mb-16">
-          <div className="flex flex-col items-start space-y-6 text-left max-w-xl z-10">
-            <div className="inline-flex items-center gap-2 bg-white/70 border border-[#E0DED9] dark:bg-white/5 dark:border-neutral-700 dark:text-neutral-300 px-3.5 py-1.5 rounded-full text-xs text-neutral-500 font-normal">
-              <span className="w-1.5 h-1.5 rounded-full bg-neutral-900 dark:bg-neutral-100" />
+      <section className="hero-surface relative flex w-full flex-col justify-between overflow-hidden px-6 pb-12 pt-8 text-foreground md:min-h-screen md:px-12 md:pb-14 md:pt-10">
+        <div className="mx-auto mb-10 grid w-full max-w-7xl grid-cols-1 items-center gap-8 md:mb-16 md:grid-cols-2 md:gap-12">
+          <div className="z-10 flex max-w-xl flex-col items-start space-y-5 text-left md:space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
+              <span className="h-1.5 w-1.5 rounded-full bg-foreground" />
               Built for small teams that send their own email
             </div>
-            <h1 className="font-serif text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tighter leading-[1.08] text-neutral-950 dark:text-neutral-50">
+            <h1 className="font-display text-[2.5rem] font-bold leading-[1.06] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
               Your cold email, <br /> written &amp; followed up.
             </h1>
-            <p className="text-base md:text-lg text-neutral-500 dark:text-neutral-400 font-normal leading-relaxed max-w-[440px]">
+            <p className="max-w-[460px] text-base font-normal leading-relaxed text-muted-foreground md:text-lg">
               OutshipAi writes a personal first email from what each business publishes, sends it from your own Gmail, and follows up on day 3, 7 and 14. You read the replies and close.
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/auth"
-                className="bg-neutral-950 hover:bg-neutral-800 dark:bg-neutral-100 dark:hover:bg-white dark:text-neutral-950 text-white font-medium px-6 py-3.5 rounded-full transition duration-200 flex items-center gap-2 text-sm shadow-md shadow-neutral-950/10 cursor-pointer"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-foreground px-6 text-sm font-medium text-background shadow-lg shadow-foreground/10 transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90"
               >
                 <span>Start free — no card needed</span>
-                <span>→</span>
+                <span aria-hidden>→</span>
               </Link>
-              <a href="#how" className="text-sm font-medium text-neutral-600 underline underline-offset-4 hover:text-neutral-950 dark:text-neutral-300 dark:hover:text-white">
-                See how it works
+              <a
+                href="#how"
+                className="inline-flex h-12 items-center gap-1.5 rounded-full border border-border/70 bg-card/70 px-5 text-sm font-medium text-foreground backdrop-blur transition-colors hover:bg-card"
+              >
+                See how it works <span aria-hidden>↓</span>
               </a>
             </div>
           </div>
 
-          <div className="relative w-full h-[450px] md:h-[520px]">
+          <div className="relative h-[260px] w-full sm:h-[340px] md:h-[520px]">
             {idle ? (
               <Suspense fallback={<div className="hero-orb hero-orb-loading" aria-hidden />}>
                 <HeroOrb />
@@ -456,18 +459,18 @@ function Landing() {
           </div>
         </div>
 
-        <div className="mx-auto w-full max-w-5xl flex flex-wrap items-center justify-center gap-12 md:gap-20 pt-14 z-10">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-center gap-8 pt-10 md:gap-20 md:pt-14">
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">{stats?.emails_sent != null ? <CountUp value={stats.emails_sent} /> : "—"}</div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Cold emails sent (live)</div>
+            <div className="font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl">{stats?.emails_sent != null ? <CountUp value={stats.emails_sent} /> : "—"}</div>
+            <div className="mt-1 text-[13px] text-muted-foreground">Cold emails sent (live)</div>
           </div>
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">100</div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">Free emails, no card</div>
+            <div className="font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl">100</div>
+            <div className="mt-1 text-[13px] text-muted-foreground">Free emails, no card</div>
           </div>
           <div className="text-center">
-            <div className="font-display text-3xl md:text-4xl font-extrabold tracking-tight text-neutral-950 dark:text-neutral-50">One-time</div>
-            <div className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1">No subscription, no auto-renewal</div>
+            <div className="font-display text-3xl font-bold tracking-tight text-foreground md:text-4xl">One-time</div>
+            <div className="mt-1 text-[13px] text-muted-foreground">No subscription, no auto-renewal</div>
           </div>
         </div>
       </section>
@@ -483,7 +486,7 @@ function Landing() {
       </section>
 
       {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-24 md:px-10">
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-16 md:px-10 md:py-24">
         <div data-reveal className="reveal mb-16 text-center">
           <div className="mb-5 flex items-center justify-center gap-3">
             <span className="h-px w-8 bg-foreground/20" aria-hidden />
@@ -539,7 +542,7 @@ function Landing() {
 
       {/* See it in action */}
       <section id="example" className="border-t border-border/50">
-        <div className="mx-auto max-w-6xl px-6 py-24 md:px-10">
+        <div className="mx-auto max-w-6xl px-6 py-16 md:px-10 md:py-24">
           <div data-reveal className="reveal mb-14 text-center">
             <div className="mb-5 flex items-center justify-center gap-3">
               <span className="h-px w-8 bg-foreground/20" aria-hidden />
@@ -603,19 +606,19 @@ function Landing() {
       <div data-reveal className="reveal stats-strip">
         <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-10 px-6 py-14 text-center md:grid-cols-4 md:px-10">
           <div>
-            <div className="font-display text-4xl font-bold text-brand">Day 3 to 14</div>
+            <div className="font-display whitespace-nowrap text-2xl font-bold text-brand sm:text-3xl lg:text-4xl">Day 3 to 14</div>
             <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Follow-up schedule</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">6 months</div>
+            <div className="font-display whitespace-nowrap text-2xl font-bold text-brand sm:text-3xl lg:text-4xl">6 months</div>
             <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Re-touch after that</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">100</div>
+            <div className="font-display whitespace-nowrap text-2xl font-bold text-brand sm:text-3xl lg:text-4xl">100</div>
             <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Free emails, 15 a day</div>
           </div>
           <div>
-            <div className="font-display text-4xl font-bold text-brand">One-time</div>
+            <div className="font-display whitespace-nowrap text-2xl font-bold text-brand sm:text-3xl lg:text-4xl">One-time</div>
             <div className="mt-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">No subscription</div>
           </div>
         </div>
@@ -623,7 +626,7 @@ function Landing() {
 
       {/* Pricing */}
       <section id="pricing" className="scroll-mt-20 border-t border-border/50 bg-card/30">
-        <div className="mx-auto max-w-6xl px-6 py-24 md:px-10">
+        <div className="mx-auto max-w-6xl px-6 py-16 md:px-10 md:py-24">
           <div data-reveal className="reveal mb-16 text-center">
             <div className="mb-5 flex items-center justify-center gap-3">
               <span className="h-px w-8 bg-foreground/20" aria-hidden />
@@ -746,8 +749,8 @@ function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-border/50 bg-card/30">
-        <div className="mx-auto max-w-6xl px-6 py-14 md:px-10">
+      <footer className="border-t border-border/60">
+        <div className="mx-auto max-w-6xl px-6 py-12 md:px-10 md:py-16">
           <div className="grid gap-10 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
             <div>
               <Logo />

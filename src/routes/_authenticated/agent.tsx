@@ -561,7 +561,7 @@ function AgentPage() {
     <div className="flex h-full w-full flex-col">
       <header className="mx-auto flex w-full max-w-4xl items-center justify-between px-4 py-4">
         <div>
-          <h1 className="text-xl font-bold">{t("app_agent")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("app_agent")}</h1>
           <p className="text-sm text-muted-foreground">{t("app_agent_sub")}</p>
         </div>
         <div className="flex items-center gap-1">

@@ -9,7 +9,7 @@ import { countBotAutoReplies } from "@/lib/reply-metrics";
 import {
   Loader2, Send, RefreshCw, ShieldCheck, ShieldAlert, ShieldX, Shield,
   MessageSquare, User, Bot, AlertTriangle, Bell, CheckCircle, XCircle,
-  Hand, Clock, Eye, RotateCcw,
+  Hand, Clock, Eye, RotateCcw, ArrowLeft,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/emails")({
@@ -331,28 +331,30 @@ function EmailsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4">
+    <div className="flex min-h-full flex-col gap-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Conversations</h1>
-          <p className="text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight">Conversations</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {conversations.length} threads · {conversations.filter((c) => c.rows.some((r) => r.replied)).length} human replies · {botReplyCount} bot replies · {conversations.filter((c) => c.rows.some((r) => r.ai_draft)).length} drafts ready · {conversations.filter((c) => c.latest.ai_paused).length} paused
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowAlerts(!showAlerts)}>
-            <Bell className="mr-1.5 h-3.5 w-3.5" />
+          <Button variant="outline" size="sm" className="rounded-full" onClick={() => setShowAlerts(!showAlerts)}>
+            <Bell className="h-3.5 w-3.5" />
             Alerts
-            {unreadAlerts > 0 && <Badge variant="secondary" className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium">{unreadAlerts}</Badge>}
+            {unreadAlerts > 0 && <Badge variant="secondary" className="inline-flex h-4 min-w-4 items-center justify-center px-1 text-[10px]">{unreadAlerts}</Badge>}
           </Button>
-          <Button variant="ghost" size="sm" onClick={loadAll}><RefreshCw className="h-3.5 w-3.5" /></Button>
+          <Button variant="outline" size="sm" className="rounded-full px-3" onClick={loadAll} aria-label="Refresh conversations">
+            <RefreshCw className="h-3.5 w-3.5" />
+          </Button>
         </div>
       </div>
 
       {/* Three buckets: talk now, follow up later, stop. Interested threads
           always rise to the top of "All". */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="no-scrollbar -mx-1 flex shrink-0 items-center gap-1.5 overflow-x-auto px-1 pb-0.5">
         {([
           ["all", "All"],
           ["interested", "Interested"],
@@ -363,32 +365,32 @@ function EmailsPage() {
           <button
             key={key}
             onClick={() => setBucket(key)}
-            className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
               bucket === key
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-card text-muted-foreground hover:border-primary/40"
+                ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                : "border-border/70 bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground"
             }`}
           >
             {label}
             <span className="ml-1.5 opacity-70">{counts[key]}</span>
           </button>
         ))}
-        {bucket === "interested" && counts.interested > 0 && (
-          <span className="ml-1 text-xs text-muted-foreground">
-            These people asked to keep talking. Reply yourself or open the thread to take over.
-          </span>
-        )}
-        {bucket === "stop" && counts.stop > 0 && (
-          <span className="ml-1 text-xs text-muted-foreground">
-            These asked us to stop. They are suppressed and will not be contacted again.
-          </span>
-        )}
       </div>
+      {bucket === "interested" && counts.interested > 0 && (
+        <p className="text-xs text-muted-foreground">
+          These people asked to keep talking. Reply yourself or open the thread to take over.
+        </p>
+      )}
+      {bucket === "stop" && counts.stop > 0 && (
+        <p className="text-xs text-muted-foreground">
+          These asked us to stop. They are suppressed and will not be contacted again.
+        </p>
+      )}
 
       {/* Alerts Panel */}
       {showAlerts && (
-        <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-          <h2 className="text-sm font-semibold uppercase text-muted-foreground">Owner Alerts</h2>
+        <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]">
+          <h2 className="text-[13px] font-semibold text-foreground/80">Owner Alerts</h2>
           {alerts.length === 0 ? (
             <p className="text-sm text-muted-foreground">No alerts yet.</p>
           ) : (
@@ -416,11 +418,11 @@ function EmailsPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_420px]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* Email list */}
-        <div className="space-y-2">
+        <div className={`min-w-0 space-y-2.5 ${selectedEmail ? "hidden lg:block" : ""}`}>
           {visibleConversations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+            <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
               {conversations.length === 0 ? "No emails sent yet." : "No threads in this bucket."}
             </div>
           ) : visibleConversations.map((conv) => {
@@ -430,30 +432,29 @@ function EmailsPage() {
             const rowBucket = buckets.get(conv.id) ?? "other";
             const hasDraft = !!e.ai_draft;
             const hasReplied = conv.rows.some((r) => r.replied);
-            const isActive = hasReplied || !!e.ai_turns;
             return (
               <button
                 key={conv.id}
                 onClick={() => { setSelected(conv.id); setShowAlerts(false); }}
-                className={`w-full text-left rounded-lg border p-4 transition-all hover:border-primary/40 ${
-                  selected === conv.id ? "border-primary bg-primary/5" : "border-border bg-card"
-                } ${hasDraft ? "ring-2 ring-emerald-500/30" : ""}`}
+                className={`w-full rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)] ${
+                  selected === conv.id ? "border-primary bg-primary/5 shadow-sm" : "border-border/70 bg-card"
+                } ${hasDraft ? "ring-2 ring-emerald-500/25" : ""}`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     {lead?.lifecycle && LIFECYCLE_STYLE[lead.lifecycle] ? (
                       <Badge className={`text-xs shrink-0 ${LIFECYCLE_STYLE[lead.lifecycle]}`}>{lead.lifecycle}</Badge>
                     ) : (
                       <Badge variant="secondary" className="text-xs shrink-0">{lead?.status ?? "sent"}</Badge>
                     )}
-                    <span className="font-medium text-sm truncate">{lead?.company ?? lead?.name ?? "Unknown"}</span>
+                    <span className="min-w-0 truncate text-sm font-medium">{lead?.company ?? lead?.name ?? "Unknown"}</span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${BUCKET_STYLE[rowBucket].cls}`}>
                       {BUCKET_STYLE[rowBucket].label}
                     </span>
                     {e.ai_turns != null && e.ai_turns > 0 && (
-                      <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
                         <MessageSquare className="h-3 w-3" /> {e.ai_turns}
                       </span>
                     )}
@@ -461,19 +462,19 @@ function EmailsPage() {
                     {hasDraft && <Bot className="h-3.5 w-3.5 text-emerald-500" />}
                   </div>
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="truncate">{e.subject ?? "(no subject)"}</span>
+                <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                  <span className="min-w-0 truncate">{e.subject ?? "(no subject)"}</span>
                 </div>
-                <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>{lead?.email}</span>
-                  {hasReplied && <span className="text-emerald-600">· Replied</span>}
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span className="min-w-0 max-w-full truncate">{lead?.email}</span>
+                  {hasReplied && <span className="shrink-0 text-emerald-600">· Replied</span>}
                   {latestCls && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${INTENT_STYLE[latestCls.intent ?? "other"]?.cls ?? ""}`}>
+                    <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-xs font-medium ${INTENT_STYLE[latestCls.intent ?? "other"]?.cls ?? ""}`}>
                       {INTENT_STYLE[latestCls.intent ?? "other"]?.icon}
                       {INTENT_STYLE[latestCls.intent ?? "other"]?.label ?? latestCls.intent}
                     </span>
                   )}
-                  <span className="ml-auto">{new Date(e.sent_at).toLocaleDateString()}</span>
+                  <span className="ml-auto shrink-0">{new Date(e.sent_at).toLocaleDateString()}</span>
                 </div>
               </button>
             );
@@ -481,13 +482,19 @@ function EmailsPage() {
         </div>
 
         {/* Detail panel */}
-        <div className="space-y-4">
+        <div className={`min-w-0 space-y-4 ${selectedEmail ? "" : "hidden lg:block"}`}>
           {selectedEmail ? (
             <>
+              <button
+                onClick={() => setSelected(null)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3.5 py-1.5 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:text-foreground lg:hidden"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> All conversations
+              </button>
               {/* Lead info */}
-              <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+              <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold uppercase text-muted-foreground">Lead</h2>
+                  <h2 className="text-[13px] font-semibold text-foreground/80">Lead</h2>
                   {selectedEmail.lead?.conv_mode && (
                     <Badge variant={
                       selectedEmail.lead.conv_mode === "HUMAN" || selectedEmail.lead.conv_mode === "AI_OVERRIDDEN" ? "destructive"
@@ -502,11 +509,11 @@ function EmailsPage() {
                     </Badge>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div><span className="text-muted-foreground">Name:</span> {selectedEmail.lead?.name ?? "—"}</div>
-                  <div><span className="text-muted-foreground">Email:</span> {selectedEmail.lead?.email ?? "—"}</div>
-                  <div><span className="text-muted-foreground">Company:</span> {selectedEmail.lead?.company ?? "—"}</div>
-                  <div><span className="text-muted-foreground">Lifecycle:</span> {selectedEmail.lead?.lifecycle ?? "—"}</div>
+                <div className="grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2 sm:gap-2">
+                  <div className="min-w-0 break-words"><span className="text-muted-foreground">Name:</span> {selectedEmail.lead?.name ?? "—"}</div>
+                  <div className="min-w-0 break-words"><span className="text-muted-foreground">Email:</span> {selectedEmail.lead?.email ?? "—"}</div>
+                  <div className="min-w-0 break-words"><span className="text-muted-foreground">Company:</span> {selectedEmail.lead?.company ?? "—"}</div>
+                  <div className="min-w-0 break-words"><span className="text-muted-foreground">Lifecycle:</span> {selectedEmail.lead?.lifecycle ?? "—"}</div>
                 </div>
                 {/* Takeover status */}
                 {(selectedEmail.lead?.conv_mode === "HUMAN" || selectedEmail.lead?.conv_mode === "AI_OVERRIDDEN") && (
@@ -519,8 +526,8 @@ function EmailsPage() {
               </div>
 
               {/* Conversation timeline */}
-              <div className="rounded-lg border border-border bg-card p-4 space-y-3">
-                <h2 className="text-sm font-semibold uppercase text-muted-foreground">Conversation</h2>
+              <div className="space-y-3 rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
+                <h2 className="text-[13px] font-semibold text-foreground/80">Conversation</h2>
                 <div className="space-y-3">
                   {/* Original email */}
                   <TimelineEvent
@@ -626,14 +633,14 @@ function EmailsPage() {
 
               {/* Send reply */}
               {selectedEmail.replied && !selectedEmail.ai_paused && selectedEmail.lead?.conv_mode !== "HUMAN" && (
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+                <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5">
                   <h2 className="text-sm font-semibold text-emerald-600">Send Reply</h2>
                   <textarea
                     value={editing[selectedEmail.id] ?? selectedEmail.ai_draft ?? ""}
                     onChange={(ev) => setEditing((p) => ({ ...p, [selectedEmail.id]: ev.target.value }))}
                     rows={5}
                     placeholder="Type a custom reply or edit the AI draft..."
-                    className="w-full rounded-lg border border-input bg-background p-3 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    className="w-full rounded-xl border border-input bg-card p-3 text-sm shadow-sm outline-none focus:ring-2 focus:ring-ring/25"
                   />
                   <Button
                     onClick={() => sendReply(selectedEmail)}
@@ -652,7 +659,7 @@ function EmailsPage() {
 
               {/* Takeover badge */}
               {selectedEmail.ai_paused && (
-                <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/20 p-4 text-center">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-center dark:border-amber-800 dark:bg-amber-950/20">
                   <Hand className="h-5 w-5 text-amber-500 mx-auto mb-2" />
                   <p className="text-sm font-medium text-amber-700 dark:text-amber-400">AI Paused</p>
                   <p className="text-xs text-muted-foreground">
@@ -686,12 +693,12 @@ function TimelineEvent({ icon, label, time, color, children }: {
         </div>
         <div className="h-full w-px bg-border" />
       </div>
-      <div className="flex-1 min-w-0 pb-4">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold uppercase text-muted-foreground">{label}</span>
+      <div className="min-w-0 flex-1 pb-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
           {time && <span className="text-xs text-muted-foreground/60">{new Date(time).toLocaleString()}</span>}
         </div>
-        <div className="mt-1">{children}</div>
+        <div className="mt-1 min-w-0 break-words">{children}</div>
       </div>
     </div>
   );

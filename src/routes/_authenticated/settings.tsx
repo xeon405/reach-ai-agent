@@ -290,8 +290,8 @@ function SettingsPage() {
   return (
     <div className="w-full space-y-4">
       <div>
-        <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
-        <p className="text-xs text-muted-foreground">Manage your profile and integrations.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+        <p className="mt-0.5 text-sm text-muted-foreground">Manage your profile and integrations.</p>
       </div>
 
       <Section title="Profile">

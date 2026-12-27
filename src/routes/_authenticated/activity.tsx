@@ -183,8 +183,8 @@ function ActivityPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Email log</h1>
-          <p className="max-w-2xl text-xs text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">Email log</h1>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">
             Why each email was written, held or blocked. This is the audit trail the sender writes
             before it acts, not a summary. A new account can honestly have nothing here yet.
           </p>

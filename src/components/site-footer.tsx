@@ -9,7 +9,7 @@ import { Logo } from "./Logo";
  */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border/50 bg-card/30">
+    <footer className="border-t border-border/60">
       <div className="mx-auto max-w-6xl px-6 py-12 md:px-10">
         <div className="grid gap-9 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>

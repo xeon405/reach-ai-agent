@@ -116,7 +116,7 @@ function ReviewPage() {
     <div className="mx-auto w-full max-w-4xl space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             <MailQuestion className="h-5 w-5 text-muted-foreground" />
             Review before sending
           </h1>

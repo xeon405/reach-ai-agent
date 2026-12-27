@@ -612,9 +612,9 @@ function Dashboard() {
           </div>
         </div>
         <Skeleton className="h-12 w-full rounded-2xl" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {[...Array(10)].map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full rounded-xl" />
+            <Skeleton key={i} className="h-28 w-full rounded-2xl" />
           ))}
         </div>
         <div className="space-y-2">
@@ -632,18 +632,23 @@ function Dashboard() {
   return (
     <div className="flex h-full flex-col gap-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-xs text-muted-foreground">Outreach performance overview</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">Outreach performance overview</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setAlertPanelOpen(!alertPanelOpen)}>
-            <Bell className="mr-1.5 h-3.5 w-3.5" /> Alerts
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={() => setAlertPanelOpen(!alertPanelOpen)}
+          >
+            <Bell className="h-3.5 w-3.5" /> Alerts
             {unreadAlerts > 0 && (
               <Badge
                 variant="secondary"
-                className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-medium"
+                className="inline-flex h-4 min-w-4 items-center justify-center px-1 text-[10px]"
               >
                 {unreadAlerts}
               </Badge>
@@ -654,13 +659,13 @@ function Dashboard() {
 
       {/* Toolbar */}
       <SendGate />
-      <div className="flex flex-wrap items-center justify-end gap-2 border-b border-border pb-3">
-        <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+      <div className="flex flex-wrap items-center gap-2">
         <div className="relative">
+          <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <select
             value={campaignFilter}
             onChange={(e) => setCampaignFilter(e.target.value)}
-            className="appearance-none rounded-lg border border-border bg-card py-1.5 pl-3 pr-7 text-xs outline-none focus:ring-2 focus:ring-ring"
+            className="h-9 appearance-none rounded-full border border-border/70 bg-card pl-8 pr-8 text-xs font-medium shadow-sm outline-none transition-colors hover:bg-accent focus:ring-2 focus:ring-ring/30"
           >
             <option value="all">All campaigns</option>
             {campaigns.map((c) => (
@@ -669,13 +674,13 @@ function Dashboard() {
               </option>
             ))}
           </select>
-          <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+          <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
         </div>
       </div>
 
       {/* Alerts Panel */}
       {alertPanelOpen && (
-        <div className="space-y-3 max-h-96 overflow-y-auto rounded-lg border border-border bg-card p-4">
+        <div className="max-h-96 space-y-3 overflow-y-auto rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]">
           <h2 className="text-sm font-semibold uppercase text-muted-foreground">Recent Alerts</h2>
           {fAlerts.length === 0 ? (
             <p className="text-sm text-muted-foreground">No alerts in this period.</p>
@@ -706,7 +711,7 @@ function Dashboard() {
       )}
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         <KpiCard icon={<Users className="h-4 w-4" />} label="Total Leads" value={kpis.totalLeads} />
         <KpiCard icon={<Send className="h-4 w-4" />} label="Emails Sent" value={kpis.totalSent} />
         <KpiCard icon={<Eye className="h-4 w-4" />} label="Opens" value={kpis.opens} />
@@ -770,7 +775,7 @@ function Dashboard() {
                   key={dr.days}
                   onClick={() => setDateRange(dr.days)}
                   aria-pressed={dateRange === dr.days}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium transition-colors sm:px-2.5 ${
                     dateRange === dr.days
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -801,7 +806,7 @@ function Dashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <TrendTotal
             label="Emails sent"
             value={trendTotalsData.sends}
@@ -878,16 +883,17 @@ function Dashboard() {
         <div className="flex min-h-0 flex-col gap-4">
           {/* Conversion Funnel */}
           <Section title="Conversion Funnel" icon={<TrendingUp className="h-4 w-4" />}>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {funnel.map((stage) => (
-                <div key={stage.label} className="flex items-center gap-4">
-                  <div className="w-36 shrink-0 text-sm text-muted-foreground">{stage.label}</div>
-                  <div className="flex-1">
-                    <Progress value={stage.pct} className="h-3" />
+                <div key={stage.label} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="text-muted-foreground">{stage.label}</span>
+                    <span className="tabular-nums">
+                      <span className="font-semibold">{stage.value}</span>
+                      <span className="ml-2 text-xs text-muted-foreground">{stage.pct}%</span>
+                    </span>
                   </div>
-                  <div className="w-20 text-right text-sm font-medium">{stage.value}</div>
-                  <div className="w-14 text-right text-xs text-muted-foreground">{stage.pct}%</div>
-                  <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground/40" />
+                  <Progress value={stage.pct} className="h-2" />
                 </div>
               ))}
             </div>
@@ -922,11 +928,11 @@ function Dashboard() {
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Hand className="h-3.5 w-3.5 text-amber-500" /> AI Handoffs
                     </div>
-                    <div className="mt-1.5 text-lg font-semibold tabular-nums">
+                    <div className="mt-1.5 text-2xl font-semibold tabular-nums">
                       {humanConversion.handoffs}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
@@ -936,11 +942,11 @@ function Dashboard() {
                       AI detected complex intent and transferred to human
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <Users className="h-3.5 w-3.5 text-orange-500" /> Owner Takeovers
                     </div>
-                    <div className="mt-1.5 text-lg font-semibold tabular-nums">
+                    <div className="mt-1.5 text-2xl font-semibold tabular-nums">
                       {humanConversion.takeovers}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
@@ -950,11 +956,11 @@ function Dashboard() {
                       Owner manually took control of the conversation
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border bg-card p-3">
+                  <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <CalendarCheck className="h-3.5 w-3.5 text-emerald-500" /> Bookings Confirmed
                     </div>
-                    <div className="mt-1.5 text-lg font-semibold tabular-nums">
+                    <div className="mt-1.5 text-2xl font-semibold tabular-nums">
                       {humanConversion.bookingConfirmed}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">
@@ -967,8 +973,8 @@ function Dashboard() {
                 </div>
 
                 {humanConversion.repliedLeads > 0 && (
-                  <div className="rounded-lg border border-border bg-card p-3">
-                    <h3 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                  <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
+                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Conversion Breakdown
                     </h3>
                     <div className="space-y-2">
@@ -998,7 +1004,7 @@ function Dashboard() {
                           <div className={`h-2.5 w-2.5 shrink-0 rounded-full ${row.color}`} />
                           <span className="text-sm flex-1">{row.label}</span>
                           <span className="text-sm font-medium w-12 text-right">{row.count}</span>
-                          <div className="w-32">
+                          <div className="hidden w-32 sm:block">
                             <Progress
                               value={
                                 humanConversion.repliedLeads > 0
@@ -1080,14 +1086,14 @@ function Dashboard() {
                           return (
                             <div key={intent} className="flex items-center gap-2">
                               <span className={`w-4 ${meta.color}`}>{meta.icon}</span>
-                              <span className="flex-1 text-sm">{meta.label}</span>
-                              <div className="w-24">
+                              <span className="flex-1 truncate text-sm">{meta.label}</span>
+                              <div className="hidden w-24 sm:block">
                                 <Progress value={pct} className="h-2" />
                               </div>
-                              <span className="w-10 text-right text-xs text-muted-foreground">
+                              <span className="w-8 text-right text-xs text-muted-foreground">
                                 {count}
                               </span>
-                              <span className="w-10 text-right text-xs text-muted-foreground">
+                              <span className="w-9 text-right text-xs text-muted-foreground">
                                 {pct}%
                               </span>
                             </div>
@@ -1173,7 +1179,56 @@ function Dashboard() {
         {campaignPerf.length === 0 ? (
           <p className="text-center text-sm text-muted-foreground">No campaigns created yet.</p>
         ) : (
-          <div className="max-h-72 overflow-y-auto overflow-x-auto">
+          <>
+            {/* Phone: one card per campaign, no sideways scrolling */}
+            <div className="space-y-3 md:hidden">
+              {campaignPerf.map((c) => (
+                <div key={c.id} className="rounded-xl border border-border/60 bg-muted/25 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold">{c.name}</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {c.autopilot ? "Autopilot" : "Manual"} · {c.cLeads} leads
+                      </div>
+                    </div>
+                    <Badge
+                      variant={c.status === "active" ? "default" : "secondary"}
+                      className={
+                        c.status === "active"
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                          : ""
+                      }
+                    >
+                      {c.status}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 grid grid-cols-4 gap-2 text-center">
+                    {[
+                      ["Sent", c.sent],
+                      ["Opens", c.opens],
+                      ["Replies", c.replies],
+                      ["Interested", c.positives],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-lg bg-card px-1 py-2">
+                        <div className="text-sm font-semibold tabular-nums">{value}</div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          {label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>
+                      {c.bookings} bookings · {c.bounces} bounces
+                    </span>
+                    <span>
+                      Reply {c.replyRate}% · Booking {c.bookingRate}%
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden max-h-72 overflow-auto rounded-xl border border-border/60 md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs font-semibold uppercase text-muted-foreground">
@@ -1224,7 +1279,8 @@ function Dashboard() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
       </Section>
 
@@ -1294,9 +1350,12 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {icon} {title}
+    <div className="rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
+      <h2 className="mb-4 flex items-center gap-2.5 text-sm font-semibold tracking-tight text-foreground">
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
+          {icon}
+        </span>
+        {title}
       </h2>
       {children}
     </div>
@@ -1319,13 +1378,13 @@ function TrendTotal({
   color: string;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-3">
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+    <div className="rounded-xl border border-border/60 bg-muted/25 p-4">
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} />
         {label}
       </div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
-      <div className="text-[11px] text-muted-foreground">{hint}</div>
+      <div className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">{hint}</div>
     </div>
   );
 }
@@ -1345,18 +1404,19 @@ function KpiCard({
 }) {
   return (
     <div
-      className={`rounded-lg border p-3 ${
+      className={`rounded-2xl border p-4 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lift ${
         accent
-          ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20"
+          ? "border-emerald-500/25 bg-gradient-to-br from-card to-emerald-50/50 dark:to-emerald-950/15"
           : warn
-            ? "border-red-200 dark:border-red-800 bg-red-50/50 dark:bg-red-950/20"
-            : "border-border bg-card"
+            ? "border-red-500/25 bg-gradient-to-br from-card to-red-50/50 dark:to-red-950/15"
+            : "border-border/70 bg-card"
       }`}
     >
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-        {icon} {label}
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted/70 text-foreground/80">
+        {icon}
       </div>
-      <div className="mt-1 text-xl font-semibold tabular-nums">{value}</div>
+      <div className="mt-3 text-2xl font-semibold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-0.5 text-xs text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -1374,11 +1434,15 @@ function StatCard({
 }) {
   return (
     <div
-      className={`rounded-lg border p-2.5 ${warn ? "border-amber-200 dark:border-amber-800 bg-amber-50/30 dark:bg-amber-950/20" : "border-border bg-card"}`}
+      className={`rounded-xl border p-3.5 ${
+        warn
+          ? "border-amber-500/25 bg-amber-50/40 dark:bg-amber-950/15"
+          : "border-border/60 bg-muted/25"
+      }`}
     >
-      <div className="text-[11px] text-muted-foreground">{label}</div>
+      <div className="text-xs text-muted-foreground">{label}</div>
       <div
-        className={`mt-0.5 text-base font-semibold ${accent ? "text-emerald-600 dark:text-emerald-400" : warn ? "text-amber-600 dark:text-amber-400" : ""}`}
+        className={`mt-1 text-xl font-semibold tabular-nums tracking-tight ${accent ? "text-emerald-600 dark:text-emerald-400" : warn ? "text-amber-600 dark:text-amber-400" : ""}`}
       >
         {value}
       </div>

@@ -183,6 +183,7 @@ function AuthenticatedLayout() {
   const items = isAdmin ? [...nav, adminNav] : nav;
   const desktopItems = items.slice(0, 4);
   const moreItems = items.slice(4);
+  const userInitial = (user.email ?? "?").slice(0, 1).toUpperCase();
 
   return (
     <div className="flex h-dvh w-full min-w-0 overflow-hidden bg-background">
@@ -191,14 +192,14 @@ function AuthenticatedLayout() {
         data-collapsible={collapsed ? "icon" : ""}
         className={cn(
           "group hidden shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground lg:flex",
-          "border-sidebar-border transition-[width] duration-200",
-          collapsed ? "w-16" : "w-60",
+          "border-sidebar-border/70 transition-[width] duration-200",
+          collapsed ? "w-[68px]" : "w-64",
         )}
       >
         <div
           className={cn(
-            "flex h-14 shrink-0 items-center",
-            collapsed ? "justify-center" : "justify-between px-3",
+            "flex h-16 shrink-0 items-center",
+            collapsed ? "justify-center" : "justify-between px-4",
           )}
         >
           <Link
@@ -214,7 +215,7 @@ function AuthenticatedLayout() {
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-md p-2 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className="rounded-lg p-1.5 text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
           >
             {collapsed ? (
               <PanelLeftOpen className="h-4 w-4" />
@@ -223,70 +224,105 @@ function AuthenticatedLayout() {
             )}
           </button>
         </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
+          {!collapsed && (
+            <div className="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-sidebar-foreground/40">
+              Workspace
+            </div>
+          )}
           {nav.map((item) => (
             <Link
               key={item.tKey}
               to={item.url}
               title={collapsed ? t(item.tKey) : undefined}
               className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
                 collapsed && "justify-center px-0",
                 isActive(path, item.url)
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                  : "hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
               )}
             >
               <item.icon className="h-4 w-4 shrink-0" />
               {!collapsed && <span className="truncate">{t(item.tKey)}</span>}
             </Link>
           ))}
+          {isAdmin && (
+            <Link
+              to="/admin"
+              title={collapsed ? "Admin" : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
+                collapsed && "justify-center px-0",
+                isActive(path, "/admin")
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+              )}
+            >
+              <adminNav.icon className="h-4 w-4 shrink-0" />
+              {!collapsed && <span className="truncate">Admin</span>}
+            </Link>
+          )}
         </nav>
-        <div className="shrink-0 border-t border-sidebar-border p-2">
+        <div className="shrink-0 border-t border-sidebar-border/70 p-3">
           {collapsed ? (
             <button
               onClick={signOut}
               aria-label="Sign out"
               title="Sign out"
-              className="flex w-full items-center justify-center rounded-lg px-3 py-2 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              className="flex w-full items-center justify-center rounded-xl px-3 py-2.5 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-destructive"
             >
               <LogOut className="h-4 w-4 shrink-0" />
             </button>
           ) : (
-            <>
-              <div className="truncate px-3 pb-1.5 pt-1 text-xs text-sidebar-foreground/60">
-                {user.email}
+            <div className="flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 p-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                {userInitial}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-medium text-sidebar-foreground">
+                  {user.email}
+                </div>
+                <div className="text-[10px] text-sidebar-foreground/50">Signed in</div>
               </div>
               <button
                 onClick={signOut}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                aria-label="Sign out"
+                title="Sign out"
+                className="rounded-lg p-1.5 text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-destructive"
               >
                 <LogOut className="h-4 w-4 shrink-0" />
-                <span>Sign out</span>
               </button>
-            </>
+            </div>
           )}
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top app bar */}
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-muted/40 px-4">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-xl md:px-8">
           <button
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
-            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground lg:hidden"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-border/60 bg-card/70 text-foreground transition-colors hover:bg-accent lg:hidden"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4.5 w-4.5" />
           </button>
-          <span className="truncate text-sm font-semibold">{currentTitle}</span>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="hidden text-sm text-muted-foreground lg:inline">OutshipAi</span>
+            <span className="hidden text-muted-foreground/40 lg:inline">/</span>
+            <span className="truncate text-[15px] font-semibold tracking-tight">{currentTitle}</span>
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
             <ThemeToggle />
             <NotificationBell />
+            <div className="ml-1 hidden h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground lg:flex">
+              {userInitial}
+            </div>
           </div>
         </header>
 
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 pb-24 md:p-6 lg:pb-6">
+        <main className="app-surface min-h-0 flex-1 overflow-y-auto p-4 pb-10 md:p-8">
           <Outlet />
         </main>
 
@@ -294,33 +330,42 @@ function AuthenticatedLayout() {
         {menuOpen && (
           <>
             <div
-              className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+              className="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
               onClick={() => setMenuOpen(false)}
             />
-            <div className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-xl lg:hidden">
-              <div className="flex h-14 shrink-0 items-center justify-between px-3">
+            <div className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col border-r border-sidebar-border/70 bg-sidebar text-sidebar-foreground shadow-2xl lg:hidden">
+              <div className="flex h-16 shrink-0 items-center justify-between px-4">
                 <Link to="/dashboard" onClick={() => setMenuOpen(false)}>
                   <Logo className="text-sidebar-foreground" />
                 </Link>
                 <button
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close menu"
-                  className="rounded-md p-2 text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                  className="rounded-lg p-2 text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 >
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
-                {nav.map((item) => (
+              <div className="mx-4 mb-3 flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 p-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+                  {userInitial}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-xs font-medium">{user.email}</div>
+                  <div className="text-[10px] text-sidebar-foreground/50">Signed in</div>
+                </div>
+              </div>
+              <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
+                {items.map((item) => (
                   <Link
                     key={item.tKey}
                     to={item.url}
                     onClick={() => setMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                       isActive(path, item.url)
-                        ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                        : "hover:bg-sidebar-accent/70",
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                     )}
                   >
                     <item.icon className="h-4 w-4 shrink-0" />
@@ -328,16 +373,13 @@ function AuthenticatedLayout() {
                   </Link>
                 ))}
               </nav>
-              <div className="shrink-0 border-t border-sidebar-border p-3">
-                <div className="truncate px-2 pb-1.5 text-xs text-sidebar-foreground/60">
-                  {user.email}
-                </div>
+              <div className="shrink-0 border-t border-sidebar-border/70 p-3">
                 <button
                   onClick={() => {
                     setMenuOpen(false);
                     signOut();
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-sidebar-accent"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-destructive transition-colors hover:bg-sidebar-accent"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
                   Sign out
@@ -348,32 +390,51 @@ function AuthenticatedLayout() {
         )}
 
         {/* Mobile bottom tab bar */}
-        <nav className="shrink-0 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="relative z-30 shrink-0 border-t border-border/60 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
           {moreOpen && (
             <>
-              <div className="fixed inset-0 z-40 bg-black/30" onClick={() => setMoreOpen(false)} />
-              <div className="fixed inset-x-3 bottom-20 z-50 overflow-hidden rounded-xl border border-border bg-popover p-2 shadow-xl">
+              <div className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" onClick={() => setMoreOpen(false)} />
+              <div className="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-50 overflow-hidden rounded-2xl border border-border/60 bg-popover/95 p-2 shadow-2xl backdrop-blur-xl">
+                <div className="px-3 pb-2 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  {user.email}
+                </div>
                 {moreItems.map((item) => (
                   <Link
                     key={item.tKey}
                     to={item.url}
                     onClick={() => setMoreOpen(false)}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium ${
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                       isActive(path, item.url)
-                        ? "bg-accent text-accent-foreground"
-                        : "hover:bg-accent/60"
-                    }`}
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-accent",
+                    )}
                   >
                     <item.icon className="h-4 w-4" />
                     {t(item.tKey)}
                   </Link>
                 ))}
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMoreOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                      isActive(path, "/admin")
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-accent",
+                    )}
+                  >
+                    <adminNav.icon className="h-4 w-4" />
+                    Admin
+                  </Link>
+                )}
                 <button
                   onClick={() => {
                     setMoreOpen(false);
                     signOut();
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-accent/60"
+                  className="mt-1 flex w-full items-center gap-3 rounded-xl border-t border-border/60 px-3 py-2.5 text-sm font-medium text-destructive hover:bg-accent/60"
                 >
                   <LogOut className="h-4 w-4" />
                   Sign out
@@ -381,29 +442,55 @@ function AuthenticatedLayout() {
               </div>
             </>
           )}
-          <div className="grid grid-cols-5">
-            {desktopItems.map((item) => (
-              <Link
-                key={item.tKey}
-                to={item.url}
-                className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${
-                  isActive(path, item.url) ? "text-primary" : "text-muted-foreground"
-                }`}
-              >
-                <item.icon className="h-5 w-5" />
-                <span>{t(item.tKey)}</span>
-              </Link>
-            ))}
+          <div className="mx-auto grid max-w-md grid-cols-5 px-1.5">
+            {desktopItems.map((item) => {
+              const active = isActive(path, item.url);
+              return (
+                <Link
+                  key={item.tKey}
+                  to={item.url}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex flex-col items-center gap-1 py-2 text-[10.5px] font-medium"
+                >
+                  <span
+                    className={cn(
+                      "flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    <item.icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className={active ? "text-foreground" : "text-muted-foreground"}>
+                    {t(item.tKey)}
+                  </span>
+                </Link>
+              );
+            })}
             <button
               onClick={() => setMoreOpen((v) => !v)}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${
-                moreItems.some((i) => isActive(path, i.url))
-                  ? "text-primary"
-                  : "text-muted-foreground"
-              }`}
+              className="flex flex-col items-center gap-1 py-2 text-[10.5px] font-medium"
             >
-              <Ellipsis className="h-5 w-5" />
-              <span>More</span>
+              <span
+                className={cn(
+                  "flex h-7 w-12 items-center justify-center rounded-full transition-all duration-200",
+                  moreOpen || moreItems.some((i) => isActive(path, i.url))
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground",
+                )}
+              >
+                <Ellipsis className="h-[18px] w-[18px]" />
+              </span>
+              <span
+                className={
+                  moreOpen || moreItems.some((i) => isActive(path, i.url))
+                    ? "text-foreground"
+                    : "text-muted-foreground"
+                }
+              >
+                More
+              </span>
             </button>
           </div>
         </nav>

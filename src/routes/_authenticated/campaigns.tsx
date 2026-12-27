@@ -271,12 +271,12 @@ function CampaignsPage() {
 
   return (
     <div className="flex h-full flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Campaigns</h1>
-          <p className="text-xs text-muted-foreground">Manage your email campaigns.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Campaigns</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">Manage your email campaigns.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Dialog open={aiOpen} onOpenChange={setAiOpen}>
             <DialogTrigger asChild>
               <Button variant="outline">
@@ -423,7 +423,7 @@ function CampaignsPage() {
 
       <div className="grid gap-4">
         {items.length === 0 && (
-          <div className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
             No campaigns yet. Click "New Campaign" to get started.
           </div>
         )}
@@ -433,7 +433,10 @@ function CampaignsPage() {
           // Replied leads ÷ leads emailed (distinct leads), never rows.
           const replyRate = s.contacted ? Math.round((s.replies / s.contacted) * 100) : 0;
           return (
-            <div key={c.id} className="rounded-lg border border-border bg-card p-4">
+            <div
+              key={c.id}
+              className="rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)] transition-shadow hover:shadow-lift sm:p-5"
+            >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -541,7 +544,7 @@ function Stat({ label, value, title }: { label: string; value: number | string; 
   return (
     <div title={title}>
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-base font-semibold tabular-nums">{value}</div>
+      <div className="mt-0.5 text-xl font-semibold tabular-nums tracking-tight">{value}</div>
     </div>
   );
 }

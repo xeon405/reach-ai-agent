@@ -532,13 +532,13 @@ function LeadsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="flex min-h-full flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold tracking-tight">Contacts</h1>
-          <p className="text-xs text-muted-foreground">{filtered.length} contacts</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Contacts</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{filtered.length} contacts</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={exportCsv}>
             <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
@@ -642,21 +642,21 @@ function LeadsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3">
-        <div className="relative flex-1 min-w-[200px]">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+        <div className="relative col-span-2 sm:min-w-[200px] sm:flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)}
             placeholder="Search name, company, email..." className="pl-9" />
         </div>
         <Select value={country} onValueChange={setCountry}>
-          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Country" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Country" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All countries</SelectItem>
             {countries.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All statuses</SelectItem>
             <SelectItem value="new">New</SelectItem>
@@ -667,7 +667,7 @@ function LeadsPage() {
           </SelectContent>
         </Select>
         <Select value={campaignFilter} onValueChange={setCampaignFilter}>
-          <SelectTrigger className="w-[180px]"><SelectValue placeholder="Campaign" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-[180px]"><SelectValue placeholder="Campaign" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All campaigns</SelectItem>
             {campaigns.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -731,7 +731,126 @@ function LeadsPage() {
         </DialogContent>
       </Dialog>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
+      {/* Phone: stacked cards instead of a side-scrolling table */}
+      <div className="space-y-3 md:hidden">
+        {filtered.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground">
+            No contacts yet. Use "Find Leads with AI" or add manually.
+          </div>
+        ) : filtered.map((l) => {
+          const t = temperature(l);
+          return (
+            <div
+              key={l.id}
+              className={`rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)] ${
+                selected.has(l.id) ? "border-primary/50" : "border-border/70"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={selected.has(l.id)}
+                  onChange={() => toggleSelected(l.id)}
+                  aria-label={`Select ${l.name ?? l.email ?? "contact"}`}
+                  className="mt-1 h-4 w-4 rounded border-input accent-primary"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold">{l.name ?? "—"}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {[l.job_title, l.company].filter(Boolean).join(" · ") || "—"}
+                      </div>
+                    </div>
+                    <span className={`inline-block shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${t.cls}`}>
+                      {t.label}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="truncate">{l.email ?? (l.website ? "No email yet" : "—")}</span>
+                    {l.email && l.email_is_role && (
+                      <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+                        shared
+                      </span>
+                    )}
+                    {l.email && !l.email_is_role && l.email_status === "invalid" && (
+                      <span className="shrink-0 rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400">
+                        invalid
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <select
+                      value={l.campaign_id && campaignMap[l.campaign_id] ? l.campaign_id : ""}
+                      onChange={(e) => void setLeadCampaign(l.id, e.target.value || null)}
+                      aria-label={`Campaign for ${l.name ?? l.email ?? "contact"}`}
+                      className={`w-full cursor-pointer truncate rounded-lg border border-border/70 px-2.5 py-2 text-xs font-medium outline-none ${
+                        l.campaign_id && campaignMap[l.campaign_id]
+                          ? "bg-primary/10 text-primary"
+                          : "bg-muted/40 text-muted-foreground"
+                      }`}
+                    >
+                      <option value="">No campaign</option>
+                      {campaigns.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                    {SYSTEM_STATUSES.includes(l.status) ? (
+                      <div className="flex items-center justify-center">
+                        <Badge className={STATUS_COLORS[l.status] ?? ""} variant="secondary">{l.status}</Badge>
+                      </div>
+                    ) : (
+                      <select
+                        value={PIPELINE_STATUSES.includes(l.status as never) ? l.status : "new"}
+                        onChange={(e) => void setLeadStatus(l.id, e.target.value)}
+                        className={`w-full cursor-pointer rounded-lg border-0 px-2.5 py-2 text-xs font-medium outline-none ${STATUS_COLORS[l.status] ?? "bg-primary/15 text-primary"}`}
+                      >
+                        <option value="new">New</option>
+                        <option value="emailed">Contacted</option>
+                        <option value="replied">Replied</option>
+                        <option value="booked">Booked</option>
+                        <option value="won">Won</option>
+                      </select>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-muted-foreground">
+                      {[l.country, new Date(l.created_at).toLocaleDateString()].filter(Boolean).join(" · ")}
+                      {l.followup_status === "active" && l.followup_step ? ` · Step ${l.followup_step}` : ""}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => navigate({ to: "/lead-edit/$leadId", params: { leadId: l.id } })}
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                        aria-label="Edit contact"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => void deleteLead(l.id)}
+                        disabled={deleting.has(l.id)}
+                        className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                        aria-label="Delete contact"
+                      >
+                        {deleting.has(l.id) ? (
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="hidden overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-card)] md:block">
         <table className="w-full text-sm">
           <thead className="bg-muted/40 text-left text-xs uppercase tracking-wide text-muted-foreground">
             <tr>

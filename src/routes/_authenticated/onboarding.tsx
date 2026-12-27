@@ -223,7 +223,7 @@ function Onboarding() {
   if (!profileLoaded) {
     return (
       <div className="mx-auto max-w-2xl">
-        <div className="rounded-lg border border-border bg-card p-10 text-center text-sm text-muted-foreground">
+        <div className="rounded-2xl border border-border/70 bg-card p-10 text-center text-sm text-muted-foreground shadow-[var(--shadow-card)]">
           Loading your setup…
         </div>
       </div>
@@ -232,23 +232,23 @@ function Onboarding() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Set up your AI agent</h1>
-        <span className="text-sm text-muted-foreground">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">Set up your AI agent</h1>
+        <span className="rounded-full border border-border/70 bg-card px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm">
           Step {step} of {TOTAL_STEPS}
         </span>
       </div>
 
-      <div className="mb-8 flex gap-2">
+      <div className="mb-8 flex gap-1.5">
         {Array.from({ length: TOTAL_STEPS }, (_, i) => i + 1).map((s) => (
           <div
             key={s}
-            className={`h-1.5 flex-1 rounded-full ${s <= step ? "bg-primary" : "bg-muted"}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${s <= step ? "bg-primary" : "bg-muted"}`}
           />
         ))}
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-6">
+      <div className="rounded-3xl border border-border/70 bg-card p-5 shadow-[var(--shadow-card)] sm:p-8">
         {/* STEP 1: Connect Gmail first */}
         {step === 1 && (
           <div className="space-y-5">

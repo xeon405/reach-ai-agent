@@ -177,12 +177,12 @@ function AuthPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-hero px-4">
+    <div className="hero-surface flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 flex justify-center">
           <Link to="/" aria-label="OutshipAi home"><Logo /></Link>
         </div>
-        <div className="rounded-2xl border border-border bg-card p-8 shadow-card">
+        <div className="rounded-3xl border border-border/70 bg-card/90 p-6 shadow-[var(--shadow-lift)] backdrop-blur sm:p-8">
           {mode === "recovery" ? (
             <form onSubmit={handleSavePassword} className="space-y-4">
               <div className="space-y-1">
