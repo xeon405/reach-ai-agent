@@ -879,7 +879,8 @@
   position: absolute;
   left: 50%;
   top: 48%;
-  width: clamp(104px, 30%, 200px);
+  width: auto;
+  height: 62%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;
@@ -900,7 +901,7 @@
   top: 48%;
   right: auto;
   bottom: auto;
-  width: clamp(150px, 44%, 290px);
+  width: clamp(200px, 70%, 360px);
   height: auto;
   aspect-ratio: 2.45 / 1;
   transform: translate(-50%, -50%) rotate(-18deg);
@@ -918,7 +919,8 @@
   position: absolute;
   left: 50%;
   top: 48%;
-  width: clamp(104px, 30%, 200px);
+  width: auto;
+  height: 62%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
   border-radius: 50%;

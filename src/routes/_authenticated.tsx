@@ -193,17 +193,20 @@ function AuthenticatedLayout() {
         className={cn(
           "group hidden shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground lg:flex",
           "border-sidebar-border/70 transition-[width] duration-200",
-          collapsed ? "w-[68px]" : "w-64",
+          collapsed ? "w-[72px]" : "w-64",
         )}
       >
         <div
           className={cn(
-            "flex h-16 shrink-0 items-center",
-            collapsed ? "justify-center" : "justify-between px-4",
+            "flex shrink-0 items-center",
+            collapsed
+              ? "flex-col justify-center gap-2 py-3"
+              : "h-16 justify-between px-4",
           )}
         >
           <Link
             to="/dashboard"
+            title={collapsed ? "OutshipAi — Dashboard" : undefined}
             className={cn(
               "flex min-w-0 items-center gap-2",
               !collapsed && "overflow-hidden"
@@ -214,11 +217,17 @@ function AuthenticatedLayout() {
           <button
             onClick={toggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="rounded-lg p-2 text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+            className={cn(
+              "transition-colors",
+              collapsed
+                ? "flex h-8 w-8 items-center justify-center rounded-lg border border-sidebar-border/70 bg-sidebar-accent/40 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                : "rounded-lg p-2 text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+            )}
           >
             {collapsed ? (
-              <PanelLeftOpen className="h-5 w-5" />
+              <PanelLeftOpen className="h-4 w-4" />
             ) : (
               <PanelLeftClose className="h-5 w-5" />
             )}
