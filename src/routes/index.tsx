@@ -446,7 +446,7 @@ function Landing() {
             </div>
           </div>
 
-          <div className="relative mx-auto h-[clamp(270px,72vw,330px)] w-full sm:h-[340px] sm:max-w-[28rem] lg:h-[400px] lg:max-w-none">
+          <div className="relative mx-auto h-[clamp(300px,84vw,370px)] w-full sm:h-[380px] sm:max-w-[28rem] lg:h-[420px] lg:max-w-none">
             {idle ? (
               <Suspense fallback={<div className="hero-orb hero-orb-loading" aria-hidden />}>
                 <HeroOrb />
