@@ -8,6 +8,7 @@ import {
   Megaphone,
   Mail,
   MailQuestion,
+  CalendarDays,
   CreditCard,
   Settings,
   LogOut,
@@ -40,6 +41,7 @@ const nav = [
   { tKey: "app_campaigns", url: "/campaigns", icon: Megaphone },
   { tKey: "app_review", url: "/review", icon: MailQuestion },
   { tKey: "app_emails", url: "/emails", icon: Mail },
+  { tKey: "app_meetings", url: "/meetings", icon: CalendarDays },
   { tKey: "app_billing", url: "/billing", icon: CreditCard },
   { tKey: "app_settings", url: "/settings", icon: Settings },
 ] as const;
@@ -61,6 +63,7 @@ const pageTitles: Array<[string, string]> = [
   ["/verify-domain", "Verify domain"],
   ["/review", "Review"],
   ["/emails", "Emails"],
+  ["/meetings", "Meetings"],
   ["/activity", "Email log"],
   ["/billing", "Billing"],
   ["/settings", "Settings"],

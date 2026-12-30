@@ -102,6 +102,7 @@ const DICT: Record<string, { en: string; ar: string }> = {
   app_campaigns: { en: "Campaigns", ar: "الحملات" },
   app_leads: { en: "Contacts", ar: "جهات الاتصال" },
   app_emails: { en: "Conversations", ar: "المحادثات" },
+  app_meetings: { en: "Meetings", ar: "الاجتماعات" },
   app_review: { en: "Review", ar: "المراجعة" },
   app_billing: { en: "Billing", ar: "الفواتير" },
   app_settings: { en: "Settings", ar: "الإعدادات" },
