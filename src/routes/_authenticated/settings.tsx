@@ -345,7 +345,7 @@ function SettingsPage() {
         <div className="space-y-1.5">
           <Label>Points every email should make</Label>
           <Textarea rows={4} value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)}
-            placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFollow-ups on day 3, 7 and 14\nA free sample sequence before you pay"} />
+            placeholder={"One per line, e.g.\nSent from your own Gmail, so replies land in your inbox\nFollow-ups on day 3, 7 and 14\nStart with 100 emails free — no card needed"} />
           <p className="text-xs text-muted-foreground">One point per line, up to five. The writer uses at most two per email and never invents beyond them.</p>
         </div>
         <div className="space-y-1.5">

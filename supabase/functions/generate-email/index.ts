@@ -15,10 +15,13 @@ import { buildBIContext } from "../_shared/business-context.ts";
 import { coldEmailProfile, inferNicheForLead } from "../_shared/niche.ts";
 import {
   coldEmailOffer,
-  coldEmailPoints,
   finalizeColdEmailBody,
-  resolveColdEmailSignature,
-  selectCtaLink,
+  isOutshipAiProfile,
+  profileCtaLink,
+  profileEmailOffer,
+  profileEmailPoints,
+  profileEmailSenderName,
+  profileEmailSignature,
   separateGreetingLine,
 } from "../_shared/cold-email-style.ts";
 
@@ -92,9 +95,8 @@ serve(async (req) => {
       .select("*")
       .eq("id", userId)
       .single();
-    const senderName = sanitizeForPrompt(prof?.name ?? "", 60);
-    const senderSig = sanitizeForPrompt(prof?.signature ?? "", 200);
-    const ctaLink = selectCtaLink(prof as Record<string, unknown> | null);
+    const senderName = sanitizeForPrompt(profileEmailSenderName(prof as Record<string, unknown> | null), 60);
+    const ctaLink = profileCtaLink(prof as Record<string, unknown> | null);
 
     // Real, verified lead facts so the writer personalises from data instead of
     // inventing it. Scoped to the caller's own leads: leadId is client-supplied,
@@ -106,12 +108,15 @@ serve(async (req) => {
     if (typeof leadId === "string" && leadId) {
       const { data: lead } = await supabase
         .from("leads")
-        .select("category, city, address, country, rating, website, phone, email_status, email_is_role, campaign_id")
+        .select("category, city, address, country, rating, website, phone, email, email_status, email_is_role, campaign_id")
         .eq("id", leadId)
         .eq("user_id", userId)
         .maybeSingle();
       leadRow = (lead ?? {}) as Record<string, unknown>;
     }
+    const leadEmail = typeof leadRow.email === "string"
+      ? leadRow.email.trim()
+      : (typeof body.leadEmail === "string" ? body.leadEmail.trim() : "");
 
     // Campaign niche, tone and target audience. Preview used to ignore the
     // campaign entirely, so the copy could not match the campaign the email
@@ -151,8 +156,17 @@ serve(async (req) => {
       },
     });
 
-    const offerText = coldEmailOffer(yourOffer ?? prof?.offer ?? "our service");
-    const points = coldEmailPoints(prof?.selling_points);
+    // Settings is the source of truth for the sender's business facts. The
+    // saved offer wins when present; a preview-only offer is only a fallback
+    // for a tenant whose Settings offer is still blank. OutshipAi-owned
+    // profiles fall back to the canonical brand offer, never to stale input.
+    const savedOffer = profileEmailOffer(prof as Record<string, unknown> | null, arabic);
+    const offerText = typeof prof?.offer === "string" && prof.offer.trim()
+      ? savedOffer
+      : isOutshipAiProfile(prof as Record<string, unknown> | null)
+        ? savedOffer
+        : coldEmailOffer(yourOffer ?? savedOffer);
+    const points = profileEmailPoints(prof as Record<string, unknown> | null, arabic);
 
     // The only business input to the writer. Name, company and job title come
     // from the caller; the rest from the lead row. Page-level facts are added
@@ -187,10 +201,13 @@ serve(async (req) => {
       leadName,
       leadCompany: leadCompanyForPrompt,
       leadJobTitle: jobTitle,
+      leadEmail,
       offer: offerText,
       biContext: biCtx,
       tone: toneInstruction(String(campaign?.tone ?? "")),
       sellingPoints: points,
+      // Settings voice is used for every profile, including OutshipAi's own;
+      // buildColdEmailPrompt scrubs stale discovery claims from it.
       voice: sanitizeForPrompt(prof?.email_voice ?? "", 600) || undefined,
       niche,
       arabic,
@@ -212,15 +229,16 @@ serve(async (req) => {
       anchors: [leadName, leadCompanyForPrompt, leadCity ?? "", leadCategory ?? ""]
         .map((v) => String(v ?? "").trim())
         .filter((v) => v.length >= 4),
-      greeting: recipientGreeting(leadName, leadCompanyForPrompt, arabic),
+      greeting: recipientGreeting(leadName, leadCompanyForPrompt, arabic, leadEmail),
       points,
     });
 
     const fallback = outcome.empty
       ? fallbackEmail({
         senderName: senderName || `${sanitizeForPrompt(yourCompany ?? prof?.company ?? "the team", 120)} team`,
-        lead: { name: leadName, company: leadCompanyForPrompt },
+        lead: { name: leadName, company: leadCompanyForPrompt, email: leadEmail },
         offer: offerText,
+        points,
         arabic,
         niche,
       })
@@ -230,11 +248,7 @@ serve(async (req) => {
     // signature + AI disclosure + optional address + plain-text opt-out last.
     // Preview must show the email that will actually leave.
     const rawBody = fallback ? fallback.body : outcome.content;
-    const signature = resolveColdEmailSignature(
-      prof?.signature,
-      prof?.name ?? senderName ?? "OutshipAi",
-      arabic,
-    );
+    const signature = profileEmailSignature(prof as Record<string, unknown> | null, arabic);
     const finalizedBody = finalizeColdEmailBody({
       body: separateGreetingLine(rawBody, arabic),
       signature,
@@ -242,9 +256,8 @@ serve(async (req) => {
       senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
       ctaLink,
     });
-    // The subject is set deterministically: a real lead company gets
-    // "<Company> cold outbound" (Arabic: "<Company> تواصل بارد"), otherwise a
-    // valid niche subject. A person's name is never used as the company.
+    // A valid natural model subject wins; otherwise a clean niche subject.
+    // A person's name is never used as the company.
     const subject = sanitizeSubject(
       fallback ? fallback.subject : (parseWriterJson(raw)?.subject ?? ""),
       offerText,

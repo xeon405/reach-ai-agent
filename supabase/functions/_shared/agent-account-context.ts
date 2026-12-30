@@ -29,7 +29,7 @@ import {
 type Db = { from: (t: string) => any };
 
 const PROFILE_COLUMNS =
-  "name, company, plan, referral_reward_plan, referral_reward_until, " +
+  "name, company, plan, plan_expires_at, referral_reward_plan, referral_reward_until, " +
   "gmail_connected, gmail_email, business_description, offer, problem_solved, " +
   "target_customer, cities, communication_style, dont_claim, website_url";
 
@@ -101,6 +101,7 @@ export async function loadAgentAccountContext(
 
     const plan = effectivePlan({
       plan: profile?.plan ?? null,
+      plan_expires_at: profile?.plan_expires_at ?? null,
       referral_reward_plan: profile?.referral_reward_plan ?? null,
       referral_reward_until: profile?.referral_reward_until ?? null,
     });

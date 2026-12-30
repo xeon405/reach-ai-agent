@@ -185,7 +185,7 @@ const steps = [
     n: "03",
     icon: Send,
     title: "It sends & follows up",
-    text: "Emails go out from your inbox at a safe daily volume. Follow-ups go on day 3, 7 and 14, then a fresh re-touch every six months. Replies land in your Gmail.",
+    text: "Emails go out from your inbox at a safe daily volume. Follow-ups go on day 3, 7 and 14, then a fresh re-touch every six months. OutshipAi answers replies from your Gmail and flags anything that needs a human as Needs Human Attention.",
   },
 ];
 
@@ -546,8 +546,10 @@ function Landing() {
                 <div className="mt-3.5 space-y-2.5 text-base leading-relaxed text-muted-foreground">
                   <p>Hi Sarah,</p>
                   <p>Self-serve trials go quiet in week one, while the follow-up never gets written.</p>
-                  <p>We write and send the cold email from your own Gmail, then handle the follow-ups. Reply &#34;sample&#34; and I&#39;ll send a free sample sequence written for BrightLoop.</p>
-                  <p className="text-foreground">Best regards,<br />[Your name]</p>
+                  <p>OutshipAi writes personal cold emails, sends them from your own Gmail with automatic follow-ups, and answers replies from your Gmail — anything that needs a human is flagged as Needs Human Attention on your dashboard.</p>
+                  <p>Start with 100 emails free — no card needed. Monthly plans are $37, $79 or $149.</p>
+                  <p className="text-foreground">Want to take a look? <span className="underline underline-offset-2">out-ship.com</span></p>
+                  <p className="text-foreground">Best regards,<br />OutshipAi</p>
                 </div>
                 <div className="mt-3.5 border-t border-border/50 pt-3 text-xs text-muted-foreground sm:text-sm">
                   Plain reply opt-out included

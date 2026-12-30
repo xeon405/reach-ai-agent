@@ -3,22 +3,26 @@
 //
 // It creates a disposable user + lead that mirror a real US healthcare
 // staffing agency, calls the DEPLOYED generate-email function (the same
-// prompt the sender now uses), checks the deterministic subject + CTA line,
-// prints what came back, then deletes the user and the lead. Nothing is sent.
+// prompt the sender now uses), checks the natural subject, canonical
+// free-start/pricing facts and website CTA line, prints what came back, then
+// deletes the user and the lead. Nothing is sent.
 //
 //   node scripts/.ops/proof-generate-email.mjs
 import { getEnv } from "./_db.mjs";
+import {
+  isColdSubject,
+  OUTSHIPAI_WEBSITE,
+} from "../../supabase/functions/_shared/cold-email-style.ts";
 
 const BASE = getEnv("SUPABASE_URL").replace(/\/$/, "");
 const KEY = getEnv("SUPABASE_SERVICE_ROLE_KEY");
 const stamp = Date.now();
 const email = `proof+${stamp}@out-ship.com`;
 const password = `Pf!${stamp}aZ9x`;
-const OFFER = "cold email written and sent from your own Gmail, with short follow-ups";
+const OFFER = "OutshipAi writes personal cold emails and sends them from your own Gmail with automatic follow-ups; it also answers replies from your Gmail and flags anything that needs a human as Needs Human Attention on your dashboard";
 const LEAD_COMPANY = "Ally Healthcare Staffing";
 const BOOKING_LINK = "https://cal.com/outshipai/15min";
-const EXPECTED_SUBJECT = `${LEAD_COMPANY} cold outbound`;
-const EXPECTED_CTA = `Want to take a look? ${BOOKING_LINK}`;
+const EXPECTED_CTA = `Want to take a look? ${OUTSHIPAI_WEBSITE}`;
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
 
@@ -96,9 +100,13 @@ try {
   if (!out.ok || data.error) throw new Error(`generate-email -> HTTP ${out.status}: ${JSON.stringify(data).slice(0, 300)}`);
 
   const body = String(data.content ?? "");
+  const subject = String(data.subject ?? "");
   const checks = [
-    ["subject is deterministic <Company> cold outbound", data.subject === EXPECTED_SUBJECT, `got ${JSON.stringify(data.subject)}`],
-    ["CTA line has the booking link", body.includes(EXPECTED_CTA), "expected deterministic CTA line"],
+    ["subject is a natural 2-6 word subject, not the old company suffix", isColdSubject(subject) && !/cold outbound|Ally Healthcare Staffing/i.test(subject), `got ${JSON.stringify(subject)}`],
+    ["CTA line uses the OutshipAi website", body.includes(EXPECTED_CTA), "expected deterministic CTA line"],
+    ["canonical free-start fact is present", body.includes("Start with 100 emails free — no card needed."), "missing free-start fact"],
+    ["canonical monthly prices are present", body.includes("$37, $79 or $149"), "missing monthly prices"],
+    ["signature is the OutshipAi brand", body.includes("Best regards,\nOutshipAi"), "missing brand sign-off"],
     ["opt-out line is the plain-text reply opt-out", body.includes('Reply "no" if you\'d rather not hear from me.'), "missing plain-text opt-out"],
   ];
 

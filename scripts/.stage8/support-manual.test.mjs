@@ -104,6 +104,8 @@ const STALE = [
   "Keep emails link-free",
   "2-4 plain lowercase words",
   "Paid checkout is currently closed",
+  "follow-ups stay link-free",
+  "<Company> cold outbound",
 ];
 for (const phrase of STALE) {
   check(!SUPPORT_MANUAL.includes(phrase), `manual has no stale text: ${phrase}`);
@@ -118,8 +120,8 @@ for (const fact of [
   "outshipai@gmail.com",
   "Paid checkout is OPEN",
   "Want to take a look?",
-  "follow-ups stay link-free",
-  "<Company> cold outbound",
+  "natural 2-6 word subject",
+  "first-touch, follow-ups and six-month re-touch",
   "unverified app",
 ]) {
   check(SUPPORT_MANUAL.includes(fact), `manual states the real fact: ${fact}`);

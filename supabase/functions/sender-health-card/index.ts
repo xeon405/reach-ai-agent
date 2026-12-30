@@ -44,7 +44,7 @@ serve(async (req) => {
 
     const { data: profile } = await admin
       .from("profiles")
-      .select("id, plan, referral_reward_plan, referral_reward_until, created_at, gmail_account_type, emails_sent_today, emails_sent_date")
+      .select("id, plan, plan_expires_at, referral_reward_plan, referral_reward_until, created_at, gmail_account_type, emails_sent_today, emails_sent_date")
       .eq("id", userId)
       .maybeSingle();
     if (!profile) return json({ error: "Profile not found" }, 404);

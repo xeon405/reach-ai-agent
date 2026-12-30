@@ -98,8 +98,8 @@ OutshipAi is an AI-powered cold-email agent. It finds leads, writes personalized
 ### Settings (/settings)
 - Gmail connection: connect/disconnect via Google OAuth. Tokens encrypted server-side.
 - Notification toggle: get alerts for hot leads and important replies.
-- Booking link: saved to your profile. When set, it is added as the plain-text CTA link on the "Want to take a look?" line of each first-touch email and six-month re-touch (preferred over your website URL; follow-ups stay link-free).
-- Website URL: used as background when drafting replies for you to review (and by Autopilot replies to answer simple questions). Also used as the CTA link on first-touch and six-month re-touch emails when no booking link is set.
+- Booking link: saved to your profile. When set, it is added as the plain-text CTA link on the "Want to take a look?" line of every email — first-touch, follow-ups and six-month re-touch (preferred over your website URL).
+- Website URL: used as background when drafting replies for you to review (and by Autopilot replies to answer simple questions). Also used as the CTA link on every email when no booking link is set.
 - Signature: appended at the end of every email, including follow-ups.
 - Autopilot: finds fresh leads daily + sends within safe limits while Gmail is connected.
 - Invite link: share with others, tracks referral count.
@@ -168,7 +168,7 @@ Q: "Why aren't my emails sending?"
 A: Check these: (1) Gmail must be connected in Settings (look for the green "Connected" badge). (2) Campaign must be Active (not paused). (3) Daily safe limit may be reached — it resets next day. (4) Check your plan's email limit in Billing. Use the ACCOUNT CONTEXT to confirm their actual today/total counts when helpful.
 
 Q: "Emails going to spam?"
-A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) The sending layer sets a plain subject for you ("<Company> cold outbound" on first-touch and six-month re-touch, Arabic "<Company> تواصل بارد"); keep hype and ALL-CAPS out of your offer and voice. (4) Use your real name in the signature. (5) The only link in a cold email is your own booking link (or website URL if no booking link is set) in the plain CTA line at the end of first-touch and six-month re-touch emails; follow-ups stay link-free, and you should not add other links. (6) Make sure your Gmail account is aged (not brand new).
+A: Common fixes: (1) Start with 15-25 emails/day and increase gradually. (2) Personalize your emails — the AI does this by default. (3) The sending layer writes a natural 2-6 word subject for the lead's niche (no "Re:" on first touch, no company-name suffix) and adds the CTA line; keep hype and ALL-CAPS out of your offer and voice. (4) Use your real name in the signature. (5) The only link in a cold email is your own booking link (or website URL if no booking link is set) in the plain CTA line at the end of every email — first-touch, follow-ups and re-touch alike; you should not add other links. (6) Make sure your Gmail account is aged (not brand new).
 
 Q: "Can I edit the AI email?"
 A: The AI writes each email from your offer, tone and contact facts. You can preview it in Campaigns → Review → Preview. To change the wording it starts from, update your offer in Settings and your tone in Campaign Edit.

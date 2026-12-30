@@ -22,6 +22,7 @@
 // ============================================================
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { insertAudit } from "../_shared/audit.ts";
+import { effectivePlan } from "../_shared/effective-plan.ts";
 import {
   AI_DRIFT_TOL_AHEAD,
   AI_METER_MAX_AGE_MS,
@@ -67,9 +68,9 @@ Deno.serve(async (req) => {
   for (const userId of userIds) {
     try {
       scanned++;
-      const { data: profile } = await supabase.from("profiles").select("id, plan").eq("id", userId).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("id, plan, plan_expires_at, referral_reward_plan, referral_reward_until").eq("id", userId).maybeSingle();
       if (!profile) continue;
-      const pools = aiPools(profile?.plan);
+      const pools = aiPools(effectivePlan(profile));
 
       const { data: state } = await supabase.from("ai_cost_state")
         .select("used_daily_usd, used_monthly_usd, window_date, window_month, last_reported_at")

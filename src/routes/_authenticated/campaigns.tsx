@@ -51,11 +51,31 @@ async function fetchCampaignSendRows(campaignId: string): Promise<CampaignSendRo
   return out;
 }
 
-// Substitutes the owner's real booking link when set; otherwise drops the
-// booking line entirely — never emits a placeholder/fake scheduling URL.
-function finalizeTemplateBody(body: string, bookingLink: string | null): string {
-  if (bookingLink) return body.replace(/{{booking_link}}/g, bookingLink);
-  return body
+// Fills a template's greeting from the form: a person's first name when given,
+// otherwise the company team, otherwise a neutral greeting. Never leaves a
+// raw {{first_name}} placeholder in the copyable email.
+function templateGreetingName(leadName: string, leadCompany: string): string {
+  const name = leadName.trim();
+  const company = leadCompany.trim();
+  if (name && name.toLowerCase() !== company.toLowerCase()) {
+    const first = name.split(/\s+/)[0]?.replace(/[^\p{L}\p{M}'’-]/gu, "") ?? "";
+    if (first) return first.charAt(0).toUpperCase() + first.slice(1);
+  }
+  return company ? `${company} team` : "there";
+}
+
+// Substitutes the greeting and the owner's real booking link when set;
+// otherwise drops the booking line entirely — never emits a placeholder/fake
+// scheduling URL.
+function finalizeTemplateBody(
+  body: string,
+  bookingLink: string | null,
+  leadName = "",
+  leadCompany = "",
+): string {
+  const withGreeting = body.replace(/{{first_name}}/g, templateGreetingName(leadName, leadCompany));
+  if (bookingLink) return withGreeting.replace(/{{booking_link}}/g, bookingLink);
+  return withGreeting
     .split("\n")
     .filter((line) => !line.includes("{{booking_link}}"))
     .join("\n");
@@ -81,7 +101,7 @@ function CampaignsPage() {
   const [aiForm, setAiForm] = useState({
     leadName: "", leadCompany: "", leadJobTitle: "",
     yourCompany: "OutshipAi",
-    yourOffer: "Cold email written and sent from your own Gmail, with follow-ups on day 3, 7 and 14",
+    yourOffer: "OutshipAi writes personal cold emails and sends them from your own Gmail with automatic follow-ups; it also answers replies from your Gmail and flags anything that needs a human as Needs Human Attention on your dashboard",
   });
   const [bookingLink, setBookingLink] = useState<string | null>(null);
 
@@ -94,10 +114,17 @@ function CampaignsPage() {
         if (!data.user) return;
         const { data: p } = await supabase
           .from("profiles")
-          .select("booking_link")
+          .select("booking_link, offer, company")
           .eq("id", data.user.id)
           .maybeSingle();
         setBookingLink(p?.booking_link ?? null);
+        // The preview writer reads Settings; prefill the form from the same
+        // source so the dialog shows the real business facts being used.
+        setAiForm((prev) => ({
+          ...prev,
+          yourCompany: (p?.company ?? "").trim() || prev.yourCompany,
+          yourOffer: (p?.offer ?? "").trim() || prev.yourOffer,
+        }));
       })
       .catch(() => {});
   }, []);
@@ -298,7 +325,7 @@ function CampaignsPage() {
                     onChange={(e) => {
                       const t = TEMPLATES[Number(e.target.value)];
                       if (!t) return;
-                      setGeneratedEmail(finalizeTemplateBody(t.body, bookingLink));
+                      setGeneratedEmail(finalizeTemplateBody(t.body, bookingLink, aiForm.leadName, aiForm.leadCompany));
                       toast.success(`Template loaded: ${t.name}`);
                     }}
                   >

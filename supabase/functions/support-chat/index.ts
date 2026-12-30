@@ -6,6 +6,7 @@ import { ensureBillingFacts } from "../_shared/support-topics.ts";
 import { fastSupportAnswer, fastTopicForReply } from "../_shared/support-fast.ts";
 import { getCorsHeaders, jsonCors, corsResponse } from "../_shared/cors.ts";
 import { openAiCall, openGuestAiCall } from "../_shared/ai-cost-gate.ts";
+import { effectivePlan } from "../_shared/effective-plan.ts";
 
 function json(body: unknown, status = 200, req?: Request) {
   return jsonCors(body, status, req);
@@ -215,7 +216,7 @@ Deno.serve(async (req) => {
     let userPlan: string | null = null;
     if (!isGuest) {
     const { data: profile } = await admin.from("profiles")
-      .select("name, plan, referral_reward_plan, referral_reward_until, gmail_connected, gmail_state, gmail_email")
+      .select("name, plan, plan_expires_at, referral_reward_plan, referral_reward_until, gmail_connected, gmail_state, gmail_email")
       .eq("id", userId).maybeSingle();
     const { data: usage } = await admin.from("usage_limits")
       .select("emails_sent_today, limit_date").eq("user_id", userId).maybeSingle();
@@ -237,16 +238,9 @@ Deno.serve(async (req) => {
       .eq("followup_status", "active").not("next_followup_at", "is", null)
       .in("campaign_id", (await admin.from("campaigns").select("id").eq("user_id", userId)).data?.map((c: any) => c.id) ?? []);
 
-    // Resolve effective plan incl. referral reward, and whether follow-ups are enabled
+    // Resolve effective plan (monthly expiry + referral reward), and whether follow-ups are enabled
     const { data: fuCfg } = await admin.from("campaigns").select("followups_enabled").eq("user_id", userId).limit(1).maybeSingle();
-    const effPlanRaw = profile?.plan ?? "starter";
-    const rewardPlan = profile?.referral_reward_plan ?? null;
-    const rewardUntil = profile?.referral_reward_until ? new Date(profile.referral_reward_until).getTime() : 0;
-    let plan = effPlanRaw;
-    const ORDER = ["free", "starter", "growth", "agency"];
-    if (rewardPlan && ORDER.indexOf(rewardPlan) > -1 && rewardUntil > Date.now() && ORDER.indexOf(rewardPlan) > ORDER.indexOf(plan)) {
-      plan = rewardPlan;
-    }
+    const plan = effectivePlan(profile ?? {});
     userPlan = plan;
 
     accountCtx = buildSupportUserContext({

@@ -1,19 +1,26 @@
 // ============================================================
-// PAYPAL CAPTURE-ORDER — settle the payment and grant the plan.
+// PAYPAL CAPTURE-ORDER — confirm a monthly subscription after approval.
 //
-// The browser sends ORDER ID only. We look up our own `payments` row
-// (scoped to the caller) to learn the plan and the amount, capture
-// with PayPal, and then verify the captured amount matches what we
-// stored before granting anything.
+// The browser returns from PayPal with a subscription id. We look up our own
+// `payments` row (scoped to the caller) to learn the plan and price, verify
+// the subscription with PayPal, check the plan/amount, and grant the first
+// paid month if the webhook has not settled it already.
 //
-// Idempotent: a double click, a retried request, or a webhook that
-// already settled the row all return success without re-granting.
+// Idempotent: a double click, a retried request, or a webhook that already
+// settled the row all return success without granting a second period. The
+// period end is PayPal's own next_billing_time, so the webhook and this
+// function always compute the same date.
 // ============================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { insertAudit } from "../_shared/audit.ts";
-import { centsFromValue, paypalPlan } from "../_shared/paypal-plans.ts";
-import { paypalConfigured, paypalRequest, requestId } from "../_shared/paypal-api.ts";
+import {
+  centsFromValue,
+  monthlyPeriodEnd,
+  paypalBillingPlanId,
+  paypalPlan,
+} from "../_shared/paypal-plans.ts";
+import { paypalConfigured, paypalRequest } from "../_shared/paypal-api.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -27,19 +34,18 @@ function json(body: unknown, status = 200) {
   });
 }
 
-interface CaptureEntity {
+interface PayPalSubscription {
   id?: string;
   status?: string;
-  amount?: { value?: string; currency_code?: string };
-}
-
-/** The payer block PayPal returns with a captured order. We keep the country
- *  and the PayPal email on the event so an international sale is traceable
- *  without a schema change: that is the record a VAT/GST filing asks for. */
-interface PayerEntity {
-  email_address?: string;
-  payer_id?: string;
-  address?: { country_code?: string };
+  plan_id?: string;
+  custom_id?: string;
+  billing_info?: {
+    next_billing_time?: string;
+    last_payment?: {
+      amount?: { value?: string; currency_code?: string; total?: string; currency?: string };
+      time?: string;
+    };
+  };
 }
 
 Deno.serve(async (req) => {
@@ -59,123 +65,147 @@ Deno.serve(async (req) => {
   const userId = authData.user.id;
 
   const body = await req.json().catch(() => null);
-  const orderId = typeof body?.order_id === "string" ? body.order_id.trim() : "";
-  if (!orderId) return json({ error: "Missing order id" }, 400);
+  const subscriptionId = typeof body?.subscription_id === "string"
+    ? body.subscription_id.trim()
+    : typeof body?.order_id === "string"
+    ? body.order_id.trim()
+    : "";
+  if (!subscriptionId) return json({ error: "Missing subscription id" }, 400);
 
-  // The order must belong to the caller. This is what stops user A from
-  // capturing (and being granted) user B's order id.
+  // The subscription must belong to the caller.
   const { data: payment } = await admin
     .from("payments")
     .select("*")
     .eq("provider", "paypal")
-    .eq("provider_order_id", orderId)
+    .eq("provider_order_id", subscriptionId)
     .eq("user_id", userId)
     .maybeSingle();
-
-  if (!payment) return json({ error: "Order not found" }, 404);
+  if (!payment) return json({ error: "Subscription not found" }, 404);
 
   const plan = paypalPlan(payment.plan);
   if (!plan) {
-    console.error("[paypal-capture-order] stored row has unknown plan", orderId, payment.plan);
-    return json({ error: "Order has an unknown plan" }, 409);
+    console.error("[paypal-capture-order] stored row has unknown plan", subscriptionId, payment.plan);
+    return json({ error: "Subscription has an unknown plan" }, 409);
   }
 
-  // Already settled — by an earlier click or by the webhook.
-  if (payment.status === "paid") {
-    return json({ ok: true, plan: plan.id, duplicate: true });
-  }
   if (payment.status === "refunded") {
     return json({ error: "This payment was refunded" }, 409);
   }
   if (payment.status === "failed") {
     return json({ error: "This payment attempt failed. Please start a new checkout." }, 409);
   }
-
-  let captured: CaptureEntity | null = null;
-  let payer: PayerEntity | null = null;
-  try {
-    const res = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`, {
-      method: "POST",
-      headers: { "PayPal-Request-Id": requestId("capture", orderId) },
-      body: "{}",
+  if (payment.status === "paid") {
+    const { data: prof } = await admin
+      .from("profiles")
+      .select("plan, plan_expires_at")
+      .eq("id", userId)
+      .maybeSingle();
+    return json({
+      ok: true,
+      plan: plan.id,
+      plan_expires_at: prof?.plan_expires_at ?? null,
+      duplicate: true,
     });
+  }
 
-    if (res.status === 422 || res.status === 409) {
-      // Already captured (e.g. the buyer retried, or the webhook won the race).
-      // Read the order back instead of failing a paying customer.
-      const detail = await paypalRequest(`/v2/checkout/orders/${encodeURIComponent(orderId)}`, { method: "GET" });
-      if (!detail.ok) {
-        const text = await res.text();
-        console.error("[paypal-capture-order] capture rejected:", res.status, text.slice(0, 300));
-        return json({ error: "Payment could not be confirmed" }, 502);
-      }
-      const order = await detail.json();
-      captured = order?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
-      payer = order?.payer ?? null;
-      if (!captured) return json({ error: "Payment could not be confirmed" }, 502);
-    } else if (!res.ok) {
+  let sub: PayPalSubscription;
+  try {
+    const res = await paypalRequest(
+      `/v1/billing/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      { method: "GET" },
+    );
+    if (!res.ok) {
       const text = await res.text();
-      console.error("[paypal-capture-order] paypal error:", res.status, text.slice(0, 300));
-      await admin.from("payments").update({
-        status: "failed",
-        failure_reason: text.slice(0, 200) || `capture_${res.status}`,
-      }).eq("id", payment.id);
-      await insertAudit(admin as any, {
-        user_id: userId,
-        event: "billing.payment_failed",
-        payload: { provider: "paypal", order_id: orderId, status: res.status },
-      });
-      return json({ error: "Payment was declined. Nothing was charged." }, 402);
-    } else {
-      const order = await res.json();
-      captured = order?.purchase_units?.[0]?.payments?.captures?.[0] ?? null;
-      payer = order?.payer ?? null;
+      console.error("[paypal-capture-order] subscription lookup failed:", res.status, text.slice(0, 300));
+      return json({ error: "Could not confirm the subscription with PayPal" }, 502);
     }
+    sub = await res.json();
   } catch (e) {
     console.error("[paypal-capture-order] fetch failed:", e instanceof Error ? e.message : e);
     return json({ error: "Could not reach PayPal" }, 502);
   }
 
-  if (!captured?.id || captured.status !== "COMPLETED") {
-    console.error("[paypal-capture-order] capture not completed:", captured?.id, captured?.status);
-    return json({ error: "Payment is still pending. Please refresh in a moment." }, 409);
+  // Trust anchor check: our stored plan must match the PayPal billing plan.
+  const expectedPlanId = paypalBillingPlanId(plan);
+  if (sub.plan_id && sub.plan_id !== expectedPlanId) {
+    console.error("[paypal-capture-order] plan mismatch", subscriptionId, sub.plan_id, expectedPlanId);
+    return json({ error: "Subscription plan mismatch — please contact support." }, 409);
+  }
+  if (sub.custom_id && sub.custom_id !== userId) {
+    console.error("[paypal-capture-order] custom_id mismatch", subscriptionId);
+    return json({ error: "Subscription ownership check failed." }, 409);
   }
 
-  // Amount guard: the captured money must equal the price we stored. A
-  // mismatch means something changed between create and capture, so we
-  // refuse to grant rather than guess.
-  const capturedCents = centsFromValue(captured.amount?.value);
-  const capturedCurrency = captured.amount?.currency_code ?? "";
-  if (capturedCents !== Number(payment.amount_cents) || capturedCurrency !== payment.currency) {
-    console.error(
-      "[paypal-capture-order] amount mismatch",
-      orderId,
-      captured.amount?.value,
-      captured.amount?.currency_code,
-      payment.amount_cents,
-      payment.currency,
-    );
-    return json({ error: "Payment amount mismatch — please contact support." }, 409);
+  const status = String(sub.status ?? "").toUpperCase();
+  if (status !== "ACTIVE") {
+    if (status === "APPROVAL_PENDING" || status === "APPROVED") {
+      return json({
+        error: "Payment is still pending. Please refresh in a moment.",
+        pending: true,
+      }, 409);
+    }
+    return json({ error: "The subscription is not active. Please start checkout again." }, 409);
   }
 
-  const { error: payErr } = await admin.from("payments").update({
-    status: "paid",
-    provider_payment_id: captured.id,
-    method: "paypal",
-    paid_at: new Date().toISOString(),
-  }).eq("id", payment.id);
+  // Amount guard: when PayPal exposes the last payment, it must equal the
+  // plan price we stored. The plan_id check above already pins the price.
+  const lastAmount = sub.billing_info?.last_payment?.amount;
+  if (lastAmount) {
+    const rawValue = lastAmount.value ?? lastAmount.total;
+    const rawCurrency = lastAmount.currency_code ?? lastAmount.currency;
+    const capturedCents = centsFromValue(rawValue);
+    if (
+      capturedCents !== null &&
+      (capturedCents !== Number(payment.amount_cents) || (rawCurrency && rawCurrency !== payment.currency))
+    ) {
+      console.error(
+        "[paypal-capture-order] amount mismatch",
+        subscriptionId,
+        rawValue,
+        rawCurrency,
+        payment.amount_cents,
+        payment.currency,
+      );
+      return json({ error: "Payment amount mismatch — please contact support." }, 409);
+    }
+  } else {
+    console.warn("[paypal-capture-order] subscription active without last_payment detail", subscriptionId);
+  }
+
+  const periodEnd = monthlyPeriodEnd(sub.billing_info?.next_billing_time, new Date());
+  const paidAt = new Date().toISOString();
+
+  const { data: settled, error: payErr } = await admin
+    .from("payments")
+    .update({
+      status: "paid",
+      method: "paypal",
+      paid_at: paidAt,
+      failure_reason: null,
+    })
+    .eq("id", payment.id)
+    .eq("status", "created")
+    .select("id");
 
   if (payErr) {
-    // Unique violation on provider_payment_id => the webhook settled it
-    // concurrently. That is success, not failure.
-    if (String(payErr.message ?? "").includes("duplicate key")) {
-      return json({ ok: true, plan: plan.id, duplicate: true });
-    }
     console.error("[paypal-capture-order] payments update failed:", payErr.message);
-    return json({ error: "Payment captured but not recorded — contact support." }, 500);
+    return json({ error: "Payment confirmed but not recorded — contact support." }, 500);
+  }
+  if (!settled || settled.length === 0) {
+    // The webhook (or a parallel click) settled it first.
+    return json({ ok: true, plan: plan.id, plan_expires_at: periodEnd, duplicate: true });
   }
 
-  await admin.from("profiles").update({ plan: plan.id }).eq("id", userId);
+  const { error: profErr } = await admin.from("profiles").update({
+    plan: plan.id,
+    plan_expires_at: periodEnd,
+    paypal_subscription_id: subscriptionId,
+  }).eq("id", userId);
+  if (profErr) {
+    console.error("[paypal-capture-order] profile grant failed:", profErr.message);
+    return json({ error: "Payment confirmed but plan not updated — contact support." }, 500);
+  }
+
   await admin.from("billing_events").insert({
     user_id: userId,
     payment_id: payment.id,
@@ -185,21 +215,27 @@ Deno.serve(async (req) => {
     currency: payment.currency,
     payload: {
       provider: "paypal",
-      paypal_capture_id: captured.id,
-      paypal_order_id: orderId,
-      // Where the money came from. Kept per payment because an international
-      // sale has to be attributable to a country for tax and for chargeback
-      // evidence, and PayPal is the only party that knows it.
-      payer_country: payer?.address?.country_code ?? null,
-      payer_email: payer?.email_address ?? null,
-      payer_id: payer?.payer_id ?? null,
+      paypal_subscription_id: subscriptionId,
+      paypal_plan_id: sub.plan_id ?? null,
+      next_billing_time: sub.billing_info?.next_billing_time ?? null,
+      confirmed_via: "return",
     },
   });
   await insertAudit(admin as any, {
     user_id: userId,
     event: "billing.plan_granted",
-    payload: { plan: plan.id, provider: "paypal", capture_id: captured.id },
+    payload: {
+      plan: plan.id,
+      provider: "paypal",
+      subscription_id: subscriptionId,
+      period_end: periodEnd,
+    },
   });
 
-  return json({ ok: true, plan: plan.id, capture_id: captured.id });
+  return json({
+    ok: true,
+    plan: plan.id,
+    plan_expires_at: periodEnd,
+    subscription_id: subscriptionId,
+  });
 });

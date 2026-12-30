@@ -16,6 +16,8 @@ import { guardDraft, recipientGreeting } from "../_shared/fact-writer.ts";
 import { buildColdEmailPrompt } from "../_shared/cold-email-prompt.ts";
 import {
   finalizeColdEmailBody,
+  OUTSHIPAI_OFFER,
+  OUTSHIPAI_POINTS,
   resolveColdEmailSignature,
   separateGreetingLine,
 } from "../_shared/cold-email-style.ts";
@@ -178,7 +180,7 @@ async function fetchPage(start: URL): Promise<{ url: string; html: string }> {
   throw new Error("That link redirects too many times.");
 }
 
-const OFFER = "cold email written and sent from your own Gmail, with short follow-ups";
+const OFFER = OUTSHIPAI_OFFER;
 const ANGLES = [
   {
     label: "The daily time drain",
@@ -256,10 +258,11 @@ serve(async (req) => {
     for (const angle of ANGLES) {
       const prompt = buildColdEmailPrompt({
         facts,
-        senderName: "the OutshipAi team",
+        senderName: "OutshipAi",
         leadName: "",
         leadCompany: businessName,
         offer: OFFER,
+        sellingPoints: OUTSHIPAI_POINTS,
         sequenceSuffix: `SAMPLE VARIATION: ${angle.directive} Keep the exact structure and rules, and do not quote their company name or city back at them.`,
       });
 
@@ -295,12 +298,13 @@ serve(async (req) => {
         lenient: true,
         anchors,
         greeting: recipientGreeting("", businessName),
+        points: OUTSHIPAI_POINTS,
       });
       const content = outcome.empty
         ? ""
         : finalizeColdEmailBody({
           body: separateGreetingLine(outcome.content, false),
-          signature: resolveColdEmailSignature(null, "the OutshipAi team"),
+          signature: resolveColdEmailSignature(null, "OutshipAi"),
           senderAddress: Deno.env.get("SENDER_ADDRESS") ?? "",
           ctaLink: SITE,
         });

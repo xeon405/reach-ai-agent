@@ -19,6 +19,7 @@ import {
   type Classification,
 } from "../_shared/policy.ts";
 import { insertAudit } from "../_shared/audit.ts";
+import { effectivePlan } from "../_shared/effective-plan.ts";
 import { signToken } from "../_shared/crypto.ts";
 import { REPLY_CONTINUITY_RULES, stripFabricatedPhones, containsArabic } from "../_shared/ai-lib.ts";
 import { resolveAgentConfig, replyPolicySuffix, type AgentConfig } from "../_shared/agent-config.ts";
@@ -675,7 +676,7 @@ Deno.serve(async (req) => {
                 const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
                 const raw = await gatedChat(supabase, {
                   userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id,
-                  kind: "classify", plan: profile?.plan ?? null, fn: "inbox-agent",
+                  kind: "classify", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                 }, [
                   { role: "system", content: classificationSystemPrompt() },
                   { role: "user", content: `Subject: ${sanitizeForPrompt(replySubject, 150)}\nMessage: ${sanitizeForPrompt(fullReplyText || snippet, 800)}${threadCtx}${memCtxBlock}` },
@@ -779,7 +780,7 @@ Deno.serve(async (req) => {
           if (threadId && groqKeys().length > 0) {
             await summarizeThreadMemory(
               supabase,
-              { userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id, plan: profile?.plan ?? null },
+              { userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id, plan: profile ? effectivePlan(profile) : null },
               (tid, tk) => gmailThreadMessages(tid, tk, profile.gmail_email || profile.email),
               { token: tok.accessToken, threadId, senderEmail: profile.gmail_email || profile.email, groqChat },
             ).catch(() => null);
@@ -828,7 +829,7 @@ Deno.serve(async (req) => {
                 const histB = await fetchThreadHistory(tok, hits[0].threadId ?? null, lead.email, profile.gmail_email || profile.email);
                 const bDraft = await gatedChat(supabase, {
                   userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id,
-                  kind: "reply_draft", plan: profile?.plan ?? null, fn: "inbox-agent",
+                  kind: "reply_draft", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                 }, [{
                   role: "user",
                   content: `${buildBIContext(profile, { sharePhone: true })}A lead just replied asking how to get started / book a meeting.
@@ -889,7 +890,7 @@ Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profil
               const threadHistory = await fetchThreadHistory(tok, hits[0].threadId ?? null, lead.email, profile.gmail_email || profile.email);
               const rawDraft = await gatedChat(supabase, {
                 userId: email.user_id, campaignId: email.campaign_id, leadId: lead.id,
-                kind: "reply_draft", plan: profile?.plan ?? null, fn: "inbox-agent",
+                kind: "reply_draft", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
               }, [{
                 role: "user",
                 content: `${buildBIContext(profile, { sharePhone: true })}A reply arrived to a cold email you sent.
@@ -1170,7 +1171,7 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
           if (!isAutoresponder && (hits[0].threadId ?? msg.threadId) && groqKeys().length > 0) {
             await summarizeThreadMemory(
               supabase,
-              { userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id, plan: profile?.plan ?? null },
+              { userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id, plan: profile ? effectivePlan(profile) : null },
               (tid, tk) => gmailThreadMessages(tid, tk, profile.gmail_email || profile.email),
               { token: tok.accessToken, threadId: hits[0].threadId ?? msg.threadId ?? null, senderEmail: profile.gmail_email || profile.email, groqChat },
             ).catch(() => null);
@@ -1193,7 +1194,7 @@ Rules: respond to something SPECIFIC they actually said (quote or reference it).
                 const memCtxBlock = memCtx ? `\n\nKnown facts about this lead (from memory):\n${memCtx}` : "";
                 const raw = await gatedChat(supabase, {
                   userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id,
-                  kind: "classify", plan: profile?.plan ?? null, fn: "inbox-agent",
+                  kind: "classify", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                 }, [
                   { role: "system", content: classificationSystemPrompt() },
                   { role: "user", content: `Subject: ${sanitizeForPrompt(subj, 150)}\nMessage: ${sanitizeForPrompt(theirWords, 800)}${threadCtx}${memCtxBlock}` },
@@ -1288,7 +1289,7 @@ const siteKnowledge = await fetchSiteKnowledge(profile.website_url);
                   const convHistoryB = await fetchThreadHistory(tok, hits[0].threadId ?? null, lead.email, profile.gmail_email || profile.email);
                    const bReply = await gatedChat(supabase, {
                     userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id,
-                    kind: "reply_draft", plan: profile?.plan ?? null, fn: "inbox-agent",
+                    kind: "reply_draft", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                   }, [{
                     role: "user",
                     content: `${buildBIContext(profile, { sharePhone: true })}A lead just replied asking how to get started / book a meeting.
@@ -1347,7 +1348,7 @@ Write a short warm reply (2-3 sentences) on behalf of ${sanitizeForPrompt(profil
                   const convHist = await fetchThreadHistory(tok, hits[0].threadId ?? null, lead.email, profile.gmail_email || profile.email);
                   esc = (await gatedChat(supabase, {
                     userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id,
-                    kind: "escalate", plan: profile?.plan ?? null, fn: "inbox-agent",
+                    kind: "escalate", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                   }, [{
                     role: "user",
                     content: `${buildBIContext(profile, { sharePhone: true })}A lead in an ongoing email conversation has asked something that needs the owner (${sanitizeForPrompt(profile.name ?? "the owner", 40)}) to answer personally — it should not be answered by automation.
@@ -1406,7 +1407,7 @@ Write a short (2-3 sentence) reply: (1) thank them / acknowledge their point, (2
                 const threadHistory = await fetchThreadHistory(tok, hits[0].threadId ?? null, lead.email, profile.gmail_email || profile.email);
                 aiReply = await gatedChat(supabase, {
                   userId: t.user_id, campaignId: t.campaign_id, leadId: lead.id,
-                  kind: "reply_draft", plan: profile?.plan ?? null, fn: "inbox-agent",
+                  kind: "reply_draft", plan: profile ? effectivePlan(profile) : null, fn: "inbox-agent",
                 }, [{
                   role: "user",
                   content: `${buildBIContext(profile, { sharePhone: true })}Ongoing email conversation with a lead.

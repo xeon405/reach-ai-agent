@@ -98,11 +98,15 @@ export interface SentMessageIds {
 }
 
 /** Sends a RFC-2822 raw message; returns Gmail message/thread IDs for the audit trail. */
-export async function sendGmailRaw(accessToken: string, raw: string): Promise<SentMessageIds> {
+export async function sendGmailRaw(
+  accessToken: string,
+  raw: string,
+  threadId?: string | null,
+): Promise<SentMessageIds> {
   const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ raw }),
+    body: JSON.stringify(threadId ? { raw, threadId } : { raw }),
   });
   if (!res.ok) throw new Error(`gmail_send_failed:${res.status}:${(await res.text()).slice(0, 200)}`);
   const json = await res.json();

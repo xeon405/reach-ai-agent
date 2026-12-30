@@ -53,7 +53,7 @@ serve(async (req) => {
   try {
     const { data: tokens } = await db.from("gmail_tokens").select("profile_id, connected_at");
     const { data: profiles } = await db.from("profiles").select(
-      "id, gmail_email, plan, referral_reward_plan, referral_reward_until, created_at, gmail_account_type",
+      "id, gmail_email, plan, plan_expires_at, referral_reward_plan, referral_reward_until, created_at, gmail_account_type",
     ).in("id", tokens?.map((t) => t.profile_id) ?? []);
     if (!tokens || !profiles) {
       await insertAudit(db, {

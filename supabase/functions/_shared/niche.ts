@@ -15,7 +15,11 @@
 // Pure TS. No imports, no network, no Deno globals — runs in Deno and tests.
 // ============================================================
 
-import { coldEmailOffer, coldEmailPoints, scrubStaleClaims } from "./cold-email-style.ts";
+import {
+  profileEmailOffer,
+  profileEmailPoints,
+  scrubStaleClaims,
+} from "./cold-email-style.ts";
 
 export type NicheSource = "explicit" | "lead" | "campaign" | "profile" | "fallback";
 
@@ -50,12 +54,12 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
     key: "healthcare_staffing",
     label: "healthcare staffing and recruiting agency",
     description:
-      "Staffing and recruiting firms that place clinicians and healthcare professionals — nurses, physicians, allied health and locum staff — with hospitals, clinics and care providers. The desk runs two pipelines at once: the facilities that need cover and the clinicians who take the roles.",
+      "Staffing and recruiting firms that place clinicians and healthcare professionals — nurses, physicians, allied health and locum staff — with hospitals, clinics and care providers. They run two pipelines at once: the facilities that need cover and the clinicians who take the roles.",
     pains: [
-      "Credentialing, licenses and compliance slow every placement, and the desk only wins the ones that keep moving.",
+      "Credentialing, licenses and compliance slow every placement, and only the ones that keep moving get filled.",
       "Healthcare staffing runs two pipelines at once: the facilities that need cover and the clinicians who will take the role.",
       "Good clinicians go quiet and facilities rarely decide on the first call, so placements go to whoever follows up.",
-      "Locum and permanent desks live on response speed; the first recruiter to reach a qualified clinician usually wins the file.",
+      "Locum and permanent teams live on response speed; the first recruiter to reach a qualified clinician usually wins the file.",
     ],
     vocabulary: [
       "clinicians",
@@ -72,7 +76,7 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not say we find, source or supply clinicians or candidates",
     ],
     subjectIdeas: [
-      "staffing desk followups",
+      "healthcare staffing followups",
       "recruiter outreach followups",
       "clinic hiring outreach",
       "nurse recruiter emails",
@@ -87,7 +91,7 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Staffing, recruiting and executive search firms that place candidates with client companies. The work runs on two sides — roles that need filling and candidates who need managing — and repeat clients and referrals drive most revenue.",
     pains: [
       "Recruiting is two jobs at once: keeping the client's role moving and keeping the right candidates warm until they sign.",
-      "A placement usually takes several touches on both sides, and the desk only wins the ones someone remembers to follow up.",
+      "A placement usually takes several touches on both sides, and only the ones someone remembers to follow up get made.",
       "Most search work comes from repeat clients and referrals, so quiet weeks are spent chasing the pipeline instead of filling it.",
     ],
     vocabulary: [
@@ -104,7 +108,7 @@ const PLAYBOOKS: readonly NichePlaybook[] = [
       "Do not claim we find candidates or clients",
     ],
     subjectIdeas: [
-      "recruiting desk followups",
+      "recruiting followups",
       "search firm outreach",
       "candidate pipeline emails",
       "recruiter followups",
@@ -802,14 +806,16 @@ export function coldEmailProfile(
 ): Record<string, unknown> {
   return {
     ...(profile ?? {}),
-    // Every free-text business field can be months stale. Scrub the same
-    // discovery claims, old schedules and "you bring the list" language from
-    // the description and problem statement too, not just the offer/points.
+    // Every free-text business field is read from Settings and scrubbed of
+    // stale discovery claims, old schedules and "you bring the list" language.
+    // OutshipAi-owned profiles keep their saved Settings values too; the
+    // canonical pitch is only a fallback inside profileEmailOffer/Points when
+    // a saved field is blank or entirely stale.
     business_description: scrubStaleClaims(profile?.business_description) || null,
     problem_solved: scrubStaleClaims(profile?.problem_solved) || null,
     target_customer: null,
-    offer: coldEmailOffer(profile?.offer),
-    selling_points: coldEmailPoints(profile?.selling_points).join("\n"),
+    offer: profileEmailOffer(profile),
+    selling_points: profileEmailPoints(profile).join("\n"),
     // The writer never writes links: the sending layer appends the owner's
     // booking/website CTA deterministically, so the saved URL has no business
     // being in the prompt at all.
@@ -843,7 +849,7 @@ export function nichePromptBlock(niche: NicheGuidance | null | undefined): strin
   }
   if (niche.subjectIdeas.length) {
     lines.push(
-      `- Subject reference angles for this niche (context only — the sending layer sets the subject to "<Company> cold outbound" when the lead company is known; if no company is known, use 2-4 plain lowercase words like these in your own words and never the person's name. Never use hype, "free", "AI", "quick question", and never imply we find or supply contacts, candidates or clients): ${niche.subjectIdeas.join(" | ")}`,
+      `- Subject reference angles for this niche (context only — write a natural 2-6 word subject in your own words, never the person's or company's name. Never use hype, "free", "AI", "quick question", and never imply we find or supply contacts, candidates or clients): ${niche.subjectIdeas.join(" | ")}`,
     );
   }
   if (!niche.specific) {

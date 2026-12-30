@@ -227,7 +227,10 @@ ok(block.includes("healthcare staffing and recruiting agency"), "block names the
 ok(block.includes("Credentialing"), "block carries the niche pain angles");
 ok(block.includes("clinicians") && block.includes("facilities"), "block carries the niche vocabulary");
 ok(block.includes("Subject reference angles"), "block guides the subject");
-ok(block.includes("<Company> cold outbound"), "block points to the deterministic subject");
+ok(
+  block.includes("natural 2-6 word subject") && !block.includes("cold outbound"),
+  "block points to the natural first-touch subject instead of the old company suffix",
+);
 ok(block.includes("ignore that for this email"), "lead niche overrides a conflicting saved audience");
 ok(block.includes("never present it as something you researched"), "niche background is never framed as research about the lead");
 ok(!block.includes("we find businesses"), "the block never teaches discovery language");

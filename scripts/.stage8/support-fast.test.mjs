@@ -156,7 +156,7 @@ check(
 );
 check(
   fastSupportAnswer("how do i add a booking link")?.reply.includes("Want to take a look?") &&
-    fastSupportAnswer("how do i add a booking link")?.reply.includes("Follow-ups stay link-free"),
+    fastSupportAnswer("how do i add a booking link")?.reply.includes("every email"),
   "booking link answer matches the deterministic CTA behavior",
 );
 check(

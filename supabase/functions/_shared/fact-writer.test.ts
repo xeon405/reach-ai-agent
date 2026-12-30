@@ -25,21 +25,31 @@ import {
   coldCtaLine,
   coldEmailOffer,
   coldEmailPoints,
+  DEFAULT_OFFER,
   finalizeColdEmailBody,
   firstTouchSubject,
   isColdSubject,
+  isOutshipAiProfile,
   normalizeColdSubject,
   normalizeCtaLink,
   OPT_OUT_AR,
   OPT_OUT_EN,
-  personalizedColdSubject,
+  OUTSHIPAI_OFFER,
+  OUTSHIPAI_OFFER_AR,
+  OUTSHIPAI_POINTS,
+  OUTSHIPAI_POINTS_AR,
+  OUTSHIPAI_WEBSITE,
+  profileCtaLink,
+  profileEmailOffer,
+  profileEmailPoints,
+  profileEmailSenderName,
+  profileEmailSignature,
   resolveColdEmailSignature,
   resolveFirstTouchSubject,
   scrubStaleClaims,
   selectCtaLink,
   separateGreetingLine,
   shortFollowUpArc,
-  subjectCompanyName,
 } from "./cold-email-style.ts";
 import { isOptOutMessage, isPlainOptOutReply } from "./opt-out.ts";
 
@@ -241,6 +251,9 @@ console.log("recipientGreeting");
 eq(recipientGreeting("Door No. 3", "Door No. 3"), "Hi Door No. 3 team,", "a business is greeted as a team");
 eq(recipientGreeting("mohammed", ""), "Hi Mohammed,", "a person is greeted by first name, capitalised");
 eq(recipientGreeting("", ""), "Hi there,", "no name at all still gets a greeting");
+eq(recipientGreeting("", "Acme Search", false, "jon@acmesearch.com"), "Hi Jon,", "jon@... becomes Hi Jon,");
+eq(recipientGreeting("", "Acme Search", false, "info@acmesearch.com"), "Hi Acme Search team,", "a role inbox never invents a name");
+eq(recipientGreeting("Acme Search", "Acme Search", false, "sarah.chen@acmesearch.com"), "Hi Sarah,", "company stored as name still greets the person in the address");
 eq(
   recipientGreeting("", "Ally Healthcare Staffing", true),
   "السلام عليكم فريق Ally Healthcare Staffing،",
@@ -250,7 +263,8 @@ eq(recipientGreeting("أحمد", "شركة النور", true), "السلام ع�
 
 console.log("fallbackEmail — the template that ships when the writer fails");
 
-const cleanOffer = "cold email written and sent from your own Gmail, with short follow-ups";
+const cleanOffer = "cold email written and sent from your own Gmail, with automatic follow-ups";
+const cleanPoints = [...OUTSHIPAI_POINTS];
 const template = fallbackEmail({
   senderName: "OutshipAi",
   lead: { name: "Door No. 3", company: "Door No. 3" },
@@ -263,22 +277,33 @@ ok(
 );
 ok(template.body.split("\n\n")[2]?.startsWith("What we do:"), "the offer paragraph starts with a lead-in");
 ok(!template.body.includes("Best regards"), "the fallback leaves the signature to finalize");
-ok(template.body.includes('Reply "sample"'), "the fallback offers the free sample");
-ok(template.body.includes("free sample sequence"), "the proof offered is the finished sample sequence");
-ok(/flat monthly price/i.test(template.body) && !/\$\d/.test(template.body), "flat monthly price on reply, no number");
+ok(!/sample|flat monthly|sample sequence/i.test(template.body), "no legacy free-sample copy survives in the fallback");
+ok(!/\$\d/.test(template.body), "no pricing number appears when the owner has no points");
 ok(!/https?:\/\/|unsubscribe/i.test(template.body), "no URL or unsubscribe line in the body");
+
+const templateWithPoints = fallbackEmail({
+  senderName: "OutshipAi",
+  lead: { name: "", company: "Door No. 3", email: "jon@doorno3.com" },
+  offer: cleanOffer,
+  points: cleanPoints,
+});
+ok(templateWithPoints.body.startsWith("Hi Jon,"), "the fallback greeting uses a person-shaped lead email");
+ok(templateWithPoints.body.includes("Start with 100 emails free — no card needed."), "the fallback carries the owner's free-start fact");
+ok(templateWithPoints.body.includes("$37, $79 or $149."), "the fallback carries the owner's exact monthly prices");
 
 const finalized = finalizeColdEmailBody({
   body: separateGreetingLine(template.body, false),
   signature: resolveColdEmailSignature(null, "OutshipAi"),
   senderAddress: "1 Main St, Austin, TX",
+  ctaLink: OUTSHIPAI_WEBSITE,
 });
 ok(finalized.includes("Best regards,\nOutshipAi"), "finalize adds the plain sign-off");
 ok((finalized.match(/Best regards/g) ?? []).length === 1, "the signature appears once");
 ok(finalized.endsWith(OPT_OUT_EN), "the plain-text opt-out is the last line");
 ok(finalized.includes("PS: I use OutshipAi"), "the plain disclosure is present");
 ok(finalized.includes("\n1 Main St, Austin, TX\n"), "the postal address sits above the opt-out");
-ok(!/https?:\/\/|unsubscribe/i.test(finalized), "no visible unsubscribe link or URL");
+ok(finalized.includes(`Want to take a look? ${OUTSHIPAI_WEBSITE}`), "finalize appends the one CTA link");
+ok(!/unsubscribe/i.test(finalized), "no visible unsubscribe URL is injected");
 
 const staleTemplate = fallbackEmail({
   senderName: "OutshipAi",
@@ -295,13 +320,14 @@ const arabicTemplate = fallbackEmail({
   senderName: "OutshipAi",
   lead: { name: "شركة النور", company: "شركة النور" },
   offer: "كتابة وإرسال رسائل البريد البارد من بريدك في Gmail مع متابعات قصيرة",
+  points: [...OUTSHIPAI_POINTS_AR],
   arabic: true,
 });
 ok(arabicTemplate.body.includes("ما نقوم به:"), "the Arabic template keeps its lead-in");
-ok(arabicTemplate.body.includes('"عينة"'), "the Arabic template asks for the sample reply");
-ok(arabicTemplate.body.includes("نموذجاً مجانياً"), "the Arabic template offers the free sample");
+ok(!arabicTemplate.body.includes('"عينة"'), "the Arabic template no longer asks for a free sample");
+ok(arabicTemplate.body.includes("ابدأ بـ 100"), "the Arabic template carries the Arabic free-start point");
 ok(arabicTemplate.subject !== template.subject, "an Arabic email gets an Arabic subject");
-ok(isColdSubject(arabicTemplate.subject, true), "the Arabic fallback subject follows the 2-4 word rule");
+ok(isColdSubject(arabicTemplate.subject, true), "the Arabic fallback subject follows the 2-6 word rule");
 ok(
   finalizeColdEmailBody({
     body: arabicTemplate.body,
@@ -358,11 +384,12 @@ console.log("");
 console.log("coldEmailProfile — stale saved business context is scrubbed");
 
 const coldProf = coldEmailProfile({
+  company: "Acme Consulting",
   business_description:
-    "OutshipAi writes and sends cold email from your Gmail and follows up. You bring the list; it does the writing.",
+    "Acme Consulting writes and sends cold email from your Gmail and follows up. You bring the list; it does the writing.",
   problem_solved:
-    "Cold outreach dies on the writing and follow-up. OutshipAi follows up on days 3, 10, 21 and 45, and surfaces replies.",
-  website_url: "https://out-ship.com",
+    "Cold outreach dies on the writing and follow-up. Acme follows up on days 3, 10, 21 and 45, and surfaces replies.",
+  website_url: "https://acme-consulting.example",
   offer: "an AI that finds leads and writes email",
   selling_points: "Sent from your own Gmail\nUnsubscribe link in every email",
   target_customer: "agencies",
@@ -370,7 +397,7 @@ const coldProf = coldEmailProfile({
 }, null);
 eq(
   coldProf.business_description,
-  "OutshipAi writes and sends cold email from your Gmail and follows up.",
+  "Acme Consulting writes and sends cold email from your Gmail and follows up.",
   "the false 'you bring the list' sentence is removed from the description",
 );
 eq(
@@ -382,11 +409,66 @@ eq(coldProf.website_url, null, "the saved website URL never enters a cold-email 
 eq(coldProf.target_customer, null, "the saved ideal customer is omitted");
 eq(
   coldProf.offer,
-  "cold email written and sent from your own Gmail, with short follow-ups",
+  DEFAULT_OFFER,
   "a stale offer falls back to the honest default",
 );
 eq(coldProf.selling_points, "Sent from your own Gmail", "stale selling points are dropped");
 eq(coldProf.autopilot_niche, null, "the saved niche is omitted when not its source");
+
+const outshipProf = coldEmailProfile({
+  name: "OutshipAi",
+  company: "OutshipAi",
+  business_description: "OutshipAi writes cold emails from your Gmail. It finds leads on Google Maps.",
+  problem_solved: "Replies get missed. It follows up on days 3, 10, 21 and 45.",
+  website_url: "https://out-ship.com",
+  offer: "OutshipAi writes personal cold emails and sends them from your own Gmail with automatic follow-ups, and answers replies",
+  email_voice: "Short and direct. It finds new customers.",
+  signature: "Best regards,\nOutshipAi",
+  selling_points: "Start with 100 emails free — no card needed\nMonthly plans: $37, $79 or $149",
+}, null);
+eq(
+  outshipProf.business_description,
+  "OutshipAi writes cold emails from your Gmail.",
+  "an OutshipAi profile reads its saved Settings description (stale discovery sentence scrubbed)",
+);
+eq(
+  outshipProf.problem_solved,
+  "Replies get missed.",
+  "an OutshipAi profile reads its saved Settings problem statement (old schedule scrubbed)",
+);
+eq(
+  outshipProf.offer,
+  "OutshipAi writes personal cold emails and sends them from your own Gmail with automatic follow-ups, and answers replies",
+  "an OutshipAi profile uses the offer saved in Settings",
+);
+eq(
+  outshipProf.selling_points,
+  "Start with 100 emails free — no card needed\nMonthly plans: $37, $79 or $149",
+  "an OutshipAi profile uses the selling points saved in Settings",
+);
+eq(outshipProf.website_url, null, "the CTA URL stays out of the prompt");
+const outshipStale = coldEmailProfile({
+  company: "OutshipAi",
+  offer: "an AI that finds leads",
+  selling_points: "",
+}, null);
+eq(outshipStale.offer, OUTSHIPAI_OFFER, "a stale OutshipAi Settings offer falls back to the canonical offer");
+eq(outshipStale.selling_points, OUTSHIPAI_POINTS.join("\n"), "blank OutshipAi Settings points fall back to the canonical free-start and monthly points");
+eq(
+  isOutshipAiProfile({ website_url: "https://out-ship.com" }),
+  true,
+  "website identifies an OutshipAi-owned profile",
+);
+eq(
+  isOutshipAiProfile({ gmail_email: "outshipai@gmail.com" }),
+  true,
+  "the OutshipAi Gmail identifies an owned profile",
+);
+eq(
+  isOutshipAiProfile({ name: "Acme Consulting", website_url: "https://acme.example" }),
+  false,
+  "another tenant is never treated as OutshipAi",
+);
 
 console.log("");
 console.log("selling points — the owner's pitch, not the model's");
@@ -515,17 +597,51 @@ ok(
   "the old day 3/10/21/45 schedule is scrubbed from owner points",
 );
 ok(
-  prompt.includes('"<lead company> cold outbound"') && prompt.includes("sending layer sets the subject"),
-  "the prompt asks for the deterministic personalized subject",
+  prompt.includes("Write a natural, specific subject of 2-6 plain words") &&
+    !prompt.includes("cold outbound"),
+  "the prompt asks for a natural 2-6 word subject, not a cold outbound suffix",
 );
 ok(
   prompt.includes("Do NOT add any URL, booking link") && prompt.includes("Want to take a look?"),
   "the prompt leaves the CTA link to the sending layer",
 );
-ok(prompt.includes('Reply "sample"'), "the prompt asks for the free-sample CTA");
-ok(prompt.includes("flat monthly price"), "the prompt states the flat monthly price on reply");
-ok(prompt.includes("Do NOT quote a price number"), "the prompt forbids quoting a price number");
-ok(prompt.includes("never offer clinic-hiring lists"), "the prompt explicitly forbids promising clinic-hiring lists");
+ok(!prompt.includes('Reply "sample"'), "the prompt no longer asks for a free-sample reply");
+ok(!prompt.includes("flat monthly price"), "the prompt no longer invents a flat monthly price on reply");
+ok(
+  prompt.includes("ONLY when the owner's points provide it"),
+  "free start/pricing is used only from the owner's points",
+);
+ok(
+  prompt.includes("Never offer lists of contacts, leads, candidates, clinics or buyers"),
+  "the prompt explicitly forbids promising lists",
+);
+
+const outshipPrompt = buildColdEmailPrompt({
+  facts: pointFacts,
+  senderName: "OutshipAi",
+  leadName: "",
+  leadCompany: "Acme Search",
+  leadEmail: "jon@acmesearch.com",
+  offer: OUTSHIPAI_OFFER,
+  sellingPoints: OUTSHIPAI_POINTS,
+});
+ok(
+  outshipPrompt.includes("Hi Jon,"),
+  "the prompt greets a person-shaped lead email by first name",
+);
+ok(
+  outshipPrompt.includes(OUTSHIPAI_OFFER),
+  "the canonical offer (including reply handling and Needs Human Attention) reaches the prompt",
+);
+ok(
+  outshipPrompt.includes("Start with 100 emails free — no card needed") &&
+    outshipPrompt.includes("$37, $79 or $149"),
+  "the owner's free-start and monthly price points reach the prompt",
+);
+ok(
+  !outshipPrompt.includes("day 3, day 7 and day 14") && !outshipPrompt.includes("one-time"),
+  "stale schedule and one-time pricing wording are absent from the canonical pitch",
+);
 
 console.log("");
 console.log("niche adaptation — the writer speaks the lead's line of work");
@@ -579,6 +695,7 @@ const nicheFallback = fallbackEmail({
   senderName: "OutshipAi",
   lead: { company: "Ally Healthcare Staffing" },
   offer: "cold email written and followed up for you",
+  points: cleanPoints,
   niche: healthcareNiche,
 });
 ok(
@@ -590,6 +707,10 @@ ok(
   "the fallback opens with the niche's first pain angle",
 );
 ok(
+  !/desk/i.test(nicheFallback.body),
+  "the healthcare fallback no longer uses the desk wording",
+);
+ok(
   nicheFallback.body.includes("What we do: cold email written and followed up for you."),
   "the fallback keeps its plain offer line",
 );
@@ -597,27 +718,29 @@ ok(
   !nicheFallback.body.includes("Best regards"),
   "the fallback leaves the sign-off to finalize",
 );
+ok(!/sample/i.test(nicheFallback.body), "the niche fallback no longer offers a free sample");
 ok(
-  nicheFallback.body.includes('Reply "sample"') && nicheFallback.body.includes("free sample sequence written for your desk"),
-  "the niche fallback offers the finished free sample",
-);
-ok(
-  /flat monthly price/i.test(nicheFallback.body) && !/\$\d/.test(nicheFallback.body),
-  "the niche fallback states the flat monthly price without a number",
+  nicheFallback.body.includes("Start with 100 emails free — no card needed.") &&
+    nicheFallback.body.includes("Monthly plans: $37, $79 or $149."),
+  "the niche fallback states the owner's free-start and monthly prices exactly",
 );
 const nicheFallbackFinal = finalizeColdEmailBody({
   body: separateGreetingLine(nicheFallback.body, false),
   signature: resolveColdEmailSignature(null, "OutshipAi"),
+  ctaLink: OUTSHIPAI_WEBSITE,
 });
 ok(nicheFallbackFinal.includes("Best regards,\nOutshipAi"), "finalize adds the sign-off to the niche fallback");
 ok(nicheFallbackFinal.endsWith(OPT_OUT_EN), "the niche fallback ends with the plain opt-out");
-ok(!/unsubscribe|https?:\/\//i.test(nicheFallbackFinal), "the niche fallback has no visible link");
-ok(isColdSubject(nicheFallback.subject), "the niche fallback subject follows the 2-4 word rule");
+ok(
+  nicheFallbackFinal.includes(`Want to take a look? ${OUTSHIPAI_WEBSITE}`),
+  "the niche fallback gets the single CTA link",
+);
+ok(isColdSubject(nicheFallback.subject), "the niche fallback subject follows the 2-6 word rule");
 
 const nicheDraft = JSON.stringify({
   subject: "Follow-ups for busy recruiters",
   draft:
-    "Hi Ally Healthcare Staffing team,\n\nCredentialing and compliance slow every placement, and the desk only wins the ones that keep moving.\nOur AI writes and sends personalized cold emails from your Gmail and handles follow-ups on day 3, 7 and 14.\nWant me to send over how it works?\n\nBest regards,\nOutshipAi",
+    "Hi Ally Healthcare Staffing team,\n\nCredentialing and compliance slow every placement, and only the ones that keep moving get filled.\nOur AI writes and sends personalized cold emails from your Gmail and handles follow-ups on day 3, 7 and 14.\nWant me to send over how it works?\n\nBest regards,\nOutshipAi",
   claims: [],
 });
 const nicheFacts: Fact[] = factsFromLead(
@@ -683,15 +806,17 @@ ok(liveOut.content.includes("Hi Ridgeline Search Partners team,"), "the greeting
 ok(!liveOut.empty, "the email is still sendable after the block");
 
 console.log("");
-console.log("sanitizeSubject — a frozen 's' is a reject, not a guess");
+console.log("sanitizeSubject — natural subjects, old suffixes and hype rejected");
 
 ok(
   !sanitizeSubject("Boost Ridgelines outreach", "cold email", "Ridgeline Search Partners").toLowerCase().includes("ridgelines"),
   "the glued possessive never ships",
 );
 const namedSubject = sanitizeSubject("An idea for Ridgeline Search Partners", "cold email", "Ridgeline Search Partners", false, ["clinic hiring outreach"]);
-eq(namedSubject, "Ridgeline Search Partners cold outbound", "a real company always gets the personalized cold outbound subject");
-ok(isColdSubject(namedSubject), "the personalized subject is valid");
+eq(namedSubject, "clinic hiring outreach", "a banned/company-named model subject falls back to the niche idea");
+ok(isColdSubject(namedSubject), "the fallback subject is valid");
+const naturalSubject = sanitizeSubject("Nurse hiring follow ups", "cold email", "Ally Healthcare Staffing", false, ["clinic hiring outreach"], ["Ally Healthcare Staffing", "Sarah"]);
+eq(naturalSubject, "Nurse hiring follow ups", "a valid natural model subject is kept");
 const blankCompanyNamed = sanitizeSubject("An idea for Ridgeline Search Partners", "cold email", "your company", false, ["clinic hiring outreach"]);
 ok(isColdSubject(blankCompanyNamed) && !/ridgeline/i.test(blankCompanyNamed), "a placeholder company never becomes a subject");
 const quickSubject = sanitizeSubject("Quick question about Ridgeline's outreach", "cold email", "Ridgeline Search Partners", false, ["clinic hiring outreach"]);
@@ -704,24 +829,26 @@ ok(
 console.log("");
 console.log("cold-email-style — the owner's plain rules, shared by Preview and Send");
 
-ok(isColdSubject("staffing desk followups"), "2-4 plain lowercase words are accepted");
+ok(isColdSubject("staffing desk followups"), "2-6 plain words are accepted");
 ok(isColdSubject("clinics hiring nurses"), "a subject describing the topic inside is accepted");
 ok(isColdSubject("5 hiring clinics"), "a number in the subject is allowed");
-ok(!isColdSubject("Staffing desk followups"), "uppercase is not a valid cold subject");
+ok(isColdSubject("Outreach follow ups"), "normal mixed-case subjects are accepted");
+ok(!isColdSubject("OUTREACH FOLLOW UPS"), "all-caps shouting is rejected");
 ok(!isColdSubject("outreach"), "one word is too short");
-ok(!isColdSubject("staffing desk follow up emails"), "five words is too long");
-ok(!isColdSubject("free leads", undefined), "free is banned in subjects");
+ok(isColdSubject("staffing follow up emails for clinics"), "six words is within range");
+ok(!isColdSubject("staffing follow up emails for busy clinics"), "seven words is too long");
+ok(!isColdSubject("free leads"), "free is banned in subjects");
 ok(!isColdSubject("quick question"), "quick question is banned in subjects");
 ok(!isColdSubject("AI outreach"), "AI is banned in subjects");
 eq(normalizeColdSubject("Re: staffing desk followups"), "staffing desk followups", "a thread prefix is stripped from the subject");
 ok(!isColdSubject("staffing, desk followups"), "punctuation is banned in subjects");
-eq(normalizeColdSubject("Staffing Desk Followups"), "staffing desk followups", "a casing slip is normalised to lowercase");
+eq(normalizeColdSubject("Staffing Desk Followups"), "Staffing Desk Followups", "normal capitalisation is kept");
 eq(
   normalizeColdSubject("Ridgelines outreach", { avoid: ["Ridgeline Search Partners"], nicheIdeas: ["clinic hiring outreach"] }),
   "clinic hiring outreach",
   "a subject that echoes the company name is rejected for the niche idea",
 );
-ok(isColdSubject("متابعة التواصل", true), "a 2-4 word Arabic subject is accepted");
+ok(isColdSubject("متابعة التواصل", true), "a 2-6 word Arabic subject is accepted");
 ok(!isColdSubject("سؤال سريع", true), "Arabic quick-question is banned");
 ok(!isColdSubject("مجاناً لك", true), "Arabic free is banned");
 ok(!isColdSubject("staffing desk followups", true), "an English subject is not valid in Arabic mode");
@@ -743,7 +870,7 @@ eq(
 );
 eq(
   coldEmailOffer("an AI sales agent that finds leads, writes the email and books meetings"),
-  "cold email written and sent from your own Gmail, with short follow-ups",
+  DEFAULT_OFFER,
   "an offer that is entirely stale falls back to the honest default",
 );
 eq(
@@ -764,7 +891,57 @@ eq(
 );
 eq(resolveColdEmailSignature(null, "OutshipAi", false), "Best regards,\nOutshipAi", "default English sign-off");
 eq(resolveColdEmailSignature(null, "OutshipAi", true), "مع التحية،\nOutshipAi", "default Arabic sign-off");
-eq(resolveColdEmailSignature("Sam\nFounder", "OutshipAi", false), "Sam\nFounder", "a profile signature is kept verbatim");
+eq(resolveColdEmailSignature("Sam\nFounder", "OutshipAi", false), "Sam\nFounder", "a tenant profile signature is kept verbatim");
+
+const outshipProfile = {
+  name: "Rahul",
+  company: "OutshipAi",
+  website_url: "https://out-ship.com",
+  booking_link: "https://cal.com/outshipai/15min",
+  offer: "OutshipAi writes cold emails from your Gmail, follows up, and answers replies",
+  selling_points: "Start with 100 emails free — no card needed\nMonthly plans: $37, $79 or $149",
+  signature: "Best regards,\nOutshipAi",
+  gmail_email: "outshipai@gmail.com",
+};
+eq(
+  profileEmailOffer(outshipProfile),
+  "OutshipAi writes cold emails from your Gmail, follows up, and answers replies",
+  "an OutshipAi profile uses the offer saved in Settings",
+);
+eq(
+  profileEmailOffer({ ...outshipProfile, offer: "an AI agent that finds leads" }),
+  OUTSHIPAI_OFFER,
+  "a stale OutshipAi offer falls back to the canonical offer",
+);
+eq(profileEmailOffer({ ...outshipProfile, offer: "" }, true), OUTSHIPAI_OFFER_AR, "a blank OutshipAi offer falls back to the canonical Arabic offer");
+eq(
+  profileEmailPoints(outshipProfile),
+  ["Start with 100 emails free — no card needed", "Monthly plans: $37, $79 or $149"],
+  "an OutshipAi profile uses the selling points saved in Settings",
+);
+eq(profileEmailPoints({ ...outshipProfile, selling_points: "" }), OUTSHIPAI_POINTS, "blank OutshipAi points fall back to the canonical free-start/monthly points");
+eq(profileEmailPoints({ ...outshipProfile, selling_points: "" }, true), OUTSHIPAI_POINTS_AR, "blank OutshipAi points fall back to the canonical Arabic points");
+eq(profileEmailSenderName(outshipProfile), "OutshipAi", "an OutshipAi profile signs as the brand");
+eq(profileEmailSignature(outshipProfile), "Best regards,\nOutshipAi", "an OutshipAi profile uses a saved brand-only signature");
+eq(profileEmailSignature({ ...outshipProfile, signature: "Rahul\nFounder" }), "Best regards,\nOutshipAi", "an OutshipAi profile ignores a saved founder signature");
+eq(profileEmailSignature({ ...outshipProfile, signature: "" }, true), "مع التحية،\nOutshipAi", "a blank OutshipAi signature uses the Arabic brand sign-off");
+eq(profileCtaLink(outshipProfile), "https://cal.com/outshipai/15min", "an OutshipAi profile uses its saved booking link");
+eq(profileCtaLink({ ...outshipProfile, booking_link: "", website_url: "https://out-ship.com" }), "https://out-ship.com", "an OutshipAi profile uses its saved website link");
+eq(profileCtaLink({ ...outshipProfile, booking_link: "", website_url: "" }), OUTSHIPAI_WEBSITE, "a blank OutshipAi CTA falls back to the OutshipAi website");
+const tenantProfile = {
+  name: "Acme",
+  company: "Acme",
+  website_url: "https://acme.example",
+  booking_link: "https://cal.com/acme/15",
+  offer: "We write cold email",
+  selling_points: "Sent from your Gmail\nFirst reply handled by you",
+  signature: "Sam\nFounder",
+};
+eq(profileEmailOffer(tenantProfile), "We write cold email", "another tenant keeps its own offer");
+eq(profileEmailPoints(tenantProfile), ["Sent from your Gmail", "First reply handled by you"], "another tenant keeps its own points");
+eq(profileEmailSenderName(tenantProfile), "Acme", "another tenant keeps its sender name");
+eq(profileEmailSignature(tenantProfile), "Sam\nFounder", "another tenant keeps its own signature");
+eq(profileCtaLink(tenantProfile), "https://cal.com/acme/15", "another tenant keeps booking-link-first CTA");
 
 const finalizedDupes = finalizeColdEmailBody({
   body: `Hi Ally Healthcare Staffing team,\n\nCredentialing slows placements.\n\nBest regards,\nSam\n\n${OPT_OUT_EN}\n${OPT_OUT_EN}`,
@@ -780,8 +957,10 @@ const followUpFinal = finalizeColdEmailBody({
   body: "Hi Ally Healthcare Staffing team,\n\nShort note on my earlier email.",
   signature: "Best regards,\nOutshipAi",
   followUp: true,
+  ctaLink: OUTSHIPAI_WEBSITE,
 });
-ok(followUpFinal.includes("\n\n--\nPS: I use OutshipAi"), "follow-ups get the plain -- footer");
+ok(followUpFinal.includes(`\n\nWant to take a look? ${OUTSHIPAI_WEBSITE}\n\nBest regards,\nOutshipAi`), "follow-ups get the same CTA line and signature");
+ok(!followUpFinal.includes("\n--\n"), "follow-ups no longer hide the footer behind a -- separator");
 ok(followUpFinal.endsWith(OPT_OUT_EN), "follow-ups end with the opt-out");
 ok(shortFollowUpArc(2, 4).startsWith("ARC — FIRST FOLLOW-UP"), "step 2 is the first follow-up arc");
 ok(shortFollowUpArc(4, 4).startsWith("ARC — FINAL NOTE"), "the last step is the final-note arc");
@@ -789,26 +968,41 @@ ok(shortFollowUpArc(4, 4).startsWith("ARC — FINAL NOTE"), "the last step is th
 const badIdeas = nichePlaybooks().flatMap((n) =>
   n.subjectIdeas.filter((s) => !isColdSubject(s)).map((s) => `${n.key}: ${s}`)
 );
-eq(badIdeas, [], "every niche subject idea already follows the 2-4 word lowercase rule");
+eq(badIdeas, [], "every niche subject idea follows the 2-6 word natural rule");
 
 console.log("");
-console.log("personalized subject — <Company> cold outbound, or niche fallback");
+console.log("first-touch subject — natural 2-6 words, no company suffix or Re:");
 
-eq(subjectCompanyName("Ally Healthcare Staffing"), "Ally Healthcare Staffing", "a real company name is kept");
-eq(subjectCompanyName("  Acme\nStaffing  "), "Acme Staffing", "line breaks are normalised");
-eq(subjectCompanyName("your company"), "", "placeholder company names are rejected");
-eq(subjectCompanyName("info@acme.com"), "", "emails are not company names");
-eq(subjectCompanyName("https://acme.com"), "", "URLs are not company names");
-eq(personalizedColdSubject("Ally Healthcare Staffing"), "Ally Healthcare Staffing cold outbound", "English personalized subject");
-eq(personalizedColdSubject("Ally Healthcare Staffing", true), "Ally Healthcare Staffing تواصل بارد", "Arabic personalized subject keeps the company");
-eq(personalizedColdSubject(""), "", "blank company has no personalized subject");
-ok(isColdSubject("Ally Healthcare Staffing cold outbound"), "real-case company name passes subject validation");
-ok(isColdSubject("Ally Healthcare Staffing تواصل بارد", true), "Arabic personalized subject validates");
-ok(!isColdSubject("Ally Healthcare Staffing cold outbound", true), "English suffix is not valid in Arabic mode");
-const longSubject = personalizedColdSubject("Northern Metropolitan Healthcare Staffing Collective International");
-ok(longSubject.length <= COLD_SUBJECT_MAX_CHARS && isColdSubject(longSubject), "long company names stay within the subject limit");
-eq(normalizeColdSubject("Re: Ally Healthcare Staffing Cold Outbound"), "Ally Healthcare Staffing cold outbound", "a thread prefix is stripped and personalized suffix canonicalized");
-eq(firstTouchSubject("Ally Healthcare Staffing", { arabic: true, nicheIdeas: ["متابعة التواصل"] }), "Ally Healthcare Staffing تواصل بارد", "firstTouchSubject personalizes in Arabic");
+eq(
+  resolveFirstTouchSubject({
+    company: "Ally Healthcare Staffing",
+    aiSubject: "nurse hiring follow ups",
+    offer: cleanOffer,
+    nicheIdeas: ["clinic hiring outreach"],
+    seed: "natural",
+  }),
+  "nurse hiring follow ups",
+  "a valid natural model subject is kept",
+);
+eq(
+  resolveFirstTouchSubject({
+    company: "Ally Healthcare Staffing",
+    aiSubject: "Re: nurse hiring follow ups",
+    offer: cleanOffer,
+    nicheIdeas: ["clinic hiring outreach"],
+    seed: "re",
+  }),
+  "nurse hiring follow ups",
+  "a first-touch Re: prefix is stripped",
+);
+const rejectedSubject = resolveFirstTouchSubject({
+  company: "Ridgeline Search Partners",
+  aiSubject: "Boost Ridgelines outreach",
+  offer: cleanOffer,
+  nicheIdeas: ["clinic hiring outreach"],
+  seed: "reject",
+});
+eq(rejectedSubject, "clinic hiring outreach", "a hype/company-named subject falls back to the niche idea");
 const noCompanySubject = resolveFirstTouchSubject({
   company: "",
   aiSubject: "Acme Corp cold outbound",
@@ -816,19 +1010,29 @@ const noCompanySubject = resolveFirstTouchSubject({
   nicheIdeas: ["clinic hiring outreach"],
   seed: "no-company",
 });
-ok(noCompanySubject !== "Acme Corp cold outbound" && isColdSubject(noCompanySubject), "a model-invented personalized subject is rejected without a real company");
+ok(noCompanySubject !== "Acme Corp cold outbound" && isColdSubject(noCompanySubject), "a model-invented cold-outbound subject is rejected");
+const suffixSubject = resolveFirstTouchSubject({
+  company: "Ally Healthcare Staffing",
+  aiSubject: "Ally Healthcare Staffing cold outbound",
+  offer: cleanOffer,
+  nicheIdeas: ["clinic hiring outreach"],
+  seed: "named",
+});
+ok(!/Ally|cold outbound/i.test(suffixSubject) && isColdSubject(suffixSubject), "the old company cold-outbound suffix is not used");
 const fallbackNoCompany = fallbackEmail({
   senderName: "OutshipAi",
   lead: { name: "Ally Healthcare Staffing" },
   offer: cleanOffer,
 });
-ok(fallbackNoCompany.subject !== "Ally Healthcare Staffing cold outbound" && isColdSubject(fallbackNoCompany.subject), "blank company falls back to a niche subject, not the person's name");
-eq(template.subject, "Door No. 3 cold outbound", "the fallback email uses the real company in its subject");
+ok(fallbackNoCompany.subject !== "Ally Healthcare Staffing cold outbound" && isColdSubject(fallbackNoCompany.subject), "blank company falls back to a natural subject, not the person's name");
+ok(isColdSubject(template.subject) && !/Door No\. 3|cold outbound/i.test(template.subject), "the fallback email uses a natural subject without the company name");
 const arabicNamed = sanitizeSubject("", cleanOffer, "Ally Healthcare Staffing", true, ["متابعة التواصل"], []);
-eq(arabicNamed, "Ally Healthcare Staffing تواصل بارد", "Arabic subject personalizes with the real company");
+eq(arabicNamed, "متابعة التواصل", "Arabic subject falls back to a natural Arabic niche subject");
+const arabicNatural = firstTouchSubject("Ally Healthcare Staffing", { arabic: true, offer: cleanOffer, nicheIdeas: ["متابعة التواصل"], seed: "ar" });
+eq(arabicNatural, "متابعة التواصل", "Arabic first-touch subject ignores the company name");
 
 console.log("");
-console.log("CTA link — booking preferred, website fallback, deterministic line");
+console.log("CTA link — booking preferred for tenants, website fixed for OutshipAi, deterministic line");
 
 eq(normalizeCtaLink("https://cal.com/alex/15min"), "https://cal.com/alex/15min", "a public https link is accepted");
 eq(normalizeCtaLink("cal.com/alex/15min"), "https://cal.com/alex/15min", "a missing scheme gets https");
@@ -845,16 +1049,16 @@ eq(coldCtaLine("https://cal.com/me/15"), "Want to take a look? https://cal.com/m
 eq(coldCtaLine("", false), "Want to take a look?", "English CTA without a link is still a plain question");
 eq(coldCtaLine("https://cal.com/me/15", true), "هل ترغب في إلقاء نظرة؟ https://cal.com/me/15", "Arabic CTA question plus link");
 
-const baseBody = "Hi Door No. 3 team,\n\nA truthful niche pain.\n\nWhat we do with a free sample.\n\nI'll send the flat monthly price on reply.";
+const baseBody = "Hi Door No. 3 team,\n\nA truthful niche pain.\n\nWhat we do: cold email written and sent from your own Gmail with automatic follow-ups.\n\nStart with 100 emails free — no card needed. Monthly plans: $37, $79 or $149.";
 const withCta = finalizeColdEmailBody({
   body: baseBody,
   signature: "Best regards,\nOutshipAi",
   ctaLink: "https://cal.com/me/15",
 });
-ok(withCta.includes("flat monthly price on reply.\n\nWant to take a look? https://cal.com/me/15\n\nBest regards,\nOutshipAi"), "CTA line with the booking link is appended before the signature");
+ok(withCta.includes("Monthly plans: $37, $79 or $149.\n\nWant to take a look? https://cal.com/me/15\n\nBest regards,\nOutshipAi"), "CTA line with the booking link is appended before the signature");
 ok(withCta.endsWith(OPT_OUT_EN), "the opt-out stays last after the CTA");
 const noLinkCta = finalizeColdEmailBody({ body: baseBody, signature: "Best regards,\nOutshipAi" });
-ok(noLinkCta.includes("flat monthly price on reply.\n\nWant to take a look?\n\nBest regards"), "no link still appends the plain CTA question");
+ok(noLinkCta.includes("$149.\n\nWant to take a look?\n\nBest regards"), "no link still appends the plain CTA question");
 const replacedCta = finalizeColdEmailBody({
   body: `${baseBody}\n\nWant to take a look? https://evil.example\n\nCan I send more?`,
   signature: "Best regards,\nOutshipAi",
@@ -869,15 +1073,16 @@ const inlineUrl = finalizeColdEmailBody({
   ctaLink: "https://acme.com",
 });
 ok(!inlineUrl.includes("evil.example") && inlineUrl.includes("What we do."), "a model line containing a URL is dropped");
-const followUpNoCta = finalizeColdEmailBody({
+const followUpWithCta = finalizeColdEmailBody({
   body: "Hi Door No. 3 team,\n\nShort note on my earlier email.",
   signature: "Best regards,\nOutshipAi",
   followUp: true,
   ctaLink: "https://cal.com/me/15",
 });
-ok(!followUpNoCta.includes("cal.com") && !followUpNoCta.includes("Want to take a look?"), "follow-ups stay link-free and skip the CTA");
+ok(followUpWithCta.includes("Want to take a look? https://cal.com/me/15"), "follow-ups carry the same CTA link as the first touch");
+ok(!followUpWithCta.includes("\n--\n"), "follow-ups no longer add a hidden -- footer");
 const arabicCtaFinal = finalizeColdEmailBody({
-  body: "السلام عليكم فريق Ally Healthcare Staffing،\n\nجملة ألم صادقة.\n\nما نقوم به مع نموذج مجاني.",
+  body: "السلام عليكم فريق Ally Healthcare Staffing،\n\nجملة ألم صادقة.\n\nما نقوم به: كتابة وإرسال رسائل البريد البارد من بريدك في Gmail مع متابعات تلقائية.",
   signature: "مع التحية،\nOutshipAi",
   arabic: true,
   ctaLink: "https://cal.com/me/15",
@@ -898,42 +1103,42 @@ ok(isPlainOptOutReply("غير مهتم"), "Arabic 'not interested' is an opt-out
 ok(isOptOutMessage("أوقفوا الرسائل"), "Arabic 'stop the messages' is an opt-out");
 ok(isOptOutMessage("No"), "the full opt-out check catches 'No'");
 ok(isOptOutMessage("Stop emailing me"), "the full opt-out check catches existing vocabulary");
-ok(!isPlainOptOutReply("No, I'm interested — send the sample"), "a continued-interest reply is never suppressed");
+ok(!isPlainOptOutReply("No, I'm interested — send the details"), "a continued-interest reply is never suppressed");
 ok(!isPlainOptOutReply("Not interested in X? Actually tell me more about pricing."), "a longer reply is left to the classifier");
 ok(!isPlainOptOutReply("Reply \"no\" if you'd rather not hear from me."), "our own opt-out footer is not a lead opt-out");
 ok(!isOptOutMessage("> On Mon, Sam wrote:\n> Reply \"no\" if you'd rather not hear from me."), "quoted history alone cannot trigger suppression");
 ok(!isOptOutMessage(""), "empty text is not an opt-out");
 
 console.log("");
-console.log("CTA exemption — the honest sample ask is not blocked for lacking a fact");
+console.log("OutshipAi pitch — owner facts survive enforcement, invented promises do not");
 
-const ctaFacts: Fact[] = factsFromLead({
-  name: "Ally Healthcare Staffing",
+const pitchFacts: Fact[] = factsFromLead({
   company: "Ally Healthcare Staffing",
   city: "Macon",
+  category: "Healthcare staffing agency",
+  email: "info@allyhealthcare.example",
 });
-const ctaBody = "Hi Ally Healthcare Staffing team,\n\nCredentialing slows placements.\n\nWe write and send the cold email and handle the follow-ups. Reply \"sample\" and I'll send a free sample sequence written for Ally Healthcare Staffing. If useful, I'll send the flat monthly price.";
-const ctaOut = guardDraft(
-  JSON.stringify({ subject: "staffing desk followups", draft: ctaBody, claims: [] }),
-  ctaFacts,
+const pitchBody = `Hi Ally Healthcare Staffing team,\n\nCredentialing slows placements.\n\n${OUTSHIPAI_OFFER}.\n\nStart with 100 emails free — no card needed. Monthly plans: $37, $79 or $149.`;
+const pitchOut = guardDraft(
+  JSON.stringify({ subject: "healthcare staffing followups", draft: pitchBody, claims: [] }),
+  pitchFacts,
   {
     lenient: true,
     anchors: ["Ally Healthcare Staffing", "Macon"],
     greeting: "Hi Ally Healthcare Staffing team,",
+    points: OUTSHIPAI_POINTS,
   },
 );
-ok(
-  ctaOut.content.includes('Reply "sample" and I\'ll send a free sample sequence written for Ally Healthcare Staffing.'),
-  "a reply-ask naming the lead is kept without a citation",
-);
-ok(!ctaOut.content.includes("5 clinics"), "the CTA exemption does not smuggle promises");
-const inventedCta = enforceClaims(
-  'Reply "sample" and I\'ll send 5 clinics hiring nurses this week.',
+ok(pitchOut.content.includes("Needs Human Attention"), "the reply-agent / Needs Human Attention pitch survives enforcement");
+ok(pitchOut.content.includes("Start with 100 emails free — no card needed."), "the owner's free-start fact survives enforcement");
+ok(pitchOut.content.includes("$37, $79 or $149"), "the owner's monthly prices survive enforcement");
+const inventedPromise = enforceClaims(
+  "We book 25 meetings every month for every client.",
   [],
   [],
-  { lenient: true },
+  { lenient: true, extraText: OUTSHIPAI_POINTS.join("\n") },
 );
-ok(inventedCta.blocked.length === 1, "a reply-ask with a number/promise is still blocked");
+ok(inventedPromise.blocked.length === 1, "a number the owner never wrote is still blocked");
 
 console.log("");
 if (failures.length) {

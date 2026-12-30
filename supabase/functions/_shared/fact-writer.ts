@@ -21,6 +21,7 @@ import {
   factsToPromptBlock,
   isPleasantry,
 } from "./fact-layer.ts";
+import { contactName } from "./contact-name.ts";
 
 export interface WriterOutcome {
   /** The draft that survived enforcement. Empty means: do not send. */
@@ -66,7 +67,17 @@ export function factsFromLead(
     });
   };
 
-  add("name", lead.name);
+  // Lead imports often store only an address (jon@...) with no contact name.
+  // Derive a first name from a person-shaped address; never from a role inbox.
+  const rawName = String(lead.name ?? "").trim();
+  const usableName = rawName.toLowerCase() === "there" ? "" : rawName;
+  const org = String(lead.company ?? "").trim();
+  const derivedName = contactName(usableName, org, lead.email);
+  const nameValue =
+    usableName && (!org || usableName.toLowerCase() !== org.toLowerCase())
+      ? usableName
+      : (derivedName || usableName);
+  add("name", nameValue);
   add("company", lead.company);
   add("job_title", lead.job_title);
   add("category", lead.category);
@@ -92,9 +103,14 @@ export function factsFromLead(
  *  "to Living Proof Creative, boutique b2b agencies at Living Proof Creative"
  *  and the model greeted the industry phrase. A business is addressed as
  *  "the team at X"; a title is only used when it belongs to a person. */
-export function recipientPhrase(name: unknown, company: unknown, jobTitle?: unknown): string {
-  const person = String(name ?? "").trim();
+export function recipientPhrase(
+  name: unknown,
+  company: unknown,
+  jobTitle?: unknown,
+  email?: unknown,
+): string {
   const org = String(company ?? "").trim();
+  const person = String(contactName(name, org, email) ?? "").trim();
   const title = String(jobTitle ?? "").trim();
   const isBusiness = !person || (!!org && person.toLowerCase() === org.toLowerCase());
   if (isBusiness) return org ? `the team at ${org}` : "the business";
@@ -114,9 +130,14 @@ export function prettifyName(raw: unknown): string {
  *  a business is greeted as a team, a person by first name. Sending
  *  "Hi Living Proof Creative," to a company reads like a mail merge; sending
  *  no greeting at all is how a draft ended up as a bare one-liner. */
-export function recipientGreeting(name: unknown, company: unknown, arabic = false): string {
-  const person = prettifyName(name);
+export function recipientGreeting(
+  name: unknown,
+  company: unknown,
+  arabic = false,
+  email?: unknown,
+): string {
   const org = String(company ?? "").trim();
+  const person = prettifyName(contactName(name, org, email));
   const isBusiness = !person || (!!org && person.toLowerCase() === org.toLowerCase());
   if (arabic) {
     if (isBusiness) return org ? `السلام عليكم فريق ${org}،` : "السلام عليكم،";

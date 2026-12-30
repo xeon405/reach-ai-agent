@@ -22,6 +22,7 @@
 import { createClient } from "npm:@supabase/supabase-js";
 import { getCorsHeaders, jsonCors, corsResponse } from "../_shared/cors.ts";
 import { insertAudit } from "../_shared/audit.ts";
+import { effectivePlan } from "../_shared/effective-plan.ts";
 import { actionCaps, budgetPrompt, requestAction } from "../_shared/action-budget.ts";
 import {
   executeIntent,
@@ -438,13 +439,13 @@ Deno.serve(async (req) => {
 
       const { data: prof } = await admin
         .from("profiles")
-        .select("plan")
+        .select("plan, plan_expires_at, referral_reward_plan, referral_reward_until")
         .eq("id", userId)
         .maybeSingle();
       const gate = await requestAction(admin, {
         conversationId: convId,
         messageId: `${convId}:${nid()}`,
-        plan: prof?.plan ?? null,
+        plan: prof ? effectivePlan(prof) : null,
       });
       if (!gate.allowed) {
         const reply = budgetPrompt(gate);

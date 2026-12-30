@@ -52,7 +52,7 @@ const ANSWERS: Record<string, string> = {
   START:
     "Three steps: (1) Settings → Connect Gmail. (2) Contacts → Find Leads with AI → pick a niche and country → Find Leads → select businesses → Add to Campaign. (3) Campaigns → Review → Preview the AI-written email → Launch.",
   BOOKING_LINK:
-    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. When set, it is added once to the \"Want to take a look?\" line in each first-touch email and six-month re-touch; if blank, your website URL is used when set. Follow-ups stay link-free.",
+    "Go to Settings → Booking link and paste your Calendly (or other booking) URL. When set, it is added once to the \"Want to take a look?\" line in every email — first-touch, follow-ups and re-touch; if blank, your website URL is used when set.",
   WELCOME:
     "You're on the OutshipAi website. I'm the built-in Guide — ask me anything about finding leads, campaigns, follow-ups, Gmail setup, or your plan.",
 };

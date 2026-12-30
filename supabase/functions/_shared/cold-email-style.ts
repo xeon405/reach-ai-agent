@@ -1,18 +1,124 @@
 // ============================================================
 // COLD EMAIL STYLE — the owner's plain, honest cold-email rules in one place.
 //
-// Shared by Preview and Send so the subject rules, the free-sample proof, the
-// pricing sentence, the follow-up arcs and the plain-text opt-out cannot drift
-// apart. Pure TS, no imports, no Deno globals — runs in Deno and Node tests.
+// Shared by Preview and Send so the subject rules, the CTA line, the
+// follow-up arcs and the plain-text opt-out cannot drift apart. Pure TS, no
+// imports, no Deno globals — runs in Deno and Node tests.
 // ============================================================
 
 export const DEFAULT_OFFER =
-  "cold email written and sent from your own Gmail, with short follow-ups";
+  "cold email written and sent from your own Gmail, with automatic follow-ups";
+
+// ---- OutshipAi's own offer / brand defaults --------------------------------
+// The product sells itself to every niche. Settings is the source of truth for
+// every profile, including OutshipAi's own account: the saved offer, selling
+// points, business description, voice and signature are all used. These
+// canonical facts are only the fallback when a Settings field is blank or so
+// stale it scrubs away, so the pitch can never drift back to one-time pricing
+// or a missing reply-agent promise.
+
+export const OUTSHIPAI_WEBSITE = "https://out-ship.com";
+
+export const OUTSHIPAI_OFFER =
+  "OutshipAi writes and sends cold emails from your Gmail with automatic follow-ups; it answers replies, stops and hands off when a human is needed, and flags those as Needs Human Attention on your dashboard";
+
+export const OUTSHIPAI_OFFER_AR =
+  "تكتب OutshipAi وترسل رسائل بريد إلكتروني باردة من بريدك في Gmail مع متابعات تلقائية، وترد على الردود، وتتوقف وتترك الأمر لك عندما يحتاج الرد إلى إنسان، وتضع تلك الردود تحت Needs Human Attention على لوحة التحكم";
+
+export const OUTSHIPAI_POINTS = [
+  "Start with 100 emails free — no card needed",
+  "Monthly plans: $37, $79 or $149",
+];
+
+export const OUTSHIPAI_POINTS_AR = [
+  "ابدأ بـ 100 رسالة بريد إلكتروني مجاناً — بدون بطاقة",
+  "الخطط الشهرية: 37$ و79$ و149$",
+];
+
+function lowerField(v: unknown): string {
+  return String(v ?? "").trim().toLowerCase();
+}
+
+/** True for the OutshipAi-owned sender profiles (the product selling itself).
+ *  Other tenants never inherit OutshipAi's pitch, pricing or website. */
+export function isOutshipAiProfile(profile: Record<string, unknown> | null | undefined): boolean {
+  if (!profile) return false;
+  const fields = [profile.name, profile.company].map(lowerField);
+  if (fields.some((v) => /^outship\s*ai$/.test(v) || v.includes("outshipai") || v.includes("outship ai"))) {
+    return true;
+  }
+  if (/out-ship\.com/i.test(lowerField(profile.website_url))) return true;
+  if (lowerField(profile.gmail_email) === "outshipai@gmail.com") return true;
+  return false;
+}
+
+/** Saved Settings offer first (scrubbed of stale claims); canonical
+ *  OutshipAi fallback only when Settings has no usable offer. */
+export function profileEmailOffer(
+  profile: Record<string, unknown> | null | undefined,
+  arabic = false,
+): string {
+  const saved = scrubStaleClaims(profile?.offer);
+  if (saved && saved !== DEFAULT_OFFER) return saved;
+  if (isOutshipAiProfile(profile)) return arabic ? OUTSHIPAI_OFFER_AR : OUTSHIPAI_OFFER;
+  return coldEmailOffer(profile?.offer);
+}
+
+/** Saved Settings selling points first (scrubbed, max five); canonical
+ *  OutshipAi fallback only when Settings has no usable points. */
+export function profileEmailPoints(
+  profile: Record<string, unknown> | null | undefined,
+  arabic = false,
+): string[] {
+  const saved = coldEmailPoints(profile?.selling_points);
+  if (saved.length) return saved;
+  if (isOutshipAiProfile(profile)) {
+    return arabic ? [...OUTSHIPAI_POINTS_AR] : [...OUTSHIPAI_POINTS];
+  }
+  return [];
+}
+
+/** The sender name shown in the signature. Owned OutshipAi profiles are
+ *  brand-only, never a founder's personal name. */
+export function profileEmailSenderName(profile: Record<string, unknown> | null | undefined): string {
+  if (isOutshipAiProfile(profile)) return "OutshipAi";
+  return String(profile?.name ?? "").trim() || "OutshipAi";
+}
+
+/** Saved Settings signature is honoured (a brand-only signature block for
+ *  OutshipAi; a founder's name is never allowed on an OutshipAi-owned
+ *  profile). Falls back to the canonical brand sign-off. */
+export function profileEmailSignature(
+  profile: Record<string, unknown> | null | undefined,
+  arabic = false,
+): string {
+  if (isOutshipAiProfile(profile)) {
+    const saved = String(profile?.signature ?? "").trim();
+    const brand = /outship\s*ai/i;
+    if (saved && brand.test(saved)) {
+      const lines = saved.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const signOff = /^(?:best|kind)\s+regards\b|^(?:regards|sincerely|warmly|cheers|thanks|thank you|best)[,!]?$|^(?:مع التحية|تحياتي)/i;
+      if (lines.length <= 3 && lines.every((l) => brand.test(l) || signOff.test(l))) return saved;
+    }
+    return resolveColdEmailSignature(null, "OutshipAi", arabic);
+  }
+  return resolveColdEmailSignature(profile?.signature, profile?.name ?? "OutshipAi", arabic);
+}
+
+/** The one CTA link comes from Settings (booking link preferred, then the
+ *  website URL). OutshipAi-owned profiles fall back to the OutshipAi website
+ *  when Settings has no valid link. */
+export function profileCtaLink(profile: Record<string, unknown> | null | undefined): string {
+  const saved = selectCtaLink(profile);
+  if (saved) return saved;
+  if (isOutshipAiProfile(profile)) return OUTSHIPAI_WEBSITE;
+  return "";
+}
 
 // ---- CTA link -------------------------------------------------------------
 // The model never writes a link. The sending layer appends one deterministic
-// CTA line: a short question plus the owner's booking link (preferred) or
-// website URL. Follow-ups stay link-free.
+// CTA line — a short question plus the owner's booking link (preferred) or
+// website URL — to every email, first touch and follow-up alike.
 
 /** Validate and normalise a user-supplied booking/website URL. Accepts an
  *  ordinary public http(s) address (adding https:// when the scheme is
@@ -51,15 +157,14 @@ export function coldCtaLine(link: unknown, arabic = false): string {
 }
 
 export const COLD_SUBJECT_MIN_WORDS = 2;
-export const COLD_SUBJECT_MAX_WORDS = 4;
+export const COLD_SUBJECT_MAX_WORDS = 6;
 export const COLD_SUBJECT_MAX_CHARS = 80;
-export const COLD_OUTBOUND_SUFFIX_EN = "cold outbound";
-export const COLD_OUTBOUND_SUFFIX_AR = "تواصل بارد";
 
 export const DEFAULT_EN_SUBJECT_IDEAS = [
-  "cold email followups",
-  "outreach followup emails",
-  "reply followups",
+  "cold email follow ups",
+  "outreach follow ups",
+  "email follow ups",
+  "new client outreach",
 ];
 
 export const DEFAULT_AR_SUBJECT_IDEAS = [
@@ -80,6 +185,7 @@ const SUBJECT_BANNED_PHRASES = [
   /\btouching base\b/i,
   /\bcircling back\b/i,
   /\bchecking in\b/i,
+  /\bcold outbound\b/i,
   /\bgame[- ]?chang\w*\b/i,
   /\bpurple cow\b/i,
 ];
@@ -87,7 +193,7 @@ const SUBJECT_BANNED_PHRASES = [
 const ARABIC_SUBJECT_BANNED =
   /(?:سؤال\s+سريع|فكرة|مجان[ًاa]?|ضمان|عاجل|محدود|اشتري|رخيص|تخفيض|حصري|مذهل|أفضل|افضل)/;
 
-const ARABIC_SUBJECT_BANNED_PHRASES = [/سؤال\s+سريع/, /فكرة\s+سريعة/];
+const ARABIC_SUBJECT_BANNED_PHRASES = [/سؤال\s+سريع/, /فكرة\s+سريعة/, /تواصل\s+بارد/];
 
 function escapeRe(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -112,95 +218,8 @@ export function stripSubjectPrefix(subject: string): string {
     .trim();
 }
 
-/** Placeholder values that are not a real company name to personalise with. */
-const GENERIC_COMPANY = new Set([
-  "your company",
-  "your business",
-  "your service",
-  "your services",
-  "our company",
-  "our service",
-  "our services",
-  "the business",
-  "the company",
-  "the team",
-  "there",
-  "unknown",
-  "n/a",
-  "na",
-  "none",
-  "null",
-  "company",
-  "business",
-  "client",
-  "customer",
-  "prospect",
-  "lead",
-  "employer",
-]);
-
-/** Clean a lead company name for the deterministic subject prefix. Returns ""
- *  for blank/placeholder values, URLs, emails or control characters, so a
- *  bogus "your company cold outbound" subject can never be produced. */
-export function subjectCompanyName(company: unknown): string {
-  let s = String(company ?? "")
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
-    .replace(/[.,;:!?]+$/g, "")
-    .trim();
-  if (!s || s.length < 2) return "";
-  if (GENERIC_COMPANY.has(s.toLowerCase())) return "";
-  if (/[@<>]|https?:\/\/|www\./i.test(s)) return "";
-  if (/^(?:re|fwd|fw)\s*:/i.test(s)) return "";
-  if (!/^[\p{L}\p{M}\p{N}]/u.test(s)) return "";
-  if (!/^[\p{L}\p{M}\p{N}\s&'’.,()\-]+$/u.test(s)) return "";
-  // Keep a long legal name readable inside the 80-char subject limit.
-  if (s.length > 48) s = s.slice(0, 48).trimEnd().replace(/[.,;:!?&'’.\-()]+$/g, "").trim();
-  return /[\p{L}]{2,}/u.test(s) ? s : "";
-}
-
-function personalizedPrefix(raw: string, arabic: boolean): string | null {
-  if (arabic) {
-    const m = raw.match(new RegExp(`^(.+?)\\s+${escapeRe(COLD_OUTBOUND_SUFFIX_AR)}$`, "u"));
-    return m ? m[1].trim() : null;
-  }
-  const m = raw.match(/^(.+?)\s+cold outbound$/i);
-  return m ? m[1].trim() : null;
-}
-
-function isPersonalizedColdSubject(raw: string, arabic: boolean): boolean {
-  const prefix = personalizedPrefix(raw, arabic);
-  if (!prefix || raw.length > COLD_SUBJECT_MAX_CHARS) return false;
-  const suffix = arabic ? COLD_OUTBOUND_SUFFIX_AR : COLD_OUTBOUND_SUFFIX_EN;
-  if (!raw.endsWith(` ${suffix}`)) return false;
-  if (/(.)\1{3,}/.test(raw)) return false;
-  if (/[!?؟$%<>{}]/.test(raw)) return false;
-  // The prefix is the lead's real company name, so real names like "Best Care"
-  // or "Top Stack" stay allowed; only placeholders, URLs and punctuation spam
-  // are rejected. Hype words are banned only in model-written niche subjects.
-  if (GENERIC_COMPANY.has(prefix.toLowerCase())) return false;
-  if (/[@<>]|https?:\/\/|www\./i.test(prefix)) return false;
-  if (/^(?:re|fwd|fw)\s*:/i.test(prefix)) return false;
-  if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s&'’.,()\-]*$/u.test(prefix)) return false;
-  if (!/[\p{L}\p{M}]{2,}/u.test(prefix)) return false;
-  return true;
-}
-
-/** Deterministic personalised first-touch subject: "<Company> cold outbound"
- *  (Arabic: "<Company> تواصل بارد"). Returns "" when the company is blank or a
- *  placeholder, so callers fall back to a valid niche subject. */
-export function personalizedColdSubject(company: unknown, arabic = false): string {
-  const clean = subjectCompanyName(company);
-  if (!clean) return "";
-  const subject = arabic ? `${clean} ${COLD_OUTBOUND_SUFFIX_AR}` : `${clean} ${COLD_OUTBOUND_SUFFIX_EN}`;
-  return isColdSubject(subject, arabic) && isPersonalizedColdSubject(subject, arabic) ? subject : "";
-}
-
-/** First-touch subject shared by Preview, Send, fallback and re-touch: the
- *  personalised "<Company> cold outbound" when the lead has a real company
- *  name, otherwise a valid curated niche subject. */
+/** First-touch subject shared by Preview, Send, fallback and re-touch: keep a
+ *  valid natural model-written subject, otherwise pick a plain niche subject. */
 export function firstTouchSubject(
   company: unknown,
   opts: {
@@ -221,11 +240,10 @@ export function firstTouchSubject(
   });
 }
 
-/** Resolve the subject every first-touch path sends. A real company name
- *  always wins with the deterministic "<Company> cold outbound" (Arabic:
- *  "<Company> تواصل بارد"); otherwise keep a valid model-written niche subject
- *  or pick a curated one. A model-invented "<Company> cold outbound" is never
- *  accepted when the lead has no real company name. */
+/** Resolve the subject every first-touch path sends. A valid natural
+ *  model-written subject wins; if it is missing or breaks a rule, pick a clean
+ *  curated niche subject. A thread prefix ("Re:") is never emitted on a first
+ *  touch. */
 export function resolveFirstTouchSubject(args: {
   company?: unknown;
   aiSubject?: unknown;
@@ -238,20 +256,12 @@ export function resolveFirstTouchSubject(args: {
   const arabic = Boolean(args.arabic);
   const companyText = String(args.company ?? "").trim();
   const avoid = [companyText, ...(args.avoid ?? [])].filter(Boolean);
-  const personalized = personalizedColdSubject(companyText, arabic);
-  if (personalized) return personalized;
   const raw = stripSubjectPrefix(String(args.aiSubject ?? ""))
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  const candidate = arabic ? raw : raw.toLowerCase();
-  if (
-    candidate &&
-    isColdSubject(candidate, arabic) &&
-    !personalizedPrefix(candidate, arabic) &&
-    !mentionsAvoidName(candidate, avoid)
-  ) {
-    return candidate;
+  if (raw && isColdSubject(raw, arabic) && !mentionsAvoidName(raw, avoid)) {
+    return raw;
   }
   return normalizeColdSubject("", {
     arabic,
@@ -261,35 +271,34 @@ export function resolveFirstTouchSubject(args: {
   });
 }
 
-/** True when `subject` is a valid first-touch subject under the owner's rules:
- *  either the deterministic personalised "<Company> cold outbound" (Arabic
- *  "<Company> تواصل بارد"), or the legacy 2-4 plain lowercase niche words.
- *  Hype/free/AI/quick-question wording is banned in both forms. */
+/** True when `subject` is a valid natural first-touch subject:
+ *  2-6 plain words, no thread prefix, no hype/free/AI/quick-question wording,
+ *  no shouting and no punctuation spam. Arabic subjects use the same rules in
+ *  Arabic script. */
 export function isColdSubject(subject: unknown, arabic = false): boolean {
-  const raw = stripSubjectPrefix(String(subject ?? ""))
+  const raw = String(subject ?? "")
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
   if (!raw) return false;
   if (raw.length > COLD_SUBJECT_MAX_CHARS) return false;
+  if (/^(?:re|fwd|fw)\s*:/i.test(raw)) return false;
   if (/(.)\1{3,}/.test(raw)) return false;
-  if (isPersonalizedColdSubject(raw, arabic)) return true;
+  if (/[!?؟$%<>{}]/.test(raw)) return false;
   if (arabic) {
     if (!/[\u0600-\u06FF]/.test(raw)) return false;
     if (ARABIC_SUBJECT_BANNED.test(raw)) return false;
     if (ARABIC_SUBJECT_BANNED_PHRASES.some((r) => r.test(raw))) return false;
-    if (/[!?؟!$%<>{}]/.test(raw)) return false;
     if (!/^[\u0600-\u06FF\p{L}\p{M}\p{N}\s'’-]+$/u.test(raw)) return false;
     const n = wordCount(raw);
     return n >= COLD_SUBJECT_MIN_WORDS && n <= COLD_SUBJECT_MAX_WORDS;
   }
-  if (/[A-Z]/.test(raw)) return false;
-  const lower = raw.toLowerCase();
-  if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s'’-]*$/u.test(lower)) return false;
-  if (/[!?$%]/.test(lower)) return false;
-  if (SUBJECT_BANNED.test(lower)) return false;
-  if (SUBJECT_BANNED_PHRASES.some((r) => r.test(lower))) return false;
-  const n = wordCount(lower);
+  if (!/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s'’-]*$/u.test(raw)) return false;
+  // Real words in normal case only; never SHOUT.
+  if (/\b[A-Z]{4,}\b/.test(raw)) return false;
+  if (SUBJECT_BANNED.test(raw)) return false;
+  if (SUBJECT_BANNED_PHRASES.some((r) => r.test(raw))) return false;
+  const n = wordCount(raw);
   return n >= COLD_SUBJECT_MIN_WORDS && n <= COLD_SUBJECT_MAX_WORDS;
 }
 
@@ -317,8 +326,8 @@ function mentionsAvoidName(candidate: string, avoid: string[] = []): boolean {
   return false;
 }
 
-/** Return a clean subject or the best valid fallback from the niche ideas.
- *  Latin subjects are lowercased. Arabic subjects stay Arabic. */
+/** Return a clean natural subject (keeping its normal case) or the best valid
+ *  fallback from the niche ideas. Arabic subjects stay Arabic. */
 export function normalizeColdSubject(
   subject: unknown,
   opts: { arabic?: boolean; nicheIdeas?: string[]; seed?: string; avoid?: string[] } = {},
@@ -328,23 +337,8 @@ export function normalizeColdSubject(
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
-  // Canonicalise the personalised suffix before validation. The company name
-  // keeps its real casing (it is a proper name); the suffix is lowercase Latin
-  // or exact Arabic.
-  const pEn = !arabic ? raw.match(/^(.+?)\s+cold\s+outbound$/i) : null;
-  const pAr = arabic ? raw.match(/^(.+?)\s+تواصل\s+بارد$/) : null;
-  if (pEn || pAr) {
-    const prefix = (pEn ? pEn[1] : pAr![1]).trim();
-    const candidate = arabic
-      ? `${prefix} ${COLD_OUTBOUND_SUFFIX_AR}`
-      : `${prefix} ${COLD_OUTBOUND_SUFFIX_EN}`;
-    if (isColdSubject(candidate, arabic)) return candidate;
-  }
-  // Legacy niche subjects are lowercased before validation; a casing slip
-  // like "Staffing Desk Followups" is not a reason to discard a fine subject.
-  const candidate = arabic ? raw : raw.toLowerCase();
-  if (isColdSubject(candidate, arabic) && !mentionsAvoidName(candidate, opts.avoid)) {
-    return candidate;
+  if (raw && isColdSubject(raw, arabic) && !mentionsAvoidName(raw, opts.avoid)) {
+    return raw;
   }
   const ideas = (opts.nicheIdeas ?? [])
     .map((s) => String(s ?? "").replace(/\s+/g, " ").trim())
@@ -352,16 +346,8 @@ export function normalizeColdSubject(
   const pool = ideas.length
     ? ideas
     : (arabic ? DEFAULT_AR_SUBJECT_IDEAS : DEFAULT_EN_SUBJECT_IDEAS);
-  const pick = pool[hashString(String(opts.seed ?? raw ?? "subject")) % pool.length];
-  return arabic ? pick : pick.toLowerCase();
+  return pool[hashString(String(opts.seed ?? raw ?? "subject")) % pool.length];
 }
-
-/** Plain-text proof/pricing disclosure, also used by the deterministic
- *  fallback so Preview, Send and the fallback say the same thing. */
-export const FREE_SAMPLE_EN =
-  "a free sample sequence written for your desk — first email plus two follow-ups";
-export const FREE_SAMPLE_AR =
-  "نموذجاً مجانياً جاهزاً لمكتبك — الرسالة الأولى ومتابعتان";
 
 export const OPT_OUT_EN = 'Reply "no" if you\'d rather not hear from me.';
 export const OPT_OUT_AR = 'رد بكلمة "لا" إذا كنت تفضل ألا أتواصل معك.';
@@ -443,17 +429,14 @@ export function coldEmailOffer(raw: unknown): string {
  *  number (first email is 1, so follow-ups start at 2). */
 export function shortFollowUpArc(step: number, totalSteps: number): string {
   if (step >= totalSteps) {
-    return "ARC — FINAL NOTE: This is the last email in the thread. One or two short sentences. Say you will leave it here, leave the door open with the free sample (reply \"sample\"), and do not pitch again or sound disappointed.";
+    return "ARC — FINAL NOTE: This is the last email in the thread. One or two short sentences. Say you will leave it here and leave the door open (they can reply if it is useful); do not pitch again or sound disappointed.";
   }
   if (step <= 2) {
-    return "ARC — FIRST FOLLOW-UP: One or two short sentences. A gentle nudge on the note you sent. Restate the free sample offer in one plain line (reply \"sample\" and I'll send the free sample sequence for their desk). No pressure, no new feature list.";
+    return "ARC — FIRST FOLLOW-UP: One or two short sentences. A gentle nudge on the note you sent. Briefly restate what we do and, if the owner's points mention a free start or pricing, repeat that one plain line with the same facts. No pressure and no new feature list. The sending layer adds the CTA link.";
   }
-  return "ARC — MIDDLE FOLLOW-UP: One or two short sentences. A brief, low-pressure reminder. Offer the free sample once more in one plain line. Do not repeat the first email, do not apologise, do not add links.";
+  return "ARC — MIDDLE FOLLOW-UP: One or two short sentences. A brief, low-pressure reminder that stays useful rather than nagging. Do not repeat the first email, do not apologise and do not add links. The sending layer adds the CTA link.";
 }
 
-/** Everything after the written body: optional signature, a plain AI
- *  disclosure, optional postal address, and the plain-text opt-out LAST.
- *  No HTML link and no unsubscribe URL in the visible email. */
 /** Signature block used by Preview and Send: the profile's own signature when
  *  set (it may already include "Best regards"), otherwise a plain sign-off
  *  with the sender's display name. Never invents a person's name. */
@@ -567,9 +550,11 @@ export function finalizeColdEmailBody(args: {
   signature?: string;
   arabic?: boolean;
   senderAddress?: string;
+  /** Kept for caller compatibility. Follow-ups carry the same CTA line and
+   *  footer as the first touch; there is no separate hidden-link variant. */
   followUp?: boolean;
-  /** Owner's booking link or website URL; appended once as the CTA on
-   *  first-touch emails and re-touches. Ignored on follow-ups (link-free). */
+  /** Owner's booking link or website URL; appended once as the CTA on every
+   *  email — first touch, follow-up and re-touch. */
   ctaLink?: string;
 }): string {
   const arabic = Boolean(args.arabic);
@@ -586,11 +571,9 @@ export function finalizeColdEmailBody(args: {
     .trim();
   body = dropUrlLines(body);
   body = stripTrailingSignOff(body);
-  if (!args.followUp) {
-    body = stripTrailingQuestion(body);
-    const cta = coldCtaLine(args.ctaLink, arabic);
-    if (cta) body = body ? `${body}\n\n${cta}` : cta;
-  }
+  body = stripTrailingQuestion(body);
+  const cta = coldCtaLine(args.ctaLink, arabic);
+  if (cta) body = body ? `${body}\n\n${cta}` : cta;
   const signature = String(args.signature ?? "").trim();
   const address = String(args.senderAddress ?? "").trim();
   const parts = body ? [body] : [];
@@ -598,39 +581,24 @@ export function finalizeColdEmailBody(args: {
   const footerLines = [disclosure];
   if (address) footerLines.push(address);
   footerLines.push(optOut);
-  const footer = (args.followUp ? "--\n" : "") + footerLines.join("\n");
-  return `${parts.join("\n\n")}\n\n${footer}`.trim();
+  return `${parts.join("\n\n")}\n\n${footerLines.join("\n")}`.trim();
 }
 
-/** Human voice examples for the writer. Structure only, never copy. The
- *  subject is set by the sending layer to "<Lead company> cold outbound"; the
- *  CTA line with the owner's link is appended by the sending layer too, so the
- *  body stops after the pricing sentence. Square brackets are slots for LEAD
- *  FACTS; never invent a value. The greeting is replaced automatically with
- *  the real one, so keep it on its own line.
- */
-export const COLD_EMAIL_EXAMPLES = `REFERENCE VOICE EXAMPLES — match the plain, specific tone and exact structure. Write your own words; never copy these. Square brackets are slots for LEAD FACTS; never invent a value. The greeting is replaced automatically with the real one, so keep it on its own line. The subject is set by the sending layer to "<Lead company> cold outbound"; the CTA line with the owner's link is appended by the sending layer too, so the body stops after the pricing sentence.
+/** Human voice examples for the writer. Structure only, never copy. Square
+ *  brackets are slots for LEAD FACTS or the owner's points; never invent a
+ *  value. The greeting is replaced automatically with the real one, so keep it
+ *  on its own line. The sending layer validates the subject and appends the
+ *  CTA line with the owner's link, signature, disclosure and opt-out. */
+export const COLD_EMAIL_EXAMPLES = `REFERENCE VOICE EXAMPLES — match the plain, specific tone and exact structure. Write your own words; never copy these. Square brackets are slots for LEAD FACTS or the owner's points; never invent a value. The greeting is replaced automatically with the real one, so keep it on its own line. The sending layer appends the CTA line (with the owner's link), signature, disclosure and opt-out, so the body stops after the free-start/pricing sentence.
 --- Example A
-Subject: [Lead company] cold outbound
+Subject: outreach follow ups for recruiters
 Body: "Hi [first name],
-[The specific niche pain in one sentence, e.g. Recruiters spend more time chasing clinics than placing nurses.]
-
-We write and send the cold email from your own Gmail and handle the follow-ups. Reply "sample" and I'll send a free sample sequence written for your desk — first email plus two follow-ups — so you can judge the writing before paying anything.
-
-If it's useful, I'll send the flat monthly price; no long contract, and no hard feelings either way."
+[The specific niche pain in one plain sentence, e.g. Recruiters spend more time chasing new clients than filling open roles.]
+[One or two plain sentences on what the sender does — the offer, plus at most two of the owner's points, in your own words.]
+[If the owner's points mention a free start, free emails or prices, one plain sentence with those exact facts and numbers; otherwise omit this sentence.]"
 --- Example B
-Subject: [Lead company] cold outbound
+Subject: cold email for agency owners
 Body: "Hi [first name],
 [Agency owners end up doing new business at night because the day belongs to clients.]
-
-We write and send the cold email from your own Gmail and handle the follow-ups. Reply "sample" and I'll send a free sample sequence written for your desk — first email plus two follow-ups — so you can judge the writing before paying anything.
-
-If it's useful, I'll send the flat monthly price; no long contract, and no hard feelings either way."
---- Example C
-Subject: [Lead company] cold outbound
-Body: "Hi [first name],
-[Clinic front desks lose patient inquiries in the gap between the first message and the appointment.]
-
-We write and send the cold email from your own Gmail and handle the follow-ups. Reply "sample" and I'll send a free sample sequence written for your desk — first email plus two follow-ups — so you can judge the writing before paying anything.
-
-If it's useful, I'll send the flat monthly price; no long contract, and no hard feelings either way."`;
+[One or two plain sentences on what the sender does — the offer, plus at most two of the owner's points, in your own words.]
+[If the owner's points mention a free start, free emails or prices, one plain sentence with those exact facts and numbers; otherwise omit this sentence.]"`;

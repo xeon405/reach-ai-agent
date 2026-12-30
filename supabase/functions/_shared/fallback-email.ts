@@ -4,9 +4,8 @@
 // that survived enforcement as a fragment.
 //
 // It follows the same plain, honest structure as the writer prompt:
-// personalised subject "<Company> cold outbound" (or a niche subject when the
-// company is missing), greeting, one niche pain sentence, what we do plus the
-// finished free sample, flat monthly price on reply with no number, then stop.
+// greeting (first name when derivable, else company team), one niche pain
+// sentence, what we do from the offer and the owner's points. Then stop.
 // finalizeColdEmailBody appends the CTA line with the owner's booking/website
 // link, then the signature/disclosure/opt-out — exactly as for an AI email.
 //
@@ -17,16 +16,15 @@ import { sanitizeForPrompt } from "./groq.ts";
 import { recipientGreeting } from "./fact-writer.ts";
 import { type NicheGuidance } from "./niche.ts";
 import {
-  FREE_SAMPLE_AR,
-  FREE_SAMPLE_EN,
   coldEmailOffer,
+  coldEmailPoints,
   firstTouchSubject,
   resolveFirstTouchSubject,
 } from "./cold-email-style.ts";
 
-/** Deterministic first-touch subject: personalised "<Company> cold outbound"
- *  when the lead company is real, otherwise a plain niche subject. Never
- *  hypes, never includes "free"/"AI"/"quick question". */
+/** Deterministic first-touch subject: a clean curated niche subject. Never
+ *  hypes, never includes "free"/"AI"/"quick question", never forces a
+ *  "<Company> cold outbound" suffix. */
 export function pickFallbackSubject(
   offer: string,
   company: string,
@@ -41,8 +39,7 @@ export function pickFallbackSubject(
   });
 }
 
-/** Arabic-curated fallback subject — Arabic personalised when the company is
- *  known, otherwise 2-4 plain Arabic words. */
+/** Arabic-curated fallback subject — 2-6 plain Arabic words. */
 export function arabicFallbackSubject(company: string, nicheIdeas: string[] = []): string {
   return firstTouchSubject(company, {
     arabic: true,
@@ -51,10 +48,9 @@ export function arabicFallbackSubject(company: string, nicheIdeas: string[] = []
   });
 }
 
-/** Makes any subject fit the owner's rules: a real lead company always gets
- *  the deterministic "<Company> cold outbound" (Arabic: "<Company> تواصل
- *  بارد"); without a company, a valid 2-4 word niche subject is kept or a
- *  curated one is picked. Hype/free/AI/quick-question wording never survives. */
+/** Makes any subject fit the owner's rules: a valid natural subject is kept;
+ *  otherwise a clean niche subject is picked. Hype/free/AI/quick-question
+ *  wording never survives, and no "Re:" prefix ships on a first touch. */
 export function sanitizeSubject(
   subject: string,
   offer = "our services",
@@ -122,13 +118,20 @@ export function fallbackEmail(args: {
   senderName: string;
   lead: Record<string, unknown>;
   offer: string;
+  /** Owner's selling points; used for the free-start/pricing facts when set. */
+  points?: string[];
   arabic?: boolean;
   /** When known, opens with one honest pain angle for the lead's niche. */
   niche?: NicheGuidance | null;
 }): { subject: string; body: string; openerKey: null } {
   const rawCompany = String(args.lead.company ?? "").trim();
-  const greeting = recipientGreeting(args.lead.name, args.lead.company, Boolean(args.arabic));
-  const offer = sanitizeForPrompt(coldEmailOffer(args.offer), 220).replace(/[.\s]+$/, "");
+  const greeting = recipientGreeting(
+    args.lead.name,
+    args.lead.company,
+    Boolean(args.arabic),
+    args.lead.email,
+  );
+  const offer = sanitizeForPrompt(coldEmailOffer(args.offer), 320).replace(/[.\s]+$/, "");
   const ideas = args.niche?.subjectIdeas ?? [];
   const subject = firstTouchSubject(rawCompany, {
     arabic: Boolean(args.arabic),
@@ -142,22 +145,26 @@ export function fallbackEmail(args: {
     : sanitizeForPrompt(args.niche?.pains?.[0] ?? "", 240) ||
       "Most owners stay buried in client work and never get to steady outreach.";
   const arabicOffer = /[\u0600-\u06FF]/.test(offer) ? offer : ARABIC_DEFAULT_OFFER;
+  const cleanedPoints = coldEmailPoints((args.points ?? []).join("\n"));
+  const usablePoints = (args.arabic
+    ? cleanedPoints.filter((p) => /[\u0600-\u06FF]/.test(p))
+    : cleanedPoints).slice(0, 4);
+  const pointSentences = usablePoints
+    .map((p) => /[.!?]$/.test(p) ? p : `${p}.`)
+    .join(" ");
+  const pointBlock = pointSentences ? `\n\n${pointSentences}` : "";
 
   const body = args.arabic
     ? `${greeting}
 
 ${pain}
 
-ما نقوم به: ${arabicOffer}. رد بكلمة "عينة" وسأرسل لك ${FREE_SAMPLE_AR} — لترى جودة الكتابة قبل الدفع.
-
-إن كان ذلك مفيداً، سأرسل لك السعر الشهري الثابت للقيام بذلك كل أسبوع؛ بلا عقد طويل وبلا أي إحراج.`
+ما نقوم به: ${arabicOffer}.${pointBlock}`
     : `${greeting}
 
 ${pain}
 
-What we do: ${offer}. Reply "sample" and I'll send ${FREE_SAMPLE_EN} — so you can judge the writing before paying anything.
-
-If it's useful, I'll send the flat monthly price to handle it every week; no long contract, and no hard feelings either way.`;
+What we do: ${offer}.${pointBlock}`;
 
   return { subject, body, openerKey: null };
 }

@@ -7,10 +7,10 @@ export type Template = {
 
 /**
  * Plain cold-email starting points. Every body follows the same honest shape:
- * the prospect's problem first, what we do plus a finished free sample, then
- * the flat monthly price only if they reply. No links, no invented results,
- * no numbers we cannot deliver, and no visible unsubscribe URL — the sending
- * layer adds the signature, disclosure, postal address and reply opt-out.
+ * the prospect's problem first, what OutshipAi does (writes and sends from
+ * their Gmail, follows up, answers replies and flags anything that needs a
+ * human), then the free start and monthly pricing. One link CTA, brand-only
+ * sign-off, AI disclosure and reply opt-out included; no invented results.
  */
 function bodyFor(pain: string): string {
   return [
@@ -18,12 +18,17 @@ function bodyFor(pain: string): string {
     "",
     pain,
     "",
-    'We write and send the cold email from your own Gmail and handle the follow-ups. Reply "sample" and I\'ll send a free sample sequence written for {{company}} — first email plus two follow-ups — so you can judge the writing before paying anything.',
+    "OutshipAi writes personal cold emails, sends them from your own Gmail with automatic follow-ups, and answers replies from your Gmail — anything that needs a human is flagged as Needs Human Attention on your dashboard.",
     "",
-    "If useful, I'll send the flat monthly price. No hard feelings either way.",
+    "Start with 100 emails free — no card needed. Monthly plans are $37, $79 or $149.",
+    "",
+    "Want to take a look? https://out-ship.com",
     "",
     "Best regards,",
-    "{{sender_name}}",
+    "OutshipAi",
+    "",
+    "PS: I use OutshipAi to help write and follow up on these emails.",
+    'Reply "no" if you\'d rather not hear from me.',
   ].join("\n");
 }
 
@@ -55,7 +60,7 @@ export const TEMPLATES: Template[] = [
   {
     niche: "Recruiting / Staffing",
     name: "Client pipeline for agencies",
-    subject: "staffing desk pipeline",
+    subject: "staffing client pipeline",
     body: bodyFor("Recruiters fill other companies' roles all week, then have no time left to fill their own client pipeline."),
   },
   {
