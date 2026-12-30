@@ -161,10 +161,10 @@ function AboutPage() {
             per-contact, per-lead or per-email charges, no "credits" that quietly expire, and no
             setup fee. Self-serve plans are{" "}
             <Link to="/" hash="pricing" className="text-primary underline underline-offset-4">
-              $37, $79 or $149 one-time
+              $37, $79 or $149 per month
             </Link>{" "}
-            depending on volume. There is no auto-renewal and nothing to cancel; your plan stays
-            active until you change it or a refund is processed. If something goes wrong, the{" "}
+            depending on volume. Paid plans are monthly subscriptions you can cancel anytime from
+            Billing; your plan stays active until the end of the paid month. If something goes wrong, the{" "}
             <Link to="/refunds" className="text-primary underline underline-offset-4">
               refund policy
             </Link>{" "}

@@ -75,10 +75,12 @@ function RefundsPage() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-card">
-          <h2 className="text-xl font-semibold">Nothing to cancel</h2>
+          <h2 className="text-xl font-semibold">Cancel anytime</h2>
           <p className="mt-2.5 text-base leading-relaxed text-muted-foreground">
-            Your plan is a <strong>one-time payment</strong> — we never auto-charge you, so there is
-            nothing to cancel. Your plan stays active until you change it or a refund is processed.
+            Every paid plan is a <strong>monthly subscription billed in USD</strong>. You can cancel
+            anytime from Billing — future renewals stop, and your plan stays active until the end of
+            the paid month. A processed refund sets your account back to the free plan and is issued
+            to your original payment method.
           </p>
         </div>
 

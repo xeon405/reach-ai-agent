@@ -152,7 +152,7 @@ const faqs = [
   },
   {
     q: "How much does it cost?",
-    a: "Free gives you 100 emails in total — no card, no expiry, up to 15 a day. Paid plans are $37, $79, or $149 one-time depending on volume. One account connects one Gmail address. There is no auto-renewal and nothing to cancel; your plan stays active until you change it or a refund is processed.",
+    a: "Free gives you 100 emails in total — no card, no expiry, up to 15 a day. Paid plans are monthly subscriptions: $37, $79, or $149 per month depending on volume. One account connects one Gmail address. Cancel anytime from Billing — future renewals stop and your plan stays active until the end of the paid month.",
   },
   {
     q: "Why is the free plan 100 emails instead of unlimited?",
@@ -628,7 +628,7 @@ function Landing() {
             {t("pricing_ramp")}
           </p>
           <p className="mx-auto mt-2.5 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground">
-            Create your free account first. Paid plans are one-time charges, available in Billing whenever you need more volume.
+            Create your free account first. Paid plans are monthly subscriptions — $37, $79 or $149 per month — available in Billing whenever you need more volume. Cancel anytime.
           </p>
           <p className="mx-auto mt-5 max-w-2xl text-center text-sm leading-relaxed text-muted-foreground sm:text-base">
             {t("free_pre")}<strong className="text-foreground">{t("free_num")}</strong>{t("free_post")}

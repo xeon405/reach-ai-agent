@@ -75,35 +75,38 @@ export function routeSupportTopic(text: string): string {
 }
 
 /**
- * Every billing answer must carry two facts: the price is one-time, and
- * checkout is open. The model usually includes them but has dropped one on
- * live pricing questions. This appends only the missing fact — it never
- * rewrites the model's prose, and nothing is cached.
+ * Every billing answer must carry two facts: paid plans are monthly
+ * subscriptions that can be canceled anytime, and checkout is open. The model
+ * usually includes them but has dropped one on live pricing questions. This
+ * appends only the missing fact — it never rewrites the model's prose, and
+ * nothing is cached.
  *
- * This used to require the opposite ("checkout is closed") because checkout
- * genuinely was closed while payments were being verified. It has been open
- * since PayPal went live, so the guard now enforces the truth: a prospective
- * buyer being told they cannot pay is the most expensive sentence on the site.
+ * This used to require the opposite ("payment is one-time") while checkout
+ * was one-time, then enforced "checkout is closed" during verification. Now
+ * billing is a monthly PayPal subscription and checkout has been open since
+ * PayPal went live, so the guard enforces the truth: a prospective buyer being
+ * told they cannot pay — or that plans auto-renew forever with no way to
+ * cancel — is the most expensive mistake on the site.
  */
 export function ensureBillingFacts(reply: string, topics: readonly string[], arabic: boolean): string {
   if (!topics.includes("BILLING")) return reply;
-  const hasOneTime = arabic
-    ? /مرة\s+واحدة|دفعة\s+واحدة/.test(reply)
-    : /one[\s\u2010-\u2015-]*time|no auto[\s-]?renew|never auto[\s-]?renew/i.test(reply);
+  const hasMonthly = arabic
+    ? /شهري|شهرية|اشتراك شهري|كل شهر|إلغاء/.test(reply)
+    : /monthly|per month|\/month|subscription|recurring/i.test(reply);
   const hasOpen = (arabic
     ? /مفتوح|متاح|يمكنك الدفع|اشتر/
     : /checkout is (open|live)|you can (pay|buy|upgrade) (now|from)|buy buttons? (are|is) (visible|shown)|pay \$?\d|card or paypal/i
   ).test(reply);
   const missing: string[] = [];
-  if (!hasOneTime) {
+  if (!hasMonthly) {
     missing.push(arabic
-      ? "الدفع يتم مرة واحدة ولا يتجدد تلقائياً."
-      : "Payment is one-time and never auto-renews.");
+      ? "الخطط المدفوعة اشتراكات شهرية بالدولار — يمكنك الإلغاء في أي وقت من صفحة الفواتير."
+      : "Paid plans are monthly subscriptions in USD — cancel anytime from Billing.");
   }
   if (!hasOpen) {
     missing.push(arabic
-      ? "يمكنك الدفع الآن من صفحة الاشتراك — بالبطاقة أو PayPal، وبدون حساب PayPal."
-      : "You can pay now from Billing — card or PayPal, no PayPal account needed.");
+      ? "يمكنك الاشتراك الآن من صفحة الفواتير — بالبطاقة أو PayPal، وبدون حساب PayPal."
+      : "You can subscribe now from Billing — card or PayPal, no PayPal account needed.");
   }
   if (missing.length === 0) return reply;
   return `${reply.replace(/\s+$/, "")}\n\n${missing.join(" ")}`;
@@ -128,7 +131,7 @@ Do NOT answer this as a sending/deliverability question. Do NOT give a Gmail set
     CAMPAIGNS: "## TOPIC: CAMPAIGNS — The user asked about campaigns. Answer DIRECTLY from the manual: New Campaign → name → Create → Review → Preview the AI-written email → Launch; toggle active/pause; follow-ups per campaign.",
     REPLIES: "## TOPIC: REPLY HANDLING — The user asked about replies. Answer DIRECTLY from the manual: hourly scan, AI classification, AI draft for warm replies in Emails Sent, owner alerts for complex ones, follow-ups auto-cancel on reply.",
     FOLLOWUPS: "## TOPIC: FOLLOW-UPS — The user asked about follow-ups. Answer DIRECTLY: three follow-ups by default on day 3, day 7 and day 14, then a slow 6-month re-touch loop, auto-cancel when the lead replies or opts out, toggle off per campaign.",
-    BILLING: "## TOPIC: BILLING / PLANS — The user asked about pricing or plans. Answer DIRECTLY with the real plan numbers from the manual and their actual ACCOUNT CONTEXT (plan + daily usage) when available. Every pricing answer MUST state both facts: (1) the price is a one-time USD payment, never auto-renewed; (2) checkout is OPEN — Billing → pick a plan → \"Pay $X — card or PayPal\", and a card works without a PayPal account. Never say checkout is closed, paused or hidden, and never tell the user to email you to buy — that is the old state and it is false now. Never invent a subscription, a billing period, or auto-renewal. If they ask which plan fits, answer from the real limits (emails/day, leads, campaigns).",
+    BILLING: "## TOPIC: BILLING / PLANS — The user asked about pricing or plans. Answer DIRECTLY with the real plan numbers from the manual and their actual ACCOUNT CONTEXT (plan + daily usage) when available. Every pricing answer MUST state both facts: (1) paid plans are monthly USD subscriptions billed through PayPal — Starter $37/month, Growth $79/month, Agency $149/month — that renew monthly until canceled; cancel anytime from Billing and access continues until the end of the paid month; (2) checkout is OPEN — Billing → pick a plan → \"Subscribe — $X/month\", and a card works without a PayPal account. Never say checkout is closed, paused or hidden, never tell the user to email you to buy, and never describe plans as one-time charges or say there is no subscription — those are old states and they are false now. If they ask which plan fits, answer from the real limits (emails/day, leads, campaigns).",
     EMAILS: "## TOPIC: SENDING & EMAILS — The user asked about sending emails or deliverability. Answer DIRECTLY with the real steps and safety guidance from the manual (Gmail connected, campaign active, daily limits, spam fixes).",
     GETTING_STARTED: "## TOPIC: GETTING STARTED — The user is new or lost. Give the concrete 3-step path: connect Gmail → find & save leads → New Campaign → Review → Preview → Launch.",
     DATA_PRIVACY: "## TOPIC: DATA & PRIVACY — The user asked about data, privacy, or account deletion. Answer DIRECTLY from the manual (encrypted at rest, AES-256 tokens, Settings → Danger zone → Delete).",

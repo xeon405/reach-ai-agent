@@ -1569,8 +1569,10 @@ export type Database = {
           notify_replies: boolean
           offer: string | null
           onboarded: boolean
+          paypal_subscription_id: string | null
           phone: string | null
           plan: string
+          plan_expires_at: string | null
           selling_points: string | null
           problem_solved: string | null
           referral_code: string | null
@@ -1616,8 +1618,10 @@ export type Database = {
           notify_replies?: boolean
           offer?: string | null
           onboarded?: boolean
+          paypal_subscription_id?: string | null
           phone?: string | null
           plan?: string
+          plan_expires_at?: string | null
           selling_points?: string | null
           problem_solved?: string | null
           referral_code?: string | null
@@ -1663,8 +1667,10 @@ export type Database = {
           notify_replies?: boolean
           offer?: string | null
           onboarded?: boolean
+          paypal_subscription_id?: string | null
           phone?: string | null
           plan?: string
+          plan_expires_at?: string | null
           selling_points?: string | null
           problem_solved?: string | null
           referral_code?: string | null

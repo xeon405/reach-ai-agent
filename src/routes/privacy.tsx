@@ -53,7 +53,7 @@ function Privacy() {
               <li><strong>Supabase</strong> — database, authentication, and serverless functions.</li>
               <li><strong>Google</strong> — Gmail API for sending emails from your account and reading replies.</li>
               <li><strong>Groq</strong> — AI model provider used to draft emails, generate subject lines, and classify or draft replies. The relevant email and reply text is sent to Groq for that purpose.</li>
-              <li><strong>PayPal</strong> — payment processor for one-time plan payments. We never see or store your full card details.</li>
+              <li><strong>PayPal</strong> — payment processor for monthly plan subscriptions and billing. We never see or store your full card details.</li>
             </ul>
             <p className="mt-2">
               Use of Gmail API data is limited to the practices described here and complies with

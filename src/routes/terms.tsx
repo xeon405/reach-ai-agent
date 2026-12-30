@@ -84,11 +84,13 @@ function Terms() {
           <section>
             <h2 className="text-xl font-semibold">6. Payments &amp; billing</h2>
             <p className="mt-2">
-              Paid plans are one-time payments. You are never auto-charged and there is no
-              auto-renewal. Your plan stays active until you change it or a refund is processed.
-              Payments are processed by PayPal. You can pay by card or with a PayPal account; a
-              PayPal account is not required to pay by card, though PayPal may ask for a sign-in
-              based on its own risk checks. We never see or store your full card details.
+              Paid plans are monthly subscriptions billed in USD: Starter $37/month, Growth
+              $79/month, Agency $149/month. Your subscription renews each month until you cancel.
+              You can cancel anytime from Billing; cancellation stops future charges and your plan
+              stays active until the end of the paid month. Payments are processed by PayPal. You can
+              pay by card or with a PayPal account; a PayPal account is not required to pay by card,
+              though PayPal may ask for a sign-in based on its own risk checks. We never see or store
+              your full card details.
             </p>
           </section>
 
@@ -115,7 +117,7 @@ function Terms() {
 
           <section>
             <h2 className="text-xl font-semibold">10. Honest Pricing &amp; Exact Limits</h2>
-            <p className="mt-2">The price displayed for each plan is the complete one-time price — there are no hidden fees, no overage charges, and no automatic renewal. Each plan states its exact daily email caps; the free plan also has a 100-email lifetime cap. The sending agent hard-stops at those limits. We do not use artificial scarcity, fake discounts, or invented urgency in any of our marketing.</p>
+            <p className="mt-2">The price displayed for each plan is the complete monthly price — there are no hidden fees and no overage charges. Each plan states its exact daily email caps; the free plan also has a 100-email lifetime cap. The sending agent hard-stops at those limits. You can cancel your subscription anytime from Billing. We do not use artificial scarcity, fake discounts, or invented urgency in any of our marketing.</p>
           </section>
 
           <section>

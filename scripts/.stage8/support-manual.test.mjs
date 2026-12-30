@@ -119,6 +119,8 @@ for (const fact of [
   "gradual send ramp with automatic brakes",
   "outshipai@gmail.com",
   "Paid checkout is OPEN",
+  "monthly USD subscription",
+  "Cancel subscription",
   "Want to take a look?",
   "natural 2-6 word subject",
   "first-touch, follow-ups and six-month re-touch",
@@ -136,24 +138,24 @@ for (const q of [
   check(!!a && a.reply.length < 600, `fast answer is short: ${q}`, a ? String(a.reply.length) : "null");
 }
 
-// ---- a pricing answer can never omit one-time or open checkout ------------
+// ---- a pricing answer can never omit monthly subscription or open checkout ---
 {
-  const both = "Growth is $79 one-time and never auto-renews. Checkout is open — card or PayPal.";
+  const both = "Growth is $79/month as a monthly subscription — cancel anytime from Billing. Checkout is open — card or PayPal.";
   check(ensureBillingFacts(both, ["BILLING"], false) === both, "billing facts: a complete answer is untouched");
 
-  const noOpen = "Growth is $79 one-time and never auto-renews with 200 emails a day.";
+  const noOpen = "Growth is a $79 monthly subscription with 200 emails a day.";
   const fixedOpen = ensureBillingFacts(noOpen, ["BILLING"], false);
-  check(fixedOpen.includes("You can pay now from Billing"), "billing facts: missing open checkout is added");
+  check(fixedOpen.includes("You can subscribe now from Billing"), "billing facts: missing open checkout is added");
   check(fixedOpen.startsWith(noOpen), "billing facts: the model's words are not rewritten");
 
-  const noOneTime = "Growth is $79. You can pay now from Billing — card or PayPal.";
-  const fixedOneTime = ensureBillingFacts(noOneTime, ["BILLING"], false);
-  check(/one-time and never auto-renews/.test(fixedOneTime), "billing facts: missing one-time is added");
-  check(fixedOneTime.includes("You can pay now from Billing"), "billing facts: existing open fact is kept");
+  const noMonthly = "Growth is $79. You can subscribe now from Billing — card or PayPal.";
+  const fixedMonthly = ensureBillingFacts(noMonthly, ["BILLING"], false);
+  check(fixedMonthly.includes("monthly subscriptions in USD — cancel anytime"), "billing facts: missing monthly/cancel fact is added");
+  check(fixedMonthly.includes("You can subscribe now from Billing"), "billing facts: existing open fact is kept");
 
   const neither = "Growth is $79 with 200 emails a day.";
   const fixedBoth = ensureBillingFacts(neither, ["BILLING"], false);
-  check(fixedBoth.includes("one-time and never auto-renews") && fixedBoth.includes("You can pay now from Billing"), "billing facts: both missing facts are added");
+  check(fixedBoth.includes("monthly subscriptions in USD — cancel anytime") && fixedBoth.includes("You can subscribe now from Billing"), "billing facts: both missing facts are added");
 
   check(ensureBillingFacts(fixedBoth, ["BILLING"], false) === fixedBoth, "billing facts: a second pass adds nothing");
 
@@ -162,7 +164,7 @@ for (const q of [
 
   const arabic = "خطة جروث 79 دولاراً.";
   const fixedArabic = ensureBillingFacts(arabic, ["BILLING"], true);
-  check(fixedArabic.includes("مرة واحدة") && fixedArabic.includes("يمكنك الدفع"), "billing facts: Arabic answer gets Arabic facts");
+  check(fixedArabic.includes("اشتراكات شهرية") && fixedArabic.includes("يمكنك الاشتراك"), "billing facts: Arabic answer gets Arabic facts");
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

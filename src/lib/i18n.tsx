@@ -12,15 +12,15 @@ const DICT: Record<string, { en: string; ar: string }> = {
   nav_login: { en: "Log in", ar: "تسجيل الدخول" },
   // Hero
   // Sections
-  sec_pricing_title: { en: "Simple, one-time pricing", ar: "أسعار بسيطة تُدفع مرة واحدة" },
-  sec_pricing_sub: { en: "Start free. Upgrade once when you need more volume — there is no subscription.", ar: "ابدأ مجاناً. رقِّ حسابك مرة واحدة عندما تحتاج حجماً أكبر — لا يوجد اشتراك." },
-  pricing_anchor: { en: "One-time price. No monthly fee, no auto-renewal.", ar: "سعر يُدفع مرة واحدة. بلا رسوم شهرية وبلا تجديد تلقائي." },
+  sec_pricing_title: { en: "Simple monthly pricing", ar: "أسعار شهرية بسيطة" },
+  sec_pricing_sub: { en: "Start free with 100 emails — no card. Upgrade to a monthly plan when you need more volume, and cancel anytime.", ar: "ابدأ مجاناً بـ 100 رسالة — بدون بطاقة. رقِّ حسابك إلى خطة شهرية عندما تحتاج حجماً أكبر، وألغِ في أي وقت." },
+  pricing_anchor: { en: "Monthly price in USD. Cancel anytime — your plan stays active until the end of the paid month.", ar: "سعر شهري بالدولار. ألغِ في أي وقت — تبقى خطتك مفعّلة حتى نهاية الشهر المدفوع." },
   pricing_ramp: { en: "New Gmail mailboxes start at 15 emails a day and rise by 5 a day up to your plan's limit while the mailbox stays healthy. Daily limits count first emails and follow-ups together.", ar: "تبدأ حسابات Gmail الجديدة بـ 15 رسالة يومياً وترتفع بمقدار 5 رسائل يومياً حتى حد خطتك ما دام الحساب سليماً. يشمل الحد اليومي الرسائل الأولى والمتابعات معاً." },
   badge_guarantee: { en: "14-day money-back guarantee", ar: "ضمان استرداد الأموال لمدة 14 يوماً" },
-  badge_cancel: { en: "No auto-renewal, keep your data", ar: "بدون تجديد تلقائي، واحتفظ ببياناتك" },
+  badge_cancel: { en: "Cancel anytime, keep your data", ar: "ألغِ في أي وقت واحتفظ ببياناتك" },
   badge_support: { en: "Human support, usually within 24 hours", ar: "دعم بشري، عادة خلال 24 ساعة" },
   security_link: { en: "See exactly how we protect your Gmail account", ar: "تعرّف على كيف نحمي حساب Gmail الخاص بك" },
-  per_month: { en: "USD · one-time", ar: "USD · دفعة واحدة" },
+  per_month: { en: "USD / month", ar: "USD / شهرياً" },
   start_free: { en: "Start free", ar: "ابدأ مجاناً" },
   // Founder note
   founder_quote: {

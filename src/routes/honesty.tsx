@@ -34,7 +34,7 @@ const CAN = [
   "Test two subject lines against each other on a campaign (A/B).",
   "Write in Arabic as well as English.",
   "Enforce exact limits in the database, not just the interface: free is 15 emails/day and 100 in total with 25 leads and 1 campaign; paid plans are 50 / 200 / 500 emails per day, 250 / 1,000 / 5,000 leads, and 1 / 5 / unlimited campaigns. Your agent hard-stops at the cap — there is no overage charge, because there is no overage.",
-  "Accept payment by card or with a PayPal account through PayPal's checkout, as a single one-time charge.",
+  "Accept payment by card or with a PayPal account through PayPal's checkout, as a monthly subscription you can cancel anytime from Billing.",
 ];
 
 const CANNOT = [
@@ -98,7 +98,7 @@ const CHARTER = [
   {
     rule: "Our pricing is fully upfront",
     detail:
-      "The price on the card is the entire price we charge. No add-on fees, no hidden charges, no bait-and-switch.",
+      "The price on the card is the entire monthly price we charge. No add-on fees, no hidden charges, no bait-and-switch, and you can cancel anytime.",
     link: { to: "/billing", label: "See plans" },
   },
   {
@@ -210,8 +210,9 @@ function HonestyPage() {
             <li className="flex gap-2.5">
               <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
               <span>
-                Every plan is a <strong>single one-time charge in USD</strong>. There is no subscription,
-                no auto-renewal and nothing to cancel.
+                Every plan is a <strong>monthly subscription billed in USD</strong> — Starter $37,
+                Growth $79, Agency $149. Cancel anytime from Billing and your plan stays active until
+                the end of the paid month.
               </span>
             </li>
           </ul>

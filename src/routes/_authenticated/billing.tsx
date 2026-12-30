@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, Loader2 } from "lucide-react";
-import { planSummary, type PlanId } from "@/lib/plan-limits";
+import { Check, Loader2, XCircle } from "lucide-react";
+import { effectivePlan, planSummary, type PlanId } from "@/lib/plan-limits";
 
 /**
  * Paid checkout is gated twice: the server's PAYPAL_CHECKOUT_ENABLED secret
@@ -94,12 +94,15 @@ async function invokeJson<T>(fn: string, body: Record<string, unknown>): Promise
 }
 
 function BillingPage() {
-  const [plan, setPlan] = useState("free");
+  const [plan, setPlan] = useState<PlanId>("free");
+  const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
+  const [subscriptionId, setSubscriptionId] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [paypalConfig, setPaypalConfig] = useState<PayPalConfig | null>(null);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
-  const returnedOrder = useRef<string | null>(null);
+  const [canceling, setCanceling] = useState(false);
+  const returnedCheckout = useRef<string | null>(null);
   const [payments, setPayments] = useState<
     Array<{
       id: string;
@@ -111,26 +114,36 @@ function BillingPage() {
     }>
   >([]);
 
+  const loadProfile = useCallback(async (uid: string) => {
+    const { data: p } = await supabase
+      .from("profiles")
+      .select("plan, plan_expires_at, paypal_subscription_id, referral_reward_plan, referral_reward_until")
+      .eq("id", uid)
+      .single();
+    if (!p) return;
+    setPlan(effectivePlan(p));
+    setPlanExpiresAt(p.plan_expires_at ?? null);
+    setSubscriptionId(p.paypal_subscription_id ?? null);
+  }, []);
+
+  const loadPayments = useCallback(async (uid: string) => {
+    const { data: rows } = await supabase
+      .from("payments")
+      .select("id, plan, amount_cents, currency, status, created_at")
+      .eq("user_id", uid)
+      .order("created_at", { ascending: false })
+      .limit(24);
+    setPayments(rows ?? []);
+  }, []);
+
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
       setUserId(data.user.id);
-      const { data: p } = await supabase
-        .from("profiles")
-        .select("plan")
-        .eq("id", data.user.id)
-        .single();
-      if (p?.plan) setPlan(p.plan);
-
-      const { data: rows } = await supabase
-        .from("payments")
-        .select("id, plan, amount_cents, currency, status, created_at")
-        .eq("user_id", data.user.id)
-        .order("created_at", { ascending: false })
-        .limit(24);
-      setPayments(rows ?? []);
+      await loadProfile(data.user.id);
+      await loadPayments(data.user.id);
     });
-  }, []);
+  }, [loadProfile, loadPayments]);
 
   // The server owns the environment and the public client id. If this call
   // fails we stay closed rather than guess.
@@ -161,16 +174,6 @@ function BillingPage() {
 
   const checkoutReady = Boolean(paypalConfig?.enabled && paypalConfig.clientId);
 
-  const loadPayments = useCallback(async (uid: string) => {
-    const { data: rows } = await supabase
-      .from("payments")
-      .select("id, plan, amount_cents, currency, status, created_at")
-      .eq("user_id", uid)
-      .order("created_at", { ascending: false })
-      .limit(24);
-    setPayments(rows ?? []);
-  }, []);
-
   /**
    * Ask the server for an order, then hand the whole page to PayPal's own
    * hosted checkout. No SDK, no iframe and no popup: the PayPal Smart Button
@@ -199,46 +202,84 @@ function BillingPage() {
     [userId],
   );
 
-  /** Capture server-side. The webhook is the durable record, this is the UX. */
+  /** Confirm the subscription server-side. The webhook is the durable record; this is the UX. */
   const completeCheckout = useCallback(
-    async (orderId: string) => {
+    async (subscriptionId: string) => {
       setPaying("return");
       try {
-        const data = await invokeJson<{ ok?: boolean; plan?: string }>("paypal-capture-order", {
-          order_id: orderId,
-        });
-        if (!data?.ok) throw new Error("Payment could not be confirmed");
-        if (data.plan) setPlan(data.plan);
+        const data = await invokeJson<{
+          ok?: boolean;
+          plan?: string;
+          plan_expires_at?: string | null;
+        }>("paypal-capture-order", { subscription_id: subscriptionId });
+        if (!data?.ok) throw new Error("Subscription could not be confirmed");
+        if (data.plan) setPlan(data.plan as PlanId);
+        setPlanExpiresAt(data.plan_expires_at ?? null);
         const name = PLANS.find((p) => p.id === data.plan)?.name ?? "paid";
         toast.success(`You're on the ${name} plan. Welcome aboard!`);
-        if (userId) await loadPayments(userId);
+        if (userId) {
+          await loadProfile(userId);
+          await loadPayments(userId);
+        }
       } catch (e) {
         toast.error(
           e instanceof Error
             ? e.message
-            : "Payment could not be confirmed. Contact support if you were charged.",
+            : "Subscription could not be confirmed. Contact support if you were charged.",
         );
       } finally {
         setPaying(null);
       }
     },
-    [userId, loadPayments],
+    [userId, loadProfile, loadPayments],
   );
 
-  // PayPal returns the buyer to /billing?paypal=return&token=<order id>.
-  // Capture that order, then strip the token so a refresh cannot re-post it.
+  const cancelSubscription = useCallback(async () => {
+    if (!userId || canceling) return;
+    const ok = window.confirm(
+      "Cancel your monthly subscription? Future renewals stop and your plan stays active until the end of the paid month.",
+    );
+    if (!ok) return;
+    setCanceling(true);
+    try {
+      const data = await invokeJson<{ ok?: boolean }>("paypal-cancel-subscription", {});
+      if (!data?.ok) throw new Error("Subscription could not be canceled");
+      toast.success("Subscription canceled. Your plan stays active until the end of the paid month.");
+      await loadProfile(userId);
+      await loadPayments(userId);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not cancel the subscription. Please try again.");
+    } finally {
+      setCanceling(false);
+    }
+  }, [userId, canceling, loadProfile, loadPayments]);
+
+  // PayPal Subscriptions returns the buyer to
+  // /billing?paypal=return&subscription_id=<id>&ba_token=...&token=<id>.
+  // Confirm the subscription (idempotent), then strip the params so a refresh
+  // cannot re-post them. A canceled checkout returns with paypal=cancel.
   useEffect(() => {
     if (!userId) return;
     const params = new URLSearchParams(window.location.search);
-    const orderId = params.get("token");
-    if (!orderId || returnedOrder.current === orderId) return;
-    returnedOrder.current = orderId;
+    const paypal = params.get("paypal");
+    if (paypal === "cancel") {
+      params.delete("paypal");
+      const qs = params.toString();
+      window.history.replaceState({}, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+      toast("Checkout canceled. No charge was made.");
+      return;
+    }
+    const checkoutId = params.get("subscription_id") || params.get("token");
+    if (!checkoutId || returnedCheckout.current === checkoutId) return;
+    returnedCheckout.current = checkoutId;
+    params.delete("subscription_id");
     params.delete("token");
+    params.delete("ba_token");
     params.delete("PayerID");
     params.delete("paypal");
     const qs = params.toString();
     window.history.replaceState({}, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-    void completeCheckout(orderId);
+    void completeCheckout(checkoutId);
   }, [userId, completeCheckout]);
 
   return (
@@ -246,7 +287,7 @@ function BillingPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
-          Simple pricing. No hidden fees. One-time payment. No auto-renewal.
+          Simple monthly pricing. No hidden fees. Cancel anytime.
         </p>
       </div>
 
@@ -260,17 +301,58 @@ function BillingPage() {
           </Badge>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          Your plan includes {planSummary(plan as PlanId)}.
+          Your plan includes {planSummary(plan)}.
         </p>
+        {plan !== "free" && planExpiresAt && new Date(planExpiresAt).getTime() > Date.now() && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-muted-foreground">
+              {subscriptionId ? (
+                <>
+                  Renews monthly · next renewal{" "}
+                  <strong className="text-foreground">
+                    {new Date(planExpiresAt).toLocaleDateString()}
+                  </strong>
+                </>
+              ) : (
+                <>
+                  Canceled · active until{" "}
+                  <strong className="text-foreground">
+                    {new Date(planExpiresAt).toLocaleDateString()}
+                  </strong>
+                </>
+              )}
+            </p>
+            {subscriptionId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void cancelSubscription()}
+                disabled={canceling}
+              >
+                {canceling ? (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                Cancel subscription
+              </Button>
+            )}
+          </div>
+        )}
+        {plan !== "free" && !planExpiresAt && !subscriptionId && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Active plan — no monthly renewal on this account.
+          </p>
+        )}
         {plan === "free" && (
           <p className="mt-1 text-sm text-muted-foreground">
-            Upgrade anytime for higher sending power.
+            Upgrade anytime for higher sending power. Cancel anytime.
           </p>
         )}
       </div>
 
       <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 rounded-2xl border border-border bg-card/60 px-6 py-4 text-sm text-muted-foreground">
-        <span>One-time USD price · no subscription, no auto-renewal</span>
+        <span>Monthly USD price · cancel anytime</span>
         <span>Exact email caps — hard stop, never overage</span>
         <span>Prices never change based on your activity</span>
         <span>14-day money-back guarantee on your first purchase</span>
@@ -308,7 +390,7 @@ function BillingPage() {
                 <h3 className="text-lg font-semibold">{p.name}</h3>
                 <div className="mt-2 flex items-end gap-1">
                   <span className="text-4xl font-bold">${p.price}</span>
-                  <span className="text-base text-muted-foreground mb-1">USD · one-time</span>
+                  <span className="text-base text-muted-foreground mb-1">USD / month</span>
                 </div>
                 <p className="mt-1 text-sm text-primary font-medium">
                   {planSummary(p.id as PlanId)}
@@ -328,6 +410,15 @@ function BillingPage() {
                 <Button className="mt-6 w-full" variant="outline" disabled>
                   <Check className="mr-2 h-4 w-4" /> Current plan
                 </Button>
+              ) : subscriptionId ? (
+                <div className="mt-6 space-y-2">
+                  <Button className="mt-0 w-full" variant="outline" disabled>
+                    Cancel current plan to switch
+                  </Button>
+                  <p className="text-center text-xs text-muted-foreground">
+                    One monthly subscription per account.
+                  </p>
+                </div>
               ) : !configLoaded ? (
                 <Button className="mt-6 w-full" disabled>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading checkout…
@@ -345,12 +436,12 @@ function BillingPage() {
                       </>
                     ) : (
                       <>
-                        Pay ${p.price} — card or PayPal
+                        Subscribe — ${p.price}/month
                       </>
                     )}
                   </Button>
                   <p className="text-center text-xs text-muted-foreground">
-                    Any major card or PayPal · no account needed · one-time
+                    Billed monthly · cancel anytime · card or PayPal
                   </p>
                   <p className="text-center text-xs text-muted-foreground">
                     Charged in USD. Your bank may add a conversion fee.
@@ -370,8 +461,8 @@ function BillingPage() {
       <div className="rounded-lg border border-border bg-card p-4 text-center">
         <p className="text-sm text-muted-foreground">
           <strong>14-day money-back guarantee</strong> on your first purchase — no forms, no reason
-          needed. Payments are one-time — you are never auto-charged, and your plan stays active
-          until you change it or a refund is processed.
+          needed. Paid plans are monthly subscriptions billed in USD; cancel anytime from Billing and
+          your plan stays active until the end of the paid month.
         </p>
         <p className="mt-2 text-xs text-muted-foreground">
           Daily limits count first emails and follow-ups together. A new Gmail mailbox starts at
