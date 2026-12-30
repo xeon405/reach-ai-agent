@@ -3,26 +3,24 @@
 //
 // It creates a disposable user + lead that mirror a real US healthcare
 // staffing agency, calls the DEPLOYED generate-email function (the same
-// prompt the sender now uses), checks the natural subject, canonical
-// free-start/pricing facts and website CTA line, prints what came back, then
-// deletes the user and the lead. Nothing is sent.
+// prompt the sender now uses), checks the natural subject, the Settings
+// offer/points/signature/CTA line, prints what came back, then deletes the
+// user and the lead. Nothing is sent.
 //
 //   node scripts/.ops/proof-generate-email.mjs
 import { getEnv } from "./_db.mjs";
-import {
-  isColdSubject,
-  OUTSHIPAI_WEBSITE,
-} from "../../supabase/functions/_shared/cold-email-style.ts";
+import { isColdSubject } from "../../supabase/functions/_shared/cold-email-style.ts";
 
 const BASE = getEnv("SUPABASE_URL").replace(/\/$/, "");
 const KEY = getEnv("SUPABASE_SERVICE_ROLE_KEY");
 const stamp = Date.now();
 const email = `proof+${stamp}@out-ship.com`;
 const password = `Pf!${stamp}aZ9x`;
-const OFFER = "OutshipAi writes personal cold emails and sends them from your own Gmail with automatic follow-ups; it also answers replies from your Gmail and flags anything that needs a human as Needs Human Attention on your dashboard";
+const OFFER = "OutshipAi writes and sends cold emails from your Gmail with automatic follow-ups; it answers replies, stops and hands off when a human is needed, and flags those as Needs Human Attention on your dashboard";
+const POINTS = "Start with 100 emails free — no card needed\nMonthly plans: $37, $79 or $149";
 const LEAD_COMPANY = "Ally Healthcare Staffing";
 const BOOKING_LINK = "https://cal.com/outshipai/15min";
-const EXPECTED_CTA = `Want to take a look? ${OUTSHIPAI_WEBSITE}`;
+const EXPECTED_CTA = `Want to take a look? ${BOOKING_LINK}`;
 
 const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
 
@@ -60,7 +58,11 @@ try {
       name: "OutshipAi",
       company: "OutshipAi",
       offer: OFFER,
-      email_voice: "Short, plain, no hype. One specific thing about them, one sentence on what we do, one question.",
+      selling_points: POINTS,
+      business_description: OFFER + ".",
+      problem_solved: "Cold outreach takes hours of writing and follow-up, and replies get missed.",
+      signature: "Best regards,\nOutshipAi",
+      email_voice: "Short, direct and plain. Lead with the prospect's problem, say what the sender does from the Settings facts, then stop. No hype, no guarantees.",
       website_url: "https://out-ship.com",
       booking_link: BOOKING_LINK,
     }),
@@ -103,9 +105,10 @@ try {
   const subject = String(data.subject ?? "");
   const checks = [
     ["subject is a natural 2-6 word subject, not the old company suffix", isColdSubject(subject) && !/cold outbound|Ally Healthcare Staffing/i.test(subject), `got ${JSON.stringify(subject)}`],
-    ["CTA line uses the OutshipAi website", body.includes(EXPECTED_CTA), "expected deterministic CTA line"],
-    ["canonical free-start fact is present", body.includes("Start with 100 emails free — no card needed."), "missing free-start fact"],
-    ["canonical monthly prices are present", body.includes("$37, $79 or $149"), "missing monthly prices"],
+    ["CTA line uses the Settings booking link", body.includes(EXPECTED_CTA), `expected ${JSON.stringify(EXPECTED_CTA)}`],
+    ["Settings free-start fact is present", /100 emails free/i.test(body) && /no card/i.test(body), "missing free-start fact"],
+    ["Settings monthly prices are present", /\$37\b[\s\S]{0,30}\$79\b[\s\S]{0,30}\$149\b/.test(body), "missing $37/$79/$149"],
+    ["reply-agent / Needs Human Attention facts are present", /Needs Human Attention/i.test(body) && /repl/i.test(body) && /human/i.test(body), "missing reply-agent facts"],
     ["signature is the OutshipAi brand", body.includes("Best regards,\nOutshipAi"), "missing brand sign-off"],
     ["opt-out line is the plain-text reply opt-out", body.includes('Reply "no" if you\'d rather not hear from me.'), "missing plain-text opt-out"],
   ];

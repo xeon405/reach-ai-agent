@@ -612,6 +612,15 @@ ok(
   "free start/pricing is used only from the owner's points",
 );
 ok(
+  prompt.includes("carry every one of those exact numbers") &&
+    prompt.includes("Do not omit the monthly prices"),
+  "the prompt requires every free-start/pricing number from the owner's points",
+);
+ok(
+  prompt.includes("Needs Human Attention") && prompt.includes("answer replies"),
+  "the prompt keeps reply-handling and Needs Human Attention facts from the offer",
+);
+ok(
   prompt.includes("Never offer lists of contacts, leads, candidates, clinics or buyers"),
   "the prompt explicitly forbids promising lists",
 );

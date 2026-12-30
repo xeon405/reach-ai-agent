@@ -107,7 +107,7 @@ export function buildColdEmailPrompt(args: {
 LANGUAGE REQUIREMENT — WRITE IN ARABIC:
 - Write the subject and body in fluent Modern Standard Arabic with a professional Gulf business tone, keeping the lead's company name exactly as given in Latin or Arabic script.
 - Write a natural 2-6 word Arabic subject about their work or the outreach topic. No English words unless part of a name already given, no title casing, no "Re:" prefix, no hype, no "free", no "AI", no "quick question", and never the lead's person or company name in the subject.
-- Keep the same structure: greeting on its own line, one truthful niche-pain sentence, 1-2 plain sentences on what we do from the offer and at most two of the owner's points, then one plain sentence with any free-start or pricing facts the owner's points provide (exact numbers only, skip this sentence if the points do not mention free or pricing). Do not write a closing question, sign-off or link. The sending layer adds the CTA question with the owner's link when set, plus the signature, disclosure and opt-out.
+- Keep the same structure: greeting on its own line, one truthful niche-pain sentence, 1-2 plain sentences on what we do from the offer and at most two of the owner's points, then one plain sentence carrying ALL the free-start and pricing facts the owner's points provide (every price number, skip this sentence if the points do not mention free or pricing). If the offer mentions answering replies, handing off when a human is needed or Needs Human Attention, keep those facts in the what-we-do sentence. Do not write a closing question, sign-off or link. The sending layer adds the CTA question with the owner's link when set, plus the signature, disclosure and opt-out.
 - Keep company names and technical terms in Latin script where natural.
 - The JSON keys stay "subject" and "body"; values are Arabic.` : "";
   const tone = args.tone ? `\nTONE: ${args.tone}\n` : "";
@@ -120,7 +120,7 @@ LANGUAGE REQUIREMENT — WRITE IN ARABIC:
     : "";
   const points = coldEmailPoints((args.sellingPoints ?? []).join("\n")).slice(0, 5);
   const pointsBlock = points.length
-    ? `\nTHE OWNER'S POINTS (the only facts you may state about us beyond the offer; use them in the owner's meaning, at most two woven in naturally; never add a number, client name, guarantee or claim that is not written here):\n- ${points.join("\n- ")}\n`
+    ? `\nTHE OWNER'S POINTS (the only facts you may state about us beyond the offer; use them in the owner's meaning, at most two woven in naturally; if they state a free start or prices, carry every one of those exact numbers in the pricing sentence; never add a number, client name, guarantee or claim that is not written here):\n- ${points.join("\n- ")}\n`
     : "";
   const nicheBlock = nichePromptBlock(args.niche);
 
@@ -136,8 +136,8 @@ ${args.sequenceSuffix ?? ""}
 STRUCTURE — this exact order, no exceptions:
 1. GREETING: "${greeting}" on its own line. The sending layer replaces it with the real greeting; never greet a job title, an industry phrase, or a name you were not given.
 2. PROBLEM FIRST: First sentence: THE PAIN. One plain, specific, truthful sentence about a real pain in THIS lead's line of work, written in your own words for this lead's niche. It must be true for this kind of business, about their work and not about us, not a question, and with no fake compliment, flattery, or "I hope this finds you well".
-3. WHAT WE DO: One or two plain sentences. State what we do plainly from the offer, plus at most two of the owner's points woven in naturally. Never a feature list, no exaggerated claims, no guarantees, and no promised results or numbers.
-4. FREE START / PRICING — ONLY when the owner's points provide it: if the owner's points mention a free start, free emails or prices, add ONE plain sentence carrying those exact facts and numbers from the owner's points. If the owner's points do not mention free or pricing, skip this step completely — never invent a free offer, price or number.
+3. WHAT WE DO: One or two plain sentences. State what we do plainly from the offer, plus at most two of the owner's points woven in naturally. If the offer says we answer replies, stop and hand off when a human is needed, or flag replies as Needs Human Attention, keep all of those facts in this sentence (keep the label "Needs Human Attention" recognisable). Never a feature list, no exaggerated claims, no guarantees, and no promised results or numbers.
+4. FREE START / PRICING — ONLY when the owner's points provide it: if the owner's points mention a free start, free emails or prices, add ONE plain sentence carrying ALL those exact facts and numbers from the owner's points — free emails and every price number. Do not omit the monthly prices when the points list them. If the owner's points do not mention free or pricing, skip this step completely — never invent a free offer, price or number.
 5. After that sentence, STOP. Do not write a CTA question, a sign-off, address, opt-out line, link or PS disclosure; the sending layer appends the CTA line, signature, disclosure and opt-out.
 
 If the only facts you have are the business name, its industry and its city, skip extra personalisation — go straight from the pain to what we do. Restating their own name, industry or city back at them is filler and is banned: "X is a staffing agency in Denver", "the firm I'm reaching out to", "X is based in Chicago". Do NOT put the lead's person name in the subject or in the CTA; do not put the company name in the subject either.
