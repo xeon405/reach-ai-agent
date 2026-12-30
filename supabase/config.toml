@@ -1,4 +1,4 @@
-project_id = "lniciqpzvmvyalizwrjq"
+project_id = "zvohdvopmvzsujktrdmu"
 
 # Public/cron-facing functions authenticate internally (cron secret / service role / HMAC)
 # and must not be gated by the platform JWT check.
