@@ -6,7 +6,7 @@ import { WARM_START } from "../_shared/sender-health.ts";
 import { effectivePlan } from "../_shared/effective-plan.ts";
 import { shouldHoldForReview } from "../_shared/review-mode.ts";
 import { getKillSwitch } from "../_shared/intelligence-reads.ts";
-import { businessWindow } from "../_shared/send-window.ts";
+import { enqueueWindowHold, isInstantDelivery } from "../_shared/send-window.ts";
 import { isRoleAddress, isDeliverableAddress } from "../_shared/email-verifier.ts";
 
 const corsHeaders = {
@@ -187,19 +187,56 @@ Deno.serve(async (req) => {
     const deliverable = candidates.filter((l) => !invalidLeadIds.includes(l.id));
     if (deliverable.length === 0) return json({ queued: 0, message: `${invalidLeadIds.length} undeliverable emails skipped` });
 
-    // Queue every deliverable lead now, but let the worker hold any job whose
-    // recipient is not in their 08:00-10:59 window. "Instant" used to skip this
-    // entirely, which is how a Texas lead got mail at 3:50 AM. Holding at enqueue
-    // (rather than dropping the lead) means the job survives until morning.
     const now = new Date();
-    const windows = new Map<string, Date | null>();
-    for (const l of deliverable) {
-      const win = businessWindow(l, now, fallbackTz);
-      windows.set(l.id, win.open ? null : win.nextOpenAt);
+    const instant = isInstantDelivery(campaign.delivery);
+
+    // Idempotency: a relaunch must not insert a second live job for a lead that
+    // already has a pending/claimed/processing/awaiting_review row (uniq_queue_job
+    // covers all four). Explicit "instant" also releases jobs that were parked
+    // for the recipient's local morning by the old always-smart path.
+    type LiveJob = { id: string; lead_id: string; status: string; last_error: string | null; next_retry_at: string | null };
+    const existingLive = new Map<string, LiveJob>();
+    if (deliverable.length > 0) {
+      const { data: liveRows } = await supabase
+        .from("send_queue")
+        .select("id, lead_id, status, last_error, next_retry_at")
+        .eq("campaign_id", campaignId)
+        .in("lead_id", deliverable.map((l) => l.id))
+        .in("status", ["pending", "claimed", "processing", "awaiting_review"]);
+      for (const row of (liveRows ?? []) as LiveJob[]) existingLive.set(row.lead_id, row);
+    }
+    let released = 0;
+    if (instant && existingLive.size > 0) {
+      const releaseIds = [...existingLive.values()]
+        .filter((r) =>
+          r.status === "pending" &&
+          r.next_retry_at !== null &&
+          (r.last_error === "outside_business_hours" || r.last_error === null)
+        )
+        .map((r) => r.id);
+      if (releaseIds.length > 0) {
+        const { data: releasedRows } = await supabase
+          .from("send_queue")
+          .update({ next_retry_at: null, last_error: null, updated_at: new Date().toISOString() })
+          .in("id", releaseIds)
+          .eq("status", "pending")
+          .select("id");
+        released = (releasedRows ?? []).length;
+      }
+    }
+    const toEnqueue = deliverable.filter((l) => !existingLive.has(l.id));
+
+    // Queue every new deliverable lead now. Default "smart" holds jobs whose
+    // recipient is not in their 08:00-10:59 window (the job survives until that
+    // next morning). Explicit "instant" leaves next_retry_at null so the worker
+    // sends immediately; review mode, daily caps, quiet hours and eligibility
+    // still apply there too.
+    const windows = new Map<string, string | null>();
+    for (const l of toEnqueue) {
+      windows.set(l.id, enqueueWindowHold(l, campaign.delivery, now, fallbackTz)?.toISOString() ?? null);
     }
     const waiting = [...windows.values()].filter(Boolean).length;
 
-    // Idempotency: uniq_queue_job blocks duplicate live jobs per (campaign, lead)
     // Advisory queue priority (Stage 6): a fresh lead_score reorders jobs within
     // the day's send band. Gated on lead_score.enabled kill-switch — when OFF no
     // score is even read and every job takes the 0.5 default => pure FIFO, exactly
@@ -208,8 +245,8 @@ Deno.serve(async (req) => {
     const scoreToggle = await getKillSwitch(supabase, "lead_score.enabled", { userId, campaignId });
     const scoreByLead = new Map<string, number>();
     if (scoreToggle) {
-      const { data: scoreRows } = deliverable.length
-        ? await supabase.from("lead_score").select("lead_id, score, expires_at").in("lead_id", deliverable.map((e) => e.id))
+      const { data: scoreRows } = toEnqueue.length
+        ? await supabase.from("lead_score").select("lead_id, score, expires_at").in("lead_id", toEnqueue.map((e) => e.id))
         : { data: [] };
       const nowMs = Date.now();
       for (const s of scoreRows ?? []) {
@@ -220,13 +257,13 @@ Deno.serve(async (req) => {
         } catch { /* skip */ }
       }
     }
-    const rows = deliverable.map((l, i) => ({
+    const rows = toEnqueue.map((l, i) => ({
       user_id: userId,
       campaign_id: campaignId,
       lead_id: l.id,
       variant: campaign.ab_test ? (i % 2 === 0 ? "A" : "B") : null,
       priority: scoreByLead.get(l.id) ?? 0.5,
-      next_retry_at: windows.get(l.id)?.toISOString() ?? null,
+      next_retry_at: windows.get(l.id) ?? null,
     }));
     let inserted = rows.length;
     if (rows.length > 0) {
@@ -240,6 +277,7 @@ Deno.serve(async (req) => {
         });
       }
     }
+    const queuedTotal = inserted + existingLive.size;
 
     // Kick the worker without blocking the response
     const kickoff = fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/send-worker`, {
@@ -251,7 +289,7 @@ Deno.serve(async (req) => {
     if (et?.waitUntil) et.waitUntil(kickoff);
 
     const parts: string[] = [];
-    if (inserted > 0) {
+    if (queuedTotal > 0) {
       // Say what will actually happen. In review mode the email is written and
       // held, so "sending now" would be a promise the product does not keep.
       const { count: lifetimeSends } = await supabase
@@ -260,25 +298,29 @@ Deno.serve(async (req) => {
         .eq("user_id", userId);
       const held = shouldHoldForReview(profile.review_mode, lifetimeSends ?? 0);
       parts.push(
-        `${inserted} email${inserted === 1 ? "" : "s"} queued — ${
+        `${queuedTotal} email${queuedTotal === 1 ? "" : "s"} queued — ${
           held
             ? "each one waits in Review for your OK"
-            : "each sends when it is 8–11 AM for the recipient"
+            : instant
+              ? "each sends right away"
+              : "each sends when it is 8–11 AM for the recipient"
         }`,
       );
     }
-    if (waiting > 0) parts.push(`${waiting} waiting for their local morning`);
+    if (released > 0) parts.push(`${released} holding job${released === 1 ? "" : "s"} released for instant send`);
+    if (!instant && waiting > 0) parts.push(`${waiting} waiting for their local morning`);
     if (invalidLeadIds.length > 0) parts.push(`${invalidLeadIds.length} undeliverable skipped`);
     if (roleLeadIds.length > 0) parts.push(`${roleLeadIds.length} shared inbox${roleLeadIds.length === 1 ? "" : "es"} skipped`);
     if (invalidStatusIds.length > 0) parts.push(`${invalidStatusIds.length} invalid address${invalidStatusIds.length === 1 ? "" : "es"} skipped`);
     if (dupeIds.size > 0) parts.push(`${dupeIds.size} duplicates skipped`);
 
-    await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, event: "campaign.started", payload: { queued: inserted } });
+    await insertAudit(supabase, { user_id: userId, campaign_id: campaignId, event: "campaign.started", payload: { queued: queuedTotal, inserted, released } });
 
     return json({
-      queued: inserted,
+      queued: queuedTotal,
+      released,
       message: parts.join(" · ") || "Nothing new to send",
-      remainingToday: Math.max(remainingToday - inserted, 0),
+      remainingToday: Math.max(remainingToday - queuedTotal, 0),
     });
   } catch (err) {
     return json({ error: err instanceof Error ? err.message : String(err) }, 400);

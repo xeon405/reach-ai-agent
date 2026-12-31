@@ -34,7 +34,7 @@ type Lead = {
 type Campaign = {
   id: string; name: string; status: string; ab_test: boolean;
   autopilot: boolean; campaign_image_url: string | null; created_at: string;
-  followups_enabled: boolean;
+  followups_enabled: boolean; delivery?: string;
 };
 
 type Profile = {
@@ -304,6 +304,14 @@ function CampaignReviewPage() {
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground">Daily Sending Limit</span>
             <p className="text-sm font-medium">{dailyLimit} emails/day ({todaySent} sent today)</p>
+          </div>
+          <div className="space-y-1">
+            <span className="text-xs text-muted-foreground">Delivery</span>
+            <p className="text-sm font-medium flex items-center gap-1.5">
+              {campaign.delivery === "instant"
+                ? <><Zap className="h-3.5 w-3.5 text-warning" /> Instant send — sends on launch</>
+                : <><Clock className="h-3.5 w-3.5 text-muted-foreground" /> Local morning (8–11 AM recipient time)</>}
+            </p>
           </div>
           <div className="space-y-1">
             <span className="text-xs text-muted-foreground">Website / Booking Link</span>

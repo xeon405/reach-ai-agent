@@ -6,7 +6,11 @@
 //      names, not ISO codes. `raw.toUpperCase().slice(0, 2)` turned those into
 //      "TX", "BI", "DU" — none of them a timezone, so every lookup fell back to
 //      UTC and mail went out at 3 AM for the recipient.
-//   2. The "instant" delivery path skipped the check entirely.
+//   2. The old "instant" path skipped the check entirely, then a later hardening
+//      pass made every campaign use the window — so the per-campaign "instant"
+//      setting silently did nothing. Now "smart" enforces the recipient morning
+//      and explicit "instant" bypasses only this window; caps, review mode,
+//      quiet hours and eligibility still apply to both.
 //
 // This module resolves a real ISO code from the lead's country, its address, or
 // its email ccTLD, then answers one question: is it 08:00-10:59 where the
@@ -195,4 +199,26 @@ export function businessWindow(
   const nextOpenAt = new Date(now.getTime() + Math.max(0, hoursUntil) * 3600_000);
 
   return { open, localHour, country, source, nextOpenAt };
+}
+
+/** True only for the explicit per-campaign "instant" delivery mode. */
+export function isInstantDelivery(delivery: unknown): boolean {
+  return String(delivery ?? "").trim().toLowerCase() === "instant";
+}
+
+/**
+ * When enqueueing must hold this lead for its local morning, or null when it
+ * can be queued for immediate delivery. Explicit "instant" bypasses the
+ * recipient-hours gate (the campaign UI warns it may land off-hours). Every
+ * other value, including legacy/unknown ones, stays on smart — fail safe.
+ */
+export function enqueueWindowHold(
+  lead: Record<string, any>,
+  delivery: unknown,
+  now: Date = new Date(),
+  fallbackTz = "UTC",
+): Date | null {
+  if (isInstantDelivery(delivery)) return null;
+  const win = businessWindow(lead, now, fallbackTz);
+  return win.open ? null : win.nextOpenAt;
 }

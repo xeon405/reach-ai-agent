@@ -534,7 +534,7 @@ function CampaignsPage() {
                       type="button"
                       onClick={() => setDelivery(c, c.delivery === "instant" ? "smart" : "instant")}
                       className={`rounded-full border px-3 py-1 text-xs transition-colors ${c.delivery === "instant" ? "border-warning bg-warning/10 text-warning" : "border-border text-muted-foreground hover:text-foreground"}`}
-                      title={c.delivery === "instant" ? "Sends instantly on launch — may land in off-hours" : "Holds the send until it is morning where the contact is, and never before 8am"}
+                      title={c.delivery === "instant" ? "Sends right away when you launch, even outside the contact's morning — daily caps, review mode and quiet hours still apply" : "Waits for 8–11 AM where the contact is, and never before 8am"}
                     >
                       {c.delivery === "instant" ? <><Zap className="mr-1 inline h-3 w-3" /> Instant send</> : <><Clock className="mr-1 inline h-3 w-3" /> Local morning</>}
                     </button>

@@ -15,7 +15,7 @@ import { effectivePlan } from "../_shared/effective-plan.ts";
 import { resolveDailyCap } from "../_shared/sender-health.ts";
 import { getLeadScore, getNextSequenceHint, getOpenerHint, getSequenceCutoff, getSubjectHint, sequenceHintSuffix, strategyRef, type CampaignHint } from "../_shared/intelligence-reads.ts";
 import { signToken } from "../_shared/crypto.ts";
-import { businessWindow } from "../_shared/send-window.ts";
+import { businessWindow, isInstantDelivery } from "../_shared/send-window.ts";
 import { isRoleAddress, isDeliverableAddress } from "../_shared/email-verifier.ts";
 import {
   buildLeadFacts,
@@ -861,41 +861,47 @@ Deno.serve(async (req) => {
     const { data: lead } = await db.from("leads").select("*").eq("id", job.lead_id).single();
     if (!lead) return "skipped";
 
-    // Recipient business hours. A job outside 08:00-10:59 waits; it is never
-    // cancelled. "Instant" used to bypass this entirely, which is how a Texas
-    // lead got mail at 3:50 AM local. The retry is the exact next 8 AM, not a
-    // blind "+1 hour" that would keep waking up in the middle of the night.
-    const win = businessWindow(lead, new Date(), ctx.rules.timezone || "UTC");
-    if (!win.open) {
-      const retryAt = win.nextOpenAt.toISOString();
-      await db.from("send_queue").update({
-        status: "pending",
-        lease_until: null,
-        last_error: "outside_business_hours",
-        next_retry_at: retryAt,
-        // Claiming increments `attempts`; a deferral is not a delivery attempt
-        // and must not eat into the retry budget that marks a job dead.
-        attempts: Math.max(0, (job.attempts ?? 1) - 1),
-        updated_at: new Date().toISOString(),
-      }).eq("id", job.id);
-      if (job.last_error !== "outside_business_hours") {
-        await insertAudit(db, {
-          user_id: job.user_id,
-          campaign_id: job.campaign_id,
-          lead_id: job.lead_id,
-          event: "email.deferred",
-          payload: {
-            job_id: job.id,
-            reason: "outside_business_hours",
-            country: win.country,
-            local_hour: Number(win.localHour.toFixed(2)),
-            window: [8, 11],
-            source: win.source,
-            retry_at: retryAt,
-          },
-        });
+    const { data: deliveryCampaign } = await db.from("campaigns").select("delivery").eq("id", job.campaign_id).maybeSingle();
+    const instant = isInstantDelivery(deliveryCampaign?.delivery);
+
+    // Recipient business hours apply to the default "smart" delivery. A job
+    // outside 08:00-10:59 waits; it is never cancelled. Explicit "instant"
+    // bypasses this window (the campaign UI warns it may land off-hours), while
+    // every safety gate above still ran for both modes. For smart, the retry is
+    // the exact next 8 AM, not a blind "+1 hour" that wakes up at night.
+    if (!instant) {
+      const win = businessWindow(lead, new Date(), ctx.rules.timezone || "UTC");
+      if (!win.open) {
+        const retryAt = win.nextOpenAt.toISOString();
+        await db.from("send_queue").update({
+          status: "pending",
+          lease_until: null,
+          last_error: "outside_business_hours",
+          next_retry_at: retryAt,
+          // Claiming increments `attempts`; a deferral is not a delivery attempt
+          // and must not eat into the retry budget that marks a job dead.
+          attempts: Math.max(0, (job.attempts ?? 1) - 1),
+          updated_at: new Date().toISOString(),
+        }).eq("id", job.id);
+        if (job.last_error !== "outside_business_hours") {
+          await insertAudit(db, {
+            user_id: job.user_id,
+            campaign_id: job.campaign_id,
+            lead_id: job.lead_id,
+            event: "email.deferred",
+            payload: {
+              job_id: job.id,
+              reason: "outside_business_hours",
+              country: win.country,
+              local_hour: Number(win.localHour.toFixed(2)),
+              window: [8, 11],
+              source: win.source,
+              retry_at: retryAt,
+            },
+          });
+        }
+        return "deferred";
       }
-      return "deferred";
     }
 
     // Idempotency: never double-send a first touch
