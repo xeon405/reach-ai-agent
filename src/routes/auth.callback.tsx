@@ -51,7 +51,7 @@ function GmailCallbackPage() {
             ? redirectTo
             : type === "signup"
               ? "/onboarding"
-              : "/dashboard";
+              : "/office";
         navigate({ to: safeRedirect });
       } catch {
         toast.error("This confirmation link is invalid or has expired.");

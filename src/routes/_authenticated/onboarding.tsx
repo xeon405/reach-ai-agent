@@ -232,7 +232,7 @@ function Onboarding() {
     }
 
     toast.success("Your AI agent is configured and ready!");
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/office" });
   }
 
   const canNext = () => {

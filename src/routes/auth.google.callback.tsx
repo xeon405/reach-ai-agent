@@ -33,7 +33,7 @@ function GoogleCallbackPage() {
         .select("onboarded")
         .eq("id", userId)
         .maybeSingle();
-      navigate({ to: p?.onboarded ? "/dashboard" : "/onboarding" });
+      navigate({ to: p?.onboarded ? "/office" : "/onboarding" });
     }
 
     // supabase-js exchanges the ?code= in the URL automatically

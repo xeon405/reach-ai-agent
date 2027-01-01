@@ -1188,9 +1188,69 @@
   }
 }
 
+/* Virtual office — gentle ambient motion for agents and parcels.
+   Purely decorative: motion never carries meaning and is disabled when the
+   visitor prefers reduced motion. */
+@keyframes office-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+.office-bob {
+  animation: office-bob 3.4s ease-in-out infinite;
+  transform-origin: 50% 92%;
+}
+@keyframes office-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-5deg);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translateY(-5px) rotate(4deg);
+    opacity: 1;
+  }
+}
+.office-float {
+  animation: office-float 2.9s ease-in-out infinite;
+}
+.office-delay-2 {
+  animation-delay: 1.1s;
+}
+@keyframes office-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+.office-dot {
+  animation: office-dot 1.5s ease-in-out infinite;
+}
+.office-dot-2 {
+  animation-delay: 0.18s;
+}
+.office-dot-3 {
+  animation-delay: 0.36s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-fade-in {
+    animation: none;
+  }
+  .office-bob,
+  .office-float,
+  .office-dot {
     animation: none;
   }
   .reveal {

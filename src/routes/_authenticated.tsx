@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import {
   LayoutDashboard,
+  Building2,
   Users,
   Megaphone,
   Mail,
@@ -35,6 +36,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const nav = [
+  { tKey: "app_office", url: "/office", icon: Building2 },
   { tKey: "app_dash", url: "/dashboard", icon: LayoutDashboard },
   { tKey: "app_agent", url: "/agent", icon: Sparkles },
   { tKey: "app_leads", url: "/leads", icon: Users },
@@ -51,6 +53,7 @@ const nav = [
 const adminNav = { tKey: "app_admin", url: "/admin", icon: ShieldCheck } as const;
 
 const pageTitles: Array<[string, string]> = [
+  ["/office", "Office"],
   ["/dashboard", "Dashboard"],
   ["/agent", "Agent"],
   ["/leads", "Contacts"],
@@ -208,8 +211,8 @@ function AuthenticatedLayout() {
           )}
         >
           <Link
-            to="/dashboard"
-            title={collapsed ? "OutshipAi — Dashboard" : undefined}
+            to="/office"
+            title={collapsed ? "OutshipAi — Office" : undefined}
             className={cn(
               "flex min-w-0 items-center gap-2",
               !collapsed && "overflow-hidden"
@@ -347,7 +350,7 @@ function AuthenticatedLayout() {
             />
             <div className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85%] flex-col border-r border-sidebar-border/70 bg-sidebar text-sidebar-foreground shadow-2xl lg:hidden">
               <div className="flex h-16 shrink-0 items-center justify-between px-4">
-                <Link to="/dashboard" onClick={() => setMenuOpen(false)}>
+                <Link to="/office" onClick={() => setMenuOpen(false)}>
                   <Logo className="text-sidebar-foreground" />
                 </Link>
                 <button

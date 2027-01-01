@@ -69,7 +69,7 @@ function AuthPage() {
   useEffect(() => {
     if (mode === "recovery") return;
     supabase.auth.getSession().then(({ data }) => {
-      if (data.session) navigate({ to: "/dashboard" });
+      if (data.session) navigate({ to: "/office" });
     });
   }, [navigate, mode]);
 
@@ -91,7 +91,7 @@ function AuthPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     toast.success("Welcome back!");
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/office" });
   }
 
   async function handleSignUp(e: React.FormEvent) {
@@ -154,7 +154,7 @@ function AuthPage() {
     setPassword("");
     setConfirm("");
     toast.success(t("auth_reset_done"));
-    navigate({ to: "/dashboard" });
+    navigate({ to: "/office" });
   }
 
   // Attribute signup to the referral link (?ref=CODE) if present — credits the referrer
