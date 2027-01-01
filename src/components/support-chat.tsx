@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 type Msg = { role: "user" | "assistant"; content: string; fast?: boolean };
@@ -209,10 +210,10 @@ export function SupportChat() {
     if (loading) return;
     if (!window.confirm("Delete this conversation? This cannot be undone.")) return;
     const threadId = loadThreadId();
-    try {
-      if (threadId) {
+    if (threadId) {
+      try {
         const headers = await authHeaders();
-        await fetch(
+        const res = await fetch(
           `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/support-chat`,
           {
             method: "POST",
@@ -224,12 +225,27 @@ export function SupportChat() {
             body: JSON.stringify({ thread_id: threadId, action: "delete" }),
           }
         );
+        if (!res.ok) {
+          let message = `Could not delete the conversation (${res.status})`;
+          try {
+            const data = await res.json();
+            if (data?.error) message = data.error;
+          } catch {
+            // Keep the status-based message when the body isn't JSON.
+          }
+          toast.error(message);
+          return;
+        }
+      } catch {
+        toast.error("Could not delete the conversation. Check your connection and try again.");
+        return;
       }
-    } catch { /* still clear locally even if the request failed */ }
+    }
     storeThreadId(null);
     persistMessages([WELCOME]);
     setMessages([WELCOME]);
     setInput("");
+    toast.success("Conversation deleted");
   }
 
   return (

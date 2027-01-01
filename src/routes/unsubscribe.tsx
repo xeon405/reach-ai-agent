@@ -12,6 +12,9 @@ export const Route = createFileRoute("/unsubscribe")({
   component: UnsubscribePage,
 });
 
+const SUPABASE_URL =
+  (import.meta.env.VITE_SUPABASE_URL as string) || "https://zvohdvopmvzsujktrdmu.supabase.co";
+
 function UnsubscribePage() {
   const [state, setState] = useState<"working" | "done" | "error">("working");
 
@@ -21,7 +24,7 @@ function UnsubscribePage() {
     if (!l) { setState("error"); return; }
     const t = params.get("t") ?? "";
     fetch(
-      `https://zvohdvopmvzsujktrdmu.supabase.co/functions/v1/unsubscribe?l=${encodeURIComponent(l)}&c=${encodeURIComponent(params.get("c") ?? "")}&t=${encodeURIComponent(t)}`,
+      `${SUPABASE_URL}/functions/v1/unsubscribe?l=${encodeURIComponent(l)}&c=${encodeURIComponent(params.get("c") ?? "")}&t=${encodeURIComponent(t)}`,
       { method: "POST", headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string } }
     )
       .then((r) => setState(r.ok ? "done" : "error"))

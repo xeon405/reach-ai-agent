@@ -16,20 +16,29 @@ function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-async function postToServer(payload: unknown) {
-  if (!PUSH_URL) return null;
+async function postToServer(payload: unknown): Promise<{ ok: boolean; reason?: string }> {
+  if (!PUSH_URL) return { ok: false, reason: "Push notifications are not configured." };
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData.session?.access_token;
-  if (!token) return null;
+  if (!token) return { ok: false, reason: "Sign in to manage push notifications." };
   const res = await fetch(PUSH_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string,
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
   });
-  return res.ok ? await res.json() : null;
+  if (res.ok) return { ok: true };
+  let reason = `Server returned ${res.status}`;
+  try {
+    const body = await res.json();
+    if (body?.error) reason = body.error;
+  } catch {
+    // Keep the status-based message when the body isn't JSON.
+  }
+  return { ok: false, reason };
 }
 
 function supportsPush(): boolean {
@@ -51,12 +60,16 @@ export function usePushNotifications() {
   // copy fresh when a device/hash changes or a session was deleted.
   const autoSync = useCallback(async () => {
     if (!supportsPush()) return;
-    const sub = await getSubscription();
-    if (sub) {
-      await postToServer({
-        enabled: true,
-        subscription: { endpoint: sub.endpoint, keys: sub.toJSON() as { p256dh: string; auth: string } },
-      });
+    try {
+      const sub = await getSubscription();
+      if (sub) {
+        await postToServer({
+          enabled: true,
+          subscription: { endpoint: sub.endpoint, keys: sub.toJSON() as { p256dh: string; auth: string } },
+        });
+      }
+    } catch {
+      // Best effort: the settings toggle can still sync it later.
     }
   }, [getSubscription]);
 
@@ -78,17 +91,36 @@ export function usePushNotifications() {
       const perm = await Notification.requestPermission();
       if (perm !== "granted") return { ok: false, reason: perm === "denied" ? "Permission was denied." : "Permission was blocked." };
       let sub = await reg.pushManager.getSubscription();
+      let createdHere = false;
       if (!sub) {
-        const keyRes = await fetch(PUSH_URL);
+        const keyRes = await fetch(PUSH_URL, {
+          headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string },
+        });
+        if (!keyRes.ok) throw new Error(`Could not load push settings (${keyRes.status})`);
         const keyJson = await keyRes.json();
         if (!keyJson?.vapidPublicKey) throw new Error("Missing VAPID public key");
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(keyJson.vapidPublicKey),
         });
+        createdHere = true;
       }
       const json = sub.toJSON() as { endpoint: string; keys?: { p256dh: string; auth: string } };
-      await postToServer({ enabled: true, subscription: { endpoint: json.endpoint, keys: json.keys } });
+      const saved = await postToServer({
+        enabled: true,
+        subscription: { endpoint: json.endpoint, keys: json.keys },
+      });
+      if (!saved.ok) {
+        if (createdHere) {
+          try {
+            await sub.unsubscribe();
+          } catch {
+            // Ignore cleanup failures; the server didn't store the subscription anyway.
+          }
+        }
+        setActive(false);
+        return { ok: false, reason: saved.reason ?? "Could not save this device on the server." };
+      }
       setActive(true);
       return { ok: true };
     } catch (err) {
@@ -98,18 +130,23 @@ export function usePushNotifications() {
     }
   }
 
-  async function disable(): Promise<{ ok: boolean }> {
+  async function disable(): Promise<{ ok: boolean; reason?: string }> {
     setBusy(true);
     try {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) await sub.unsubscribe();
-      await postToServer({ enabled: false });
+      const saved = await postToServer({ enabled: false });
       setActive(false);
+      if (!saved.ok) {
+        return {
+          ok: false,
+          reason: saved.reason ?? "Removed on this device, but the server could not be updated.",
+        };
+      }
       return { ok: true };
-    } catch {
-      setActive(false);
-      return { ok: true };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : "Could not disable notifications." };
     } finally {
       setBusy(false);
     }

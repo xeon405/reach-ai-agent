@@ -659,8 +659,12 @@ function SettingsPage() {
                   push.refresh();
                 }
               } else {
-                await push.disable();
-                toast.success("Notifications disabled on this device.");
+                const res = await push.disable();
+                if (res.ok) toast.success("Notifications disabled on this device.");
+                else {
+                  toast.error(res.reason ?? "Couldn't disable notifications.");
+                  push.refresh();
+                }
               }
             }}
             className="shrink-0 self-start sm:self-auto"
