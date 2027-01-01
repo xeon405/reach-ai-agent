@@ -222,6 +222,7 @@ function Dashboard() {
   const [suppressions, setSuppressions] = useState<SuppressRow[]>([]);
   const [meetings, setMeetings] = useState<MeetingRow[]>([]);
   const [profile, setProfile] = useState<{ gmail_connected: boolean | null } | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState<number>(3650);
   const [campaignFilter, setCampaignFilter] = useState<string>("all");
@@ -231,11 +232,74 @@ function Dashboard() {
     loadAll();
   }, []);
 
+  // Keep alerts and the unread badge in sync with the notification bell (and
+  // with owner_alerts changes from other sends/tabs) instead of a stale mount
+  // snapshot.
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel("dashboard_alerts_live_" + userId)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "owner_alerts",
+          filter: `user_id=eq.${userId}`,
+        },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            const row = payload.new as AlertRow;
+            setAlerts((prev) => (prev.some((a) => a.id === row.id) ? prev : [row, ...prev].slice(0, 100)));
+          } else if (payload.eventType === "UPDATE") {
+            const row = payload.new as AlertRow;
+            setAlerts((prev) => prev.map((a) => (a.id === row.id ? { ...a, ...row } : a)));
+          } else if (payload.eventType === "DELETE") {
+            const old = payload.old as { id?: number };
+            if (old.id) setAlerts((prev) => prev.filter((a) => a.id !== old.id));
+          }
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId]);
+
+  async function refreshAlerts() {
+    const { data } = await supabase
+      .from("owner_alerts")
+      .select("id, lead_id, kind, title, body, priority, read, created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (data) setAlerts((data as AlertRow[]) ?? []);
+  }
+
+  async function markAlertRead(id: number) {
+    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, read: true } : a)));
+    const { error } = await supabase.from("owner_alerts").update({ read: true }).eq("id", id);
+    if (error) {
+      toast.error("Could not mark alert read");
+      void refreshAlerts();
+    }
+  }
+
+  async function markAllAlertsRead() {
+    if (!userId) return;
+    setAlerts((prev) => prev.map((a) => ({ ...a, read: true })));
+    const { error } = await supabase.from("owner_alerts").update({ read: true }).eq("user_id", userId);
+    if (error) {
+      toast.error("Could not mark alerts read");
+      void refreshAlerts();
+    }
+  }
+
   async function loadAll() {
     setLoading(true);
     try {
       const { data: authData } = await supabase.auth.getUser();
       const uid = authData.user?.id;
+      setUserId(uid ?? null);
       const [leadsR, emailsR, campsR, clsR, auditR, alertR, trackR, supR, meetR, profileR] =
         await Promise.all([
           supabase
@@ -769,7 +833,11 @@ function Dashboard() {
           <Button
             variant="outline"
             className="rounded-full"
-            onClick={() => setAlertPanelOpen(!alertPanelOpen)}
+            onClick={() => {
+              const next = !alertPanelOpen;
+              setAlertPanelOpen(next);
+              if (next) void refreshAlerts();
+            }}
           >
             <Bell className="h-4 w-4" /> Alerts
             {unreadAlerts > 0 && (
@@ -833,15 +901,26 @@ function Dashboard() {
       {/* Alerts Panel */}
       {alertPanelOpen && (
         <div className="max-h-96 space-y-3 overflow-y-auto rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-card)]">
-          <h2 className="text-base font-semibold text-foreground">Recent alerts</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-foreground">Recent alerts</h2>
+            {fAlerts.some((a) => !a.read) && (
+              <Button variant="ghost" size="sm" onClick={() => void markAllAlertsRead()}>
+                Mark all read
+              </Button>
+            )}
+          </div>
           {fAlerts.length === 0 ? (
             <p className="text-base text-muted-foreground">No alerts in this period.</p>
           ) : (
             <div className="divide-y divide-border">
               {fAlerts.slice(0, 20).map((a) => (
-                <div
+                <button
                   key={a.id}
-                  className={`flex items-start gap-3 py-2.5 ${a.read ? "opacity-50" : ""}`}
+                  type="button"
+                  onClick={() => { if (!a.read) void markAlertRead(a.id); }}
+                  disabled={a.read}
+                  title={a.read ? "Read" : "Click to mark read"}
+                  className={`flex w-full items-start gap-3 py-2.5 text-left ${a.read ? "cursor-default opacity-50" : "hover:bg-muted/40"}`}
                 >
                   <div
                     className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.read ? "bg-muted" : a.priority === "high" ? "bg-red-500" : "bg-blue-500"}`}
@@ -855,7 +934,7 @@ function Dashboard() {
                       {new Date(a.created_at).toLocaleString()}
                     </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}

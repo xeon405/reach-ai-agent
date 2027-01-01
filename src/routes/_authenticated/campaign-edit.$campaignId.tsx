@@ -19,6 +19,7 @@ function CampaignEditPage() {
   const { campaignId } = Route.useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: "",
@@ -33,8 +34,10 @@ function CampaignEditPage() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("campaigns").select("*").eq("id", campaignId).single();
-      if (data) {
+      const { data, error } = await supabase.from("campaigns").select("*").eq("id", campaignId).maybeSingle();
+      if (error || !data) {
+        setNotFound(true);
+      } else {
         setForm({
           name: data.name ?? "",
           status: data.status ?? "active",
@@ -60,7 +63,8 @@ function CampaignEditPage() {
       const { error } = await supabase.storage.from("campaign-images").upload(path, file);
       if (error) throw new Error(error.message);
       const { data: urlData } = supabase.storage.from("campaign-images").getPublicUrl(path);
-      await supabase.from("campaigns").update({ campaign_image_url: urlData.publicUrl }).eq("id", campaignId);
+      const { error: saveErr } = await supabase.from("campaigns").update({ campaign_image_url: urlData.publicUrl }).eq("id", campaignId);
+      if (saveErr) throw new Error(saveErr.message);
       setImageUrl(urlData.publicUrl);
       toast.success("Image uploaded");
     } catch (err: unknown) {
@@ -71,23 +75,29 @@ function CampaignEditPage() {
   }
 
   async function removeImage() {
-    await supabase.from("campaigns").update({ campaign_image_url: null }).eq("id", campaignId);
+    const { error } = await supabase.from("campaigns").update({ campaign_image_url: null }).eq("id", campaignId);
+    if (error) {
+      toast.error(error.message || "Could not remove image");
+      return;
+    }
     setImageUrl(null);
   }
 
   async function save() {
     if (!form.name.trim()) { toast.error("Campaign name is required"); return; }
     setSaving(true);
-    const { error } = await supabase.from("campaigns").update({
+    const { data, error } = await supabase.from("campaigns").update({
       name: form.name.trim(),
       status: form.status,
       ab_test: form.ab_test,
       autopilot: form.autopilot,
       followups_enabled: form.followups_enabled,
+      tone: form.tone || null,
       campaign_image_url: imageUrl,
-    }).eq("id", campaignId);
+    }).eq("id", campaignId).select("id");
     setSaving(false);
-    if (error) toast.error("Could not update campaign");
+    if (error) toast.error(error.message || "Could not update campaign");
+    else if (!data?.length) toast.error("Campaign not found");
     else {
       toast.success("Campaign updated");
       navigate({ to: "/campaigns" });
@@ -114,6 +124,22 @@ function CampaignEditPage() {
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="h-10 w-full" />
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate({ to: "/campaigns" })}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <h1 className="text-2xl font-bold tracking-tight">Edit Campaign</h1>
+        </div>
+        <div className="rounded-lg border border-dashed border-border p-10 text-center text-muted-foreground">
+          Campaign not found.
         </div>
       </div>
     );

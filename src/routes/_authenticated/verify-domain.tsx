@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeJson } from "@/lib/invoke";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,18 +39,21 @@ function VerifyDomainPage() {
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user) return;
-      const { data: p } = await supabase
-        .from("profiles")
-        .select("company, domain_required, domain_verified")
-        .eq("id", data.user.id)
-        .single();
-      if (p) {
-        setRequired(Boolean(p.domain_required));
-        setVerified(Boolean(p.domain_verified));
-        setCompany(p.company ?? "");
+      try {
+        if (!data.user) return;
+        const { data: p } = await supabase
+          .from("profiles")
+          .select("company, domain_required, domain_verified")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        if (p) {
+          setRequired(Boolean(p.domain_required));
+          setVerified(Boolean(p.domain_verified));
+          setCompany(p.company ?? "");
+        }
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
   }, []);
 
@@ -58,27 +62,14 @@ function VerifyDomainPage() {
     if (!value) return;
     setBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("domain-verify", {
-        body: { action: "start", domain: value },
-      });
-      if (error || data?.error) {
-        const code = data?.error ?? "";
-        if (code === "freemail_not_allowed") {
-          toast.error(
-            "That's a personal email provider, not a business domain. Use the domain your business owns, e.g. yourcompany.com.",
-          );
-        } else if (code === "domain_unavailable") {
-          toast.error(
-            "That domain is already verified by another account. If it's yours, contact support.",
-          );
-        } else if (code === "invalid_domain") {
-          toast.error("That doesn't look like a domain. Try the form yourcompany.com.");
-        } else {
-          toast.error("Could not start verification. Try again.");
-        }
-        return;
-      }
-      if (data?.verified) {
+      const data = await invokeJson<{
+        verified?: boolean;
+        domain: string;
+        record_type: string;
+        record_name: string;
+        record_value: string;
+      }>("domain-verify", { action: "start", domain: value });
+      if (data.verified) {
         setVerified(true);
         toast.success("This domain is already verified.");
         return;
@@ -89,6 +80,21 @@ function VerifyDomainPage() {
         record_name: data.record_name,
         record_value: data.record_value,
       });
+    } catch (err) {
+      const code = err instanceof Error ? err.message : "";
+      if (code === "freemail_not_allowed") {
+        toast.error(
+          "That's a personal email provider, not a business domain. Use the domain your business owns, e.g. yourcompany.com.",
+        );
+      } else if (code === "domain_unavailable") {
+        toast.error(
+          "That domain is already verified by another account. If it's yours, contact support.",
+        );
+      } else if (code === "invalid_domain") {
+        toast.error("That doesn't look like a domain. Try the form yourcompany.com.");
+      } else {
+        toast.error("Could not start verification. Try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -98,19 +104,16 @@ function VerifyDomainPage() {
     if (!record) return;
     setChecking(true);
     try {
-      const { data, error } = await supabase.functions.invoke("domain-verify", {
-        body: { action: "check", domain: record.domain },
+      const data = await invokeJson<{ verified?: boolean; reason?: string }>("domain-verify", {
+        action: "check",
+        domain: record.domain,
       });
-      if (error || data?.error) {
-        toast.error("Could not check the record. Try again in a minute.");
-        return;
-      }
-      if (data?.verified) {
+      if (data.verified) {
         setVerified(true);
         toast.success("Domain verified. You can send now.");
         return;
       }
-      if (data?.reason === "record_mismatch") {
+      if (data.reason === "record_mismatch") {
         toast.error(
           "We found a TXT record at that name, but the value doesn't match. Copy the value exactly.",
         );
@@ -119,6 +122,8 @@ function VerifyDomainPage() {
           "Record not found yet. DNS can take a few minutes — save it, wait, then try again.",
         );
       }
+    } catch {
+      toast.error("Could not check the record. Try again in a minute.");
     } finally {
       setChecking(false);
     }

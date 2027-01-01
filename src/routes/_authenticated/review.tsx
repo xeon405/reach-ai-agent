@@ -9,6 +9,7 @@ import { ReviewModeCard } from "@/components/review-mode-card";
 import { WhyThisEmail, type ProofBlocked, type ProofClaim, type ProofFact } from "@/components/why-this-email";
 import { Check, Clock, Loader2, MailQuestion, X } from "lucide-react";
 import { toast } from "sonner";
+import { invokeJson } from "@/lib/invoke";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -93,11 +94,7 @@ function ReviewPage() {
   async function decide(id: string, action: "approve" | "skip") {
     setBusy(id);
     try {
-      const { data, error } = await supabase.functions.invoke("review-queue", {
-        body: { id, action },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(String(data.error));
+      await invokeJson<{ ok?: boolean; id?: string }>("review-queue", { id, action });
       setRows((prev) => prev.filter((r) => r.id !== id));
       if (action === "approve") {
         toast.success("Approved. It will be sent shortly. If today's limit is reached, it waits for tomorrow.");

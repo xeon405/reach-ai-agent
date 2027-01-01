@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeJson } from "@/lib/invoke";
 import { buildGmailAuthUrl } from "@/lib/gmail-oauth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +34,13 @@ function CopyField({ label, value }: { label: string; value: string }) {
       <button
         type="button"
         className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline"
-        onClick={() => {
-          navigator.clipboard.writeText(value);
-          toast.success(`${label} copied`);
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            toast.success(`${label} copied`);
+          } catch {
+            toast.error("Could not copy — select the value and copy manually");
+          }
         }}
       >
         Copy
@@ -98,7 +103,7 @@ function SettingsPage() {
   const [targetCustomer, setTargetCustomer] = useState("");
   const [jobTitles, setJobTitles] = useState("");
   const [industries, setIndustries] = useState("");
-  const [companySize, setCompanySize] = useState("1-50");
+  const [companySize, setCompanySize] = useState("1-10");
   const [countries, setCountries] = useState<string[]>([]);
   const [cities, setCities] = useState("");
   const [communicationStyle, setCommunicationStyle] = useState("");
@@ -124,6 +129,8 @@ function SettingsPage() {
         supabase.from("referrals").select("*").eq("referrer_id", uid),
         supabase.from("user_rules").select("*").eq("user_id", uid),
       ]);
+      const failed = [profile, campaigns, leads, emails, referrals, rules].find((r) => r.error);
+      if (failed?.error) throw new Error(failed.error.message);
       const bundle = {
         exported_at: new Date().toISOString(),
         note: "Full export of your OutshipAi data. Gmail access tokens are intentionally excluded — disconnect in Settings or via Google Account to revoke them.",
@@ -179,7 +186,10 @@ function SettingsPage() {
         setTargetCustomer(p.target_customer ?? "");
         setCountries((p.icp as Record<string, string[]> | null)?.countries ?? []);
         setCities((p.cities ?? []).join(", "));
-        setCompanySize((p.icp as Record<string, string> | null)?.companySize ?? "1-50");
+        const savedSize = (p.icp as Record<string, string> | null)?.companySize;
+        setCompanySize(
+          savedSize && ["1-10", "10-50", "50-200", "200+"].includes(savedSize) ? savedSize : "1-10",
+        );
         setJobTitles((p.icp as Record<string, string> | null)?.jobTitle ?? "");
         setIndustries((p.icp as Record<string, string> | null)?.industry ?? "");
         setCommunicationStyle(p.communication_style ?? "");
@@ -216,10 +226,9 @@ function SettingsPage() {
   async function disconnectGmail() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return;
-    const { error } = await supabase.functions.invoke("gmail-oauth", {
-      body: { action: "disconnect" },
-    });
-    if (error) {
+    try {
+      await invokeJson<{ disconnected?: boolean }>("gmail-oauth", { action: "disconnect" });
+    } catch {
       toast.error("Could not disconnect Gmail. Try again.");
       return;
     }
@@ -240,7 +249,11 @@ function SettingsPage() {
     }
     setSaving(true);
     const { data: u } = await supabase.auth.getUser();
-    if (!u.user) return;
+    if (!u.user) {
+      setSaving(false);
+      toast.error("Your session expired — sign in again to save settings.");
+      return;
+    }
     const { error } = await supabase
       .from("profiles")
       .update({
@@ -277,13 +290,16 @@ function SettingsPage() {
     if (!confirm("Permanently delete your account and ALL your data? This cannot be undone."))
       return;
     try {
-      const { error } = await supabase.functions.invoke("delete-account", { body: {} });
-      if (error) throw error;
+      await invokeJson<{ deleted?: boolean }>("delete-account", {});
       await supabase.auth.signOut();
       toast.success("Account and all data permanently deleted.");
       navigate({ to: "/" });
-    } catch {
-      toast.error("Could not delete account. Please contact support.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error && err.message
+          ? `Could not delete account: ${err.message}. Please contact support.`
+          : "Could not delete account. Please contact support.",
+      );
     }
   }
 
@@ -600,9 +616,13 @@ function SettingsPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/auth?ref=${referral}`);
-                    toast.success("Invite link copied!");
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(`${window.location.origin}/auth?ref=${referral}`);
+                      toast.success("Invite link copied!");
+                    } catch {
+                      toast.error("Could not copy — select the link and copy it manually");
+                    }
                   }}
                 >
                   Copy

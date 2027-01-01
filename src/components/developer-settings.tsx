@@ -63,10 +63,14 @@ function CopyLine({ value }: { value: string }) {
       <button
         type="button"
         className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
-        onClick={() => {
-          navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          } catch {
+            toast.error("Could not copy — select the value and copy it manually");
+          }
         }}
       >
         {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}

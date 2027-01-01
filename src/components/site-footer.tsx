@@ -79,7 +79,7 @@ export function SiteFooter() {
         </div>
         <div className="mt-8 flex flex-col items-center justify-between gap-2 border-t border-border/50 pt-5 text-xs text-muted-foreground sm:mt-10 sm:flex-row sm:text-sm">
           <span>© 2026 OutshipAi. All rights reserved.</span>
-          <span>One-time payments · 14-day money-back guarantee</span>
+          <span>Monthly plans · cancel anytime · 14-day money-back guarantee</span>
         </div>
       </div>
     </footer>

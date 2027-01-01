@@ -23,7 +23,7 @@ import {
   Search,
   type LucideIcon,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeJson } from "@/lib/invoke";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -397,12 +397,10 @@ function AgentPage() {
   async function loadConversations(): Promise<Conversation[]> {
     setConvsBusy(true);
     try {
-      const { data, error } = await supabase.functions.invoke("agent", {
-        body: { action: "conversations" },
+      const data = await invokeJson<{ conversations?: Conversation[] }>("agent", {
+        action: "conversations",
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
-      const list = (data?.conversations ?? []) as Conversation[];
+      const list = (data.conversations ?? []) as Conversation[];
       setConvs(list);
       return list;
     } catch {
@@ -415,20 +413,24 @@ function AgentPage() {
   /** Re-open a saved thread and show it exactly as it was. */
   async function openConversation(id: string) {
     setConvsOpen(false);
-    const { data, error } = await supabase.functions.invoke("agent", {
-      body: { action: "history", conversationId: id },
-    });
-    if (error || data?.error) return;
-    const msgs = (data?.messages ?? []) as StoredMessage[];
-    setConvId(id);
-    setBubbles(
-      msgs.map((m) => ({
-        id: m.id,
-        role: m.role,
-        text: m.content,
-        usedAi: m.usedAi,
-      })),
-    );
+    try {
+      const data = await invokeJson<{ messages?: StoredMessage[] }>("agent", {
+        action: "history",
+        conversationId: id,
+      });
+      const msgs = (data.messages ?? []) as StoredMessage[];
+      setConvId(id);
+      setBubbles(
+        msgs.map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: m.content,
+          usedAi: m.usedAi,
+        })),
+      );
+    } catch {
+      // Keep the current thread on screen; nothing was lost.
+    }
   }
 
   async function deleteConversation(id: string) {
@@ -437,10 +439,7 @@ function AgentPage() {
     setConvs((c) => c.filter((x) => x.id !== id));
     setDeleting(id);
     try {
-      const { data, error } = await supabase.functions.invoke("agent", {
-        body: { action: "conversation_delete", conversationId: id },
-      });
-      if (error || data?.error) throw new Error(data?.error ?? error?.message);
+      await invokeJson<{ ok?: boolean }>("agent", { action: "conversation_delete", conversationId: id });
       if (id === convId) {
         setBubbles([]);
         setConvId(null);
@@ -472,12 +471,10 @@ function AgentPage() {
     setLearnedBusy(true);
     setLearnedError(false);
     try {
-      const { data, error } = await supabase.functions.invoke("agent", {
-        body: { action: "learned_list" },
+      const data = await invokeJson<{ learned?: Learned[] }>("agent", {
+        action: "learned_list",
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
-      setLearned((data?.learned ?? []) as Learned[]);
+      setLearned((data.learned ?? []) as Learned[]);
     } catch {
       // Do NOT fall back to an empty list. An empty list claims "the agent has
       // learned nothing", which is a different and false statement when the
@@ -491,7 +488,7 @@ function AgentPage() {
   async function forgetPhrase(id: number) {
     setLearned((l) => l.filter((x) => x.id !== id));
     try {
-      await supabase.functions.invoke("agent", { body: { action: "learned_forget", id } });
+      await invokeJson("agent", { action: "learned_forget", id });
     } catch {
       await loadLearned();
     }
@@ -508,13 +505,20 @@ function AgentPage() {
     }
 
     try {
-      const { data, error } = await supabase.functions.invoke("agent", {
-        body: { message: trimmed, conversationId: convId, confirm, viaMenu },
-      });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
+      const data = await invokeJson<{
+        conversationId?: string;
+        text?: string;
+        rows?: Row[];
+        pending?: boolean;
+        asked?: boolean;
+        askLabel?: unknown;
+        options?: AgentOption[];
+        usedAi?: boolean;
+        source?: string;
+        limitHit?: boolean;
+      }>("agent", { message: trimmed, conversationId: convId, confirm, viaMenu });
 
-      if (data?.conversationId) setConvId(data.conversationId);
+      if (data.conversationId) setConvId(data.conversationId);
       // Keep the chat list fresh so a new thread shows up straight away.
       if (!confirm) void loadConversations();
 

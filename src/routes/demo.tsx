@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { invokeJson } from "@/lib/invoke";
 import { SiteHeader } from "@/components/site-header";
 import { EnOnlyNotice } from "@/components/EnOnlyNotice";
 import { SiteFooter } from "@/components/site-footer";
@@ -61,12 +61,8 @@ function DemoPage() {
     setError(null);
     setResult(null);
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke("demo", {
-        body: { url: url.trim() },
-      });
-      if (invokeError) throw new Error(invokeError.message);
-      if (data?.error) throw new Error(String(data.error));
-      setResult(data as DemoResult);
+      const data = await invokeJson<DemoResult>("demo", { url: url.trim() });
+      setResult(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The demo could not run. Try again.");
     } finally {

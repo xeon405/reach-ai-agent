@@ -116,7 +116,11 @@ function CampaignReviewPage() {
     return profile.emails_sent_date === today ? (profile.emails_sent_today ?? 0) : 0;
   })();
 
-  const estimatedBatches = Math.ceil(Math.max(0, stats.eligible - (dailyLimit - todaySent)) / dailyLimit) + 1;
+  const remainingToday = Math.max(0, dailyLimit - todaySent);
+  const instantDelivery = campaign?.delivery === "instant";
+  const estimatedBatches = instantDelivery
+    ? (stats.eligible <= remainingToday ? 1 : 1 + Math.ceil((stats.eligible - remainingToday) / dailyLimit))
+    : Math.ceil(Math.max(0, stats.eligible - remainingToday) / dailyLimit) + 1;
 
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -131,7 +135,8 @@ function CampaignReviewPage() {
       if (uploadErr) throw new Error(uploadErr.message);
       const { data: urlData } = supabase.storage.from("campaign-images").getPublicUrl(path);
       const publicUrl = urlData.publicUrl;
-      await supabase.from("campaigns").update({ campaign_image_url: publicUrl }).eq("id", campaignId);
+      const { error: saveErr } = await supabase.from("campaigns").update({ campaign_image_url: publicUrl }).eq("id", campaignId);
+      if (saveErr) throw new Error(saveErr.message);
       setImageUrl(publicUrl);
       setCampaign((c) => c ? { ...c, campaign_image_url: publicUrl } : c);
       toast.success("Image uploaded");
@@ -143,7 +148,11 @@ function CampaignReviewPage() {
   }
 
   async function removeImage() {
-    await supabase.from("campaigns").update({ campaign_image_url: null }).eq("id", campaignId);
+    const { error } = await supabase.from("campaigns").update({ campaign_image_url: null }).eq("id", campaignId);
+    if (error) {
+      toast.error(error.message || "Could not remove image");
+      return;
+    }
     setImageUrl(null);
     setCampaign((c) => c ? { ...c, campaign_image_url: null } : c);
     toast.success("Image removed");
@@ -155,20 +164,24 @@ function CampaignReviewPage() {
     setPreviewProof(null);
     setGeneratingPreview(true);
     try {
-      const { data, error } = await supabase.functions.invoke("generate-email", {
-        body: {
-          leadId: lead.id,
-          // A blank name is blank — never the placeholder "there", which
-          // produced "Hi There," and a bogus fact named "there".
-          leadName: lead.name ?? "",
-          leadCompany: lead.company ?? "",
-          leadJobTitle: lead.job_title ?? "",
-          yourCompany: profile?.name ?? "OutshipAi",
-          yourOffer: profile?.offer ?? "our service",
-        },
+      const data = await invokeJson<{
+        content?: string;
+        subject?: string;
+        facts?: ProofFact[];
+        claims?: ProofClaim[];
+        blocked?: ProofBlocked[];
+        fallback_used?: boolean;
+        error?: string;
+      }>("generate-email", {
+        leadId: lead.id,
+        // A blank name is blank — never the placeholder "there", which
+        // produced "Hi There," and a bogus fact named "there".
+        leadName: lead.name ?? "",
+        leadCompany: lead.company ?? "",
+        leadJobTitle: lead.job_title ?? "",
+        yourCompany: profile?.name ?? "OutshipAi",
+        yourOffer: profile?.offer ?? "our service",
       });
-      if (error) throw new Error(error.message);
-      if (data?.error) throw new Error(data.error);
       const body = data.content ?? "";
       setPreviewProof({
         facts: Array.isArray(data?.facts) ? data.facts : [],
@@ -343,7 +356,13 @@ function CampaignReviewPage() {
             <span className="text-xs text-muted-foreground">Estimated Window</span>
             <p className="text-sm font-medium flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 shrink-0" />
-              ~{estimatedBatches} day{estimatedBatches !== 1 ? "s" : ""} (business hours only)
+              {stats.eligible === 0
+                ? "—"
+                : instantDelivery
+                  ? estimatedBatches === 1
+                    ? "Today — sends immediately on launch"
+                    : `~${estimatedBatches} days (today, then daily limit)`
+                  : `~${estimatedBatches} day${estimatedBatches !== 1 ? "s" : ""} (business hours only)`}
             </p>
           </div>
         </div>
@@ -526,7 +545,9 @@ function CampaignReviewPage() {
             <p className="text-muted-foreground text-xs">
               {stats.invalid > 0 && `${stats.invalid} invalid excluded. `}
               {stats.risky > 0 && `${stats.risky} risky will be sent with caution. `}
-              Gmail sends one by one during business hours.
+              {instantDelivery
+                ? "Instant send — Gmail sends one by one right after launch (daily limit, review mode and quiet hours still apply)."
+                : "Gmail sends one by one during business hours."}
             </p>
           </div>
           <Button

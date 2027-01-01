@@ -23,7 +23,10 @@ export const Route = createFileRoute("/status")({
 
 type CheckState = "checking" | "up" | "down";
 
-const FN = "https://zvohdvopmvzsujktrdmu.supabase.co/functions/v1";
+const SUPABASE_URL = (
+  (import.meta.env.VITE_SUPABASE_URL as string) || "https://zvohdvopmvzsujktrdmu.supabase.co"
+).replace(/\/$/, "");
+const FN = `${SUPABASE_URL}/functions/v1`;
 
 function StatusPage() {
   const [rows, setRows] = useState<{ name: string; detail: string; state: CheckState; ms: number | null }[]>([
@@ -52,8 +55,11 @@ function StatusPage() {
 
     await Promise.allSettled([
       ping(0, () => fetch(window.location.origin).then((res) => { if (!res.ok) throw new Error(); })),
-      ping(1, () => fetch("https://zvohdvopmvzsujktrdmu.supabase.co/auth/v1/health", { headers: key }).then((res) => { if (!res.ok) throw new Error(); })),
-      ping(2, async () => { await supabase.rpc("public_stats"); }),
+      ping(1, () => fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: key }).then((res) => { if (!res.ok) throw new Error(); })),
+      ping(2, async () => {
+        const { error } = await supabase.rpc("public_stats");
+        if (error) throw error;
+      }),
       ping(3, () => fetch(`${FN}/send-worker?health=1`).then((res) => { if (!res.ok) throw new Error(); })),
       ping(4, () => fetch(`${FN}/inbox-agent?health=1`).then((res) => { if (!res.ok) throw new Error(); })),
       ping(5, () => fetch(`${FN}/send-worker?health=1&engine=followups`).then((res) => { if (!res.ok) throw new Error(); })),

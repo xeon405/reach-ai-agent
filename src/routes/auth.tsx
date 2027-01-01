@@ -103,6 +103,13 @@ function AuthPage() {
     setLoading(false);
     if (error) return toast.error(error.message);
     await creditReferral();
+    if (data.session) {
+      // Email confirmation is off in this project: the session is live, so
+      // continue straight into onboarding instead of telling them to check mail.
+      toast.success("Account created!");
+      navigate({ to: "/onboarding" });
+      return;
+    }
     toast.success(t("auth_check_email"));
   }
 

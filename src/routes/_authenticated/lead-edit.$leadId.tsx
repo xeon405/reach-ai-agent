@@ -55,6 +55,7 @@ function LeadEditPage() {
   const { leadId } = Route.useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
   const [saving, setSaving] = useState(false);
   const [forgetOpen, setForgetOpen] = useState(false);
   const [forgetting, setForgetting] = useState(false);
@@ -67,12 +68,14 @@ function LeadEditPage() {
 
   useEffect(() => {
     (async () => {
-      const [{ data: lead }, { data: camps }] = await Promise.all([
-        supabase.from("leads").select("*").eq("id", leadId).single(),
+      const [{ data: lead, error: leadErr }, { data: camps }] = await Promise.all([
+        supabase.from("leads").select("*").eq("id", leadId).maybeSingle(),
         supabase.from("campaigns").select("id, name"),
       ]);
       setCampaigns((camps as Campaign[]) ?? []);
-      if (lead) {
+      if (leadErr || !lead) {
+        setNotFound(true);
+      } else {
         setForm({
           name: lead.name ?? "",
           email: lead.email ?? "",
@@ -93,17 +96,20 @@ function LeadEditPage() {
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from("leads").update({
+    const email = form.email.trim();
+    const { data, error } = await supabase.from("leads").update({
       name: form.name || null,
-      email: form.email,
+      email,
+      normalized_email: email.toLowerCase(),
       company: form.company || null,
       job_title: form.job_title || null,
       country: form.country || null,
       campaign_id: form.campaign_id || null,
       status: form.status,
-    }).eq("id", leadId);
+    }).eq("id", leadId).select("id");
     setSaving(false);
-    if (error) toast.error("Could not update this contact");
+    if (error) toast.error(error.message || "Could not update this contact");
+    else if (!data?.length) toast.error("Contact not found");
     else {
       toast.success("Lead updated");
       navigate({ to: "/leads" });
@@ -151,6 +157,22 @@ function LeadEditPage() {
             <Skeleton className="h-3.5 w-24" />
             <Skeleton className="h-32 w-full" />
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate({ to: "/leads" })}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <h1 className="text-2xl font-bold tracking-tight">Edit Lead</h1>
+        </div>
+        <div className="rounded-lg border border-dashed border-border p-10 text-center text-muted-foreground">
+          Contact not found.
         </div>
       </div>
     );

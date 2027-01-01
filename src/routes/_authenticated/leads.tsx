@@ -218,6 +218,7 @@ function LeadsPage() {
           user_id: u.user!.id,
           name: rest[0] || null,
           email,
+          normalized_email: email.toLowerCase(),
           company: rest[1] || null,
           // The country picker sits above this textarea, so a pasted batch must
           // inherit it. Without this the lead has no country, the send window
@@ -243,6 +244,7 @@ function LeadsPage() {
       user_id: u.user.id,
       name: form.name || null,
       email: form.email || null,
+      normalized_email: form.email ? form.email.trim().toLowerCase() : null,
       company: form.company || null,
       job_title: form.job_title || null,
       country: form.country || null,
@@ -261,7 +263,10 @@ function LeadsPage() {
           body: { lead_ids: [inserted.id] },
         });
         if (enrichErr || data?.error) {
-          toast.error(data?.message ?? "Saved, but the website lookup failed");
+          const reason = enrichErr
+            ? await invokeError(enrichErr)
+            : (data?.message ?? data?.error ?? "Saved, but the website lookup failed");
+          toast.error(`Saved, but the website lookup failed: ${reason}`);
         } else if ((data?.filled ?? 0) > 0) {
           toast.success(
             data.named > 0
@@ -341,6 +346,7 @@ function LeadsPage() {
         .insert({
           user_id: u.user.id,
           email: email || null,
+          normalized_email: email ? email.toLowerCase() : null,
           name: cell(row, "name") || null,
           company: cell(row, "company") || null,
           job_title: cell(row, "job_title") || null,
@@ -409,7 +415,10 @@ function LeadsPage() {
       for (let round = 0; round < 3; round++) {
         const { data, error } = await supabase.functions.invoke("enrich-leads", { body: {} });
         if (error || data?.error) {
-          toast.error(data?.message ?? error?.message ?? "Website lookup failed");
+          const reason = error
+            ? await invokeError(error)
+            : (data?.message ?? data?.error ?? "Website lookup failed");
+          toast.error(`Website lookup failed: ${reason}`);
           break;
         }
         found += data?.filled ?? 0;

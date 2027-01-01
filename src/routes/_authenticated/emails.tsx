@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { invokeJson } from "@/lib/invoke";
 import { countBotAutoReplies } from "@/lib/reply-metrics";
 import {
   Loader2, Send, RefreshCw, ShieldCheck, ShieldAlert, ShieldX, Shield,
@@ -285,10 +286,9 @@ function EmailsPage() {
     const usingCustom = text.trim().length > 0;
     setSending(e.id);
     try {
-      const { data, error } = await supabase.functions.invoke("send-reply", {
-        body: usingCustom ? { emailId: e.id, body: text } : { emailId: e.id, regenerate: true },
-      });
-      if (error) throw new Error(error.message);
+      const data = await invokeJson<Record<string, unknown>>("send-reply",
+        usingCustom ? { emailId: e.id, body: text } : { emailId: e.id, regenerate: true },
+      );
       toast.success(`Reply sent to ${e.lead?.email ?? "lead"}`);
       setEditing((p) => ({ ...p, [e.id]: "" }));
       await loadAll();

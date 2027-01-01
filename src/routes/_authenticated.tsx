@@ -487,7 +487,9 @@ function AuthenticatedLayout() {
               <span
                 className={cn(
                   "flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
-                  moreOpen || moreItems.some((i) => isActive(path, i.url))
+                  moreOpen ||
+                    moreItems.some((i) => isActive(path, i.url)) ||
+                    (isAdmin && isActive(path, "/admin"))
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground",
                 )}
@@ -496,7 +498,9 @@ function AuthenticatedLayout() {
               </span>
               <span
                 className={`w-full text-center leading-tight ${
-                  moreOpen || moreItems.some((i) => isActive(path, i.url))
+                  moreOpen ||
+                  moreItems.some((i) => isActive(path, i.url)) ||
+                  (isAdmin && isActive(path, "/admin"))
                     ? "text-foreground"
                     : "text-muted-foreground"
                 }`}

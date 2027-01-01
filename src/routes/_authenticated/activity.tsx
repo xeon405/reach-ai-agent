@@ -117,16 +117,24 @@ function ActivityPage() {
   const [leads, setLeads] = useState<Record<string, LeadRow>>({});
   const [campaigns, setCampaigns] = useState<Record<string, CampaignRow>>({});
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "sent" | "held" | "blocked">("all");
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase
+    setFailed(null);
+    const { data, error } = await supabase
       .from("audit_events")
       .select("id, event, lead_id, campaign_id, payload, created_at")
       .in("event", ACTIVITY_EVENTS)
       .order("created_at", { ascending: false })
       .limit(300);
+
+    if (error) {
+      setFailed(error.message);
+      setLoading(false);
+      return;
+    }
 
     const rows = (data as AuditRow[]) ?? [];
     setEvents(rows);
@@ -175,6 +183,21 @@ function ActivityPage() {
         <Skeleton className="h-4 w-96" />
         <div className="space-y-2">
           {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-20 w-full" />)}
+        </div>
+      </div>
+    );
+  }
+
+  if (failed) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-3xl font-semibold tracking-tight">Email log</h1>
+        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-8 text-center">
+          <p className="text-lg font-semibold">Could not load the email log</p>
+          <p className="mt-1 text-sm text-muted-foreground">{failed}</p>
+          <Button className="mt-4" variant="outline" onClick={load}>
+            <RefreshCw className="h-4 w-4" /> Try again
+          </Button>
         </div>
       </div>
     );

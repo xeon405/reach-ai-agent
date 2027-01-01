@@ -130,6 +130,19 @@ export function NotificationBell({ className = "" }: { className?: string }) {
           setItems((prev) => [row, ...prev.filter((a) => a.id !== row.id)].slice(0, 50));
         }
       )
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "owner_alerts",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          const row = payload.new as AlertRow;
+          setItems((prev) => prev.map((a) => (a.id === row.id ? { ...a, ...row } : a)));
+        }
+      )
       .subscribe();
     return () => {
       disposed = true;

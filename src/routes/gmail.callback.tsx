@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { invokeJson } from "@/lib/invoke";
 import { consumeGmailReturnTo, consumeGmailState } from "@/lib/gmail-oauth";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -34,17 +35,16 @@ function GmailCallbackPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { navigate({ to: "/auth" }); return; }
 
-      const { data, error: fnError } = await supabase.functions.invoke("gmail-oauth", {
-        body: { code },
-      });
-
-      if (fnError || data?.error) {
-        toast.error(data?.error ?? "Failed to connect Gmail. Please try again.");
-        navigate({ to: returnTo });
-        return;
+      try {
+        const data = await invokeJson<{ email?: string }>("gmail-oauth", { code });
+        toast.success(`Gmail connected${data.email ? `: ${data.email}` : ""}`);
+      } catch (err) {
+        toast.error(
+          err instanceof Error && err.message
+            ? `Failed to connect Gmail: ${err.message}`
+            : "Failed to connect Gmail. Please try again.",
+        );
       }
-
-      toast.success(`Gmail connected: ${data.email}`);
       navigate({ to: returnTo });
     }
 

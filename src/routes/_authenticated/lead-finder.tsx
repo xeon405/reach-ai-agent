@@ -11,6 +11,7 @@ import {
   Filter, Plus, ChevronDown, AlertTriangle, Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { invokeJson } from "@/lib/invoke";
 import { suggestCampaignName, uniqueCampaignName } from "@/lib/campaign-name";
 
 export const Route = createFileRoute("/_authenticated/lead-finder")({
@@ -93,6 +94,7 @@ function LeadFinderPage() {
   const [creatingCampaign, setCreatingCampaign] = useState(false);
   const [confirmCount, setConfirmCount] = useState<number | null>(null);
   const [confirmShared, setConfirmShared] = useState(0);
+  const [confirmCapped, setConfirmCapped] = useState(false);
 
   useEffect(() => {
     supabase.from("campaigns").select("id, name").then(({ data }) => setCampaigns((data as Campaign[]) ?? []));
@@ -153,11 +155,10 @@ function LeadFinderPage() {
     setSuggestingAreas(true);
     setAreaError("");
     try {
-      const { data, error } = await supabase.functions.invoke("suggest-areas", {
-        body: { jobTitle: activeNiche, country: country || "United States" },
+      const data = await invokeJson<{ areas?: AreaSuggestion[]; message?: string }>("suggest-areas", {
+        jobTitle: activeNiche,
+        country: country || "United States",
       });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw new Error(error.message);
       const areas: AreaSuggestion[] = data?.areas ?? [];
       setAreaSuggestions(areas);
       if (auto) setAutoBadges(true);
@@ -192,21 +193,22 @@ function LeadFinderPage() {
     setHasEmailFilter(false);
     setSourceFilter(null);
     setConfirmCount(null);
+    setConfirmCapped(false);
     const timer = setInterval(() => setElapsed((s) => s + 1), 1000);
 
     try {
-      const { data, error } = await supabase.functions.invoke("find-leads", {
-        body: {
-          campaignId: campaignId || null,
-          jobTitle: activeNiche,
-          country: country || "United States",
-          location: location.trim() || undefined,
-          limit: parseInt(limit),
-        },
+      const data = await invokeJson<{
+        leads?: FoundLead[];
+        source?: string;
+        network?: NetworkMatch[];
+        message?: string;
+      }>("find-leads", {
+        campaignId: campaignId || null,
+        jobTitle: activeNiche,
+        country: country || "United States",
+        location: location.trim() || undefined,
+        limit: parseInt(limit),
       });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw new Error(error.message);
-
       const leads: FoundLead[] = data.leads ?? [];
       setSource(data.source ?? "");
       setNetwork((data.network ?? []) as NetworkMatch[]);
@@ -238,7 +240,7 @@ function LeadFinderPage() {
       setCreatingCampaign(true);
       try {
         const { data: u } = await supabase.auth.getUser();
-        if (!u.user) return;
+        if (!u.user) throw new Error("Your session expired — sign in again to save leads.");
         const { data: names } = await supabase
           .from("campaigns")
           .select("name")
@@ -265,27 +267,41 @@ function LeadFinderPage() {
         setShowCampaignInput(false);
       } catch (e: any) {
         toast.error(e.message ?? "Could not create campaign");
-        setCreatingCampaign(false);
         return;
+      } finally {
+        setCreatingCampaign(false);
       }
-      setCreatingCampaign(false);
     }
 
     setSaving(true);
     try {
       const { data: u } = await supabase.auth.getUser();
-      if (!u.user) return;
+      if (!u.user) throw new Error("Your session expired — sign in again to save leads.");
 
       // Pre-check: which emails already exist for this user (skips email-less leads)
       const replaceable = [...selected].filter((i) => !!results[i]?.email);
-      const selectedEmails = replaceable.map((i) => results[i].email.toLowerCase());
-      const { data: existingLeads } = await supabase
-        .from("leads")
-        .select("email")
-        .eq("user_id", u.user.id)
-        .in("normalized_email", selectedEmails)
-        .limit(5000);
-      const existingEmails = new Set((existingLeads ?? []).map((l: { email: string | null }) => l.email?.toLowerCase() ?? ""));
+      if (replaceable.length === 0) {
+        toast.error("None of the selected businesses has an email address. Clear the email filter or add a contact manually.");
+        return;
+      }
+      const selectedEmails = [...new Set(replaceable.map((i) => results[i].email.toLowerCase()))];
+      const [{ data: byNormalized }, { data: byEmail }] = await Promise.all([
+        supabase
+          .from("leads")
+          .select("email")
+          .eq("user_id", u.user.id)
+          .in("normalized_email", selectedEmails)
+          .limit(5000),
+        supabase
+          .from("leads")
+          .select("email")
+          .eq("user_id", u.user.id)
+          .in("email", selectedEmails)
+          .limit(5000),
+      ]);
+      const existingEmails = new Set(
+        [...(byNormalized ?? []), ...(byEmail ?? [])].map((l: { email: string | null }) => l.email?.toLowerCase() ?? ""),
+      );
 
       const rows = replaceable
         .filter((i) => !existingEmails.has(results[i].email!.toLowerCase()))
@@ -293,6 +309,7 @@ function LeadFinderPage() {
           user_id: u.user.id,
           name: results[i].name || null,
           email: results[i].email,
+          normalized_email: results[i].email.toLowerCase(),
           company: results[i].company || null,
           job_title: results[i].job_title || null,
           country: results[i].country || null,
@@ -331,10 +348,13 @@ function LeadFinderPage() {
 
       setConfirmCount(savedCount);
       setConfirmShared(savedShared);
+      setConfirmCapped(capped);
       if (capped) {
         toast.error(
           `Added ${savedCount}, then reached your plan's lead limit. Delete some leads or upgrade to keep saving.`,
         );
+      } else if (savedCount === 0) {
+        toast.warning(`0 added, ${dupeCount} duplicate${dupeCount !== 1 ? "s" : ""} skipped`);
       } else if (dupeCount > 0) {
         toast.warning(`${savedCount} added, ${dupeCount} duplicate${dupeCount !== 1 ? "s" : ""} skipped`);
       } else {
@@ -374,11 +394,10 @@ function LeadFinderPage() {
   async function requestIntro(m: NetworkMatch) {
     setSendingNetwork(m.target_user_id);
     try {
-      const { data, error } = await supabase.functions.invoke("network-intros", {
-        body: { action: "request", target_user_id: m.target_user_id },
+      const data = await invokeJson<{ message?: string }>("network-intros", {
+        action: "request",
+        target_user_id: m.target_user_id,
       });
-      if (data?.error) throw new Error(data.error);
-      if (error) throw new Error(error.message);
       setNetworkRequested((prev) => new Set(prev).add(m.target_user_id));
       toast.success(data.message ?? "Intro request sent — they'll be notified");
     } catch (e: any) {
@@ -896,16 +915,26 @@ function LeadFinderPage() {
 
           {/* Confirmation */}
           {saved && confirmCount !== null && (
-            <div className="rounded-xl border border-success/20 bg-success/5 p-6 text-center space-y-3">
-              <div className="flex items-center justify-center gap-2 text-success font-semibold">
+            <div className={`rounded-xl border p-6 text-center space-y-3 ${confirmCount > 0 ? "border-success/20 bg-success/5" : "border-warning/30 bg-warning/5"}`}>
+              <div className={`flex items-center justify-center gap-2 font-semibold ${confirmCount > 0 ? "text-success" : "text-warning"}`}>
                 <Check className="h-5 w-5" />
-                {confirmCount} lead{confirmCount !== 1 ? "s" : ""} added successfully!
+                {confirmCount > 0
+                  ? `${confirmCount} lead${confirmCount !== 1 ? "s" : ""} added successfully!`
+                  : "No new leads added"}
               </div>
-              <p className="text-sm text-muted-foreground">
-                {campaignId
-                  ? `Assigned to campaign. Go to Campaigns to launch when ready.`
-                  : `Added as unassigned leads. Assign them to a campaign from the Leads page.`}
-              </p>
+              {confirmCount > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {campaignId
+                    ? `Assigned to campaign. Go to Campaigns to launch when ready.`
+                    : `Added as unassigned leads. Assign them to a campaign from the Leads page.`}
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {confirmCapped
+                    ? "You reached your plan's lead limit. Delete some leads or upgrade to keep saving."
+                    : "Every selected business was already in your leads or had no email address."}
+                </p>
+              )}
               {confirmShared > 0 && (
                 <p className="text-sm text-slate-600 dark:text-slate-300">
                   {confirmShared === 1 ? "1 of these is a shared inbox" : `${confirmShared} of these are shared inboxes`} —
@@ -913,7 +942,7 @@ function LeadFinderPage() {
                 </p>
               )}
               <div className="flex items-center justify-center gap-2">
-                <Button variant="ghost" size="sm" onClick={() => { setSaved(false); setConfirmCount(null); }}>
+                <Button variant="ghost" size="sm" onClick={() => { setSaved(false); setConfirmCount(null); setConfirmCapped(false); }}>
                   Search again
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => navigate({ to: "/leads" })}>

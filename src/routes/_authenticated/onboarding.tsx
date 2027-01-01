@@ -74,7 +74,7 @@ function Onboarding() {
   const [industries, setIndustries] = useState("");
   const [countries, setCountries] = useState<string[]>([]);
   const [cities, setCities] = useState("");
-  const [companySize, setCompanySize] = useState("1-50");
+  const [companySize, setCompanySize] = useState("1-10");
 
   // Step 3: Links & Assets
   const [name, setName] = useState("");
@@ -120,7 +120,10 @@ function Onboarding() {
         setTargetCustomer(p.target_customer ?? "");
         setCountries((p.icp as Record<string, string[]> | null)?.countries ?? []);
         setCities((p.cities ?? []).join(", "));
-        setCompanySize((p.icp as Record<string, string> | null)?.companySize ?? "1-50");
+        const savedSize = (p.icp as Record<string, string> | null)?.companySize;
+        setCompanySize(
+          savedSize && ["1-10", "10-50", "50-200", "200+"].includes(savedSize) ? savedSize : "1-10",
+        );
         setJobTitles((p.icp as Record<string, string> | null)?.jobTitle ?? "");
         setIndustries((p.icp as Record<string, string> | null)?.industry ?? "");
         setCommunicationStyle(p.communication_style ?? "");
@@ -195,12 +198,23 @@ function Onboarding() {
       return;
     }
 
-    await supabase.from("campaigns").insert({
-      user_id: u.user.id,
-      name: `${industries || "ICP"} Outreach`,
-      status: "active",
-      target_icp: icp,
-    });
+    // Only create the starter campaign once — re-running onboarding should not
+    // pile up duplicates.
+    const { count: existingCampaigns, error: countError } = await supabase
+      .from("campaigns")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", u.user.id);
+    if (!countError && (existingCampaigns ?? 0) === 0) {
+      const { error: campaignError } = await supabase.from("campaigns").insert({
+        user_id: u.user.id,
+        name: `${industries || "ICP"} Outreach`,
+        status: "active",
+        target_icp: icp,
+      });
+      if (campaignError) {
+        toast.error(`Setup saved, but your starter campaign could not be created: ${campaignError.message}`);
+      }
+    }
 
     // The duplicate-business trigger may have flagged this account while we
     // saved. If so, send the user straight to the explanation instead of
