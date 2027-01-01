@@ -432,6 +432,7 @@ function Landing() {
             <div className="mt-6 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Link
                 to="/auth"
+                search={{ mode: "signup" }}
                 className="inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-foreground px-3 text-[0.9375rem] font-semibold text-background shadow-lg shadow-foreground/15 transition-all duration-200 hover:-translate-y-0.5 hover:opacity-90 sm:w-auto sm:px-7 sm:text-base"
               >
                 <span>Start free — no card needed</span>
@@ -611,7 +612,7 @@ function Landing() {
                   ))}
                 </ul>
                 <Button asChild size="lg" className="mt-5 h-11 w-full rounded-xl text-base">
-                  <Link to="/auth">
+                  <Link to="/auth" search={{ mode: "signup" }}>
                     {t("start_free")}
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
@@ -689,7 +690,7 @@ function Landing() {
           </p>
           <div className="mt-6 flex justify-center sm:mt-7">
             <Button asChild size="lg" className="h-12 w-full rounded-full bg-white px-8 text-base font-semibold text-black hover:bg-white/90 hover:shadow-lg sm:w-auto">
-              <Link to="/auth">
+              <Link to="/auth" search={{ mode: "signup" }}>
                 Start free today <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </Button>

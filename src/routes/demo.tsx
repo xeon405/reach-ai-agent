@@ -201,7 +201,7 @@ function DemoPage() {
                 to keep one free trial per business — that address is not printed in your emails.
               </p>
               <Button asChild size="lg" className="mt-4">
-                <Link to="/auth">
+                <Link to="/auth" search={{ mode: "signup" }}>
                   Start free <ArrowRight className="ml-2 h-4 w-4" />
                 </Link>
               </Button>

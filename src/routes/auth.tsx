@@ -47,7 +47,11 @@ function initialMode(): Mode {
     query.get("type") === "recovery" ||
     hash.get("type") === "recovery" ||
     Boolean(hash.get("error"));
-  return recovery ? "recovery" : "signin";
+  if (recovery) return "recovery";
+  // Every "Start free" CTA sends visitors here with ?mode=signup. Opening the
+  // Sign in tab would make a new visitor solve a login they don't have yet.
+  if (query.get("mode") === "signup") return "signup";
+  return "signin";
 }
 
 function AuthPage() {
@@ -234,7 +238,10 @@ function AuthPage() {
                   account — no card needed.
                 </p>
               </div>
-              <Tabs defaultValue="signin">
+              <Tabs
+                value={mode === "signup" ? "signup" : "signin"}
+                onValueChange={(value) => setMode(value === "signup" ? "signup" : "signin")}
+              >
                 <TabsList className="grid w-full grid-cols-2">
                   <TabsTrigger value="signin" className="text-base">{t("auth_signin")}</TabsTrigger>
                   <TabsTrigger value="signup" className="text-base">{t("auth_signup")}</TabsTrigger>

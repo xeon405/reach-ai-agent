@@ -159,14 +159,14 @@ export function SiteHeader({
               variant={ctaVariant === "primary" ? "default" : "outline"}
               className={`hidden lg:inline-flex ${ctaClasses}`}
             >
-              <Link to="/auth" onClick={closeMenu}>
+              <Link to="/auth" search={{ mode: "signup" }} onClick={closeMenu}>
                 {cta}
               </Link>
             </Button>
           )}
           {!showNav && (
             <Button asChild variant={ctaVariant === "primary" ? "default" : "outline"} className={ctaClasses}>
-              <Link to="/auth" onClick={closeMenu}>
+              <Link to="/auth" search={{ mode: "signup" }} onClick={closeMenu}>
                 {cta}
               </Link>
             </Button>
@@ -209,7 +209,7 @@ export function SiteHeader({
                   variant={ctaVariant === "primary" ? "default" : "outline"}
                   className={`${secondaryCta ? "" : "ml-auto"} ${ctaClasses}`}
                 >
-                  <Link to="/auth" onClick={closeMenu}>
+                  <Link to="/auth" search={{ mode: "signup" }} onClick={closeMenu}>
                     {cta}
                   </Link>
                 </Button>

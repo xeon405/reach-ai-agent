@@ -23,7 +23,7 @@ export function SiteFooter() {
             </p>
           </div>
           <Button asChild className="h-11 w-full shrink-0 rounded-full px-5 sm:w-auto">
-            <Link to="/auth">
+            <Link to="/auth" search={{ mode: "signup" }}>
               Start free <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </Button>

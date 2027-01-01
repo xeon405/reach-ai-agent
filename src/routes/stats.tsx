@@ -76,7 +76,7 @@ function StatsPage() {
             Free to start, no credit card, delete your data anytime. The totals above count emails sent by every account on OutshipAi, including free ones.
           </p>
           <Button asChild size="lg" className="mt-6 h-12 bg-gradient-primary px-7 text-base shadow-glow">
-            <Link to="/auth">Start free</Link>
+            <Link to="/auth" search={{ mode: "signup" }}>Start free</Link>
           </Button>
         </section>
       </main>
