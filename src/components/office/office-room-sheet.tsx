@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import { AgentFigure } from "@/components/office/agent-figures";
 import { PersonToken, personLabel } from "@/components/office/people";
-import { followupWhen } from "@/components/office/office-rooms";
+import { followupWhen } from "@/lib/office-helpers";
 import type { OfficeData, OfficeReply, OfficeRoomId } from "@/lib/office-data";
 import { cn } from "@/lib/utils";
 
